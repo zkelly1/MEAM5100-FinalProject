@@ -1,0 +1,51 @@
+{
+  "source": "admin/Final Project Instructions/SportsBall_Rules_2026A_v3.docx (1).pdf, page 7; rules G1-G16 on pages 4-5",
+  "units": "inches, except explicitly named kg values",
+  "measured": {
+    "field_length": 144,
+    "field_width": 60,
+    "ramp_start_from_end": 16.5,
+    "ramp_run": 37.5,
+    "ramp_width": 19.5,
+    "platform_length": 36,
+    "platform_height": 8.5,
+    "perimeter_height": 3.5,
+    "low_goal_width": 5,
+    "low_goal_sill_height": 2.5,
+    "goal_box_depth": 10,
+    "goal_box_width": 25,
+    "goal_box_offset_from_front": 10,
+    "high_goal_width": 5,
+    "high_goal_depth": 5,
+    "high_goal_drop": 2,
+    "obstacle_footprint": 3,
+    "cube_size": 2,
+    "cube_count": 12,
+    "beacon_diameter": 6,
+    "beacon_height": 4,
+    "beacon_emitter_height": 3.75
+  },
+  "assumed": {
+    "floor_thickness": 0.75,
+    "perimeter_thickness": 0.75,
+    "rail_post_width": 0.5,
+    "rail_height": 3.5,
+    "rail_post_spacing": 4,
+    "goal_wall_thickness": 0.25,
+    "low_goal_center_y": 30,
+    "obstacle_height": 3,
+    "beacon_center": [72, 17],
+    "beacon_mass_kg": 1.0,
+    "cube_mass_kg": 0.015,
+    "obstacles": [
+      {"name": "red_cylinder", "shape": "cylinder", "center": [14, 20], "color": [0.76, 0.24, 0.10]},
+      {"name": "red_box", "shape": "box", "center": [38, 15], "color": [0.06, 0.48, 0.45]},
+      {"name": "blue_box", "shape": "box", "center": [106, 15], "color": [0.40, 0.65, 0.72]},
+      {"name": "blue_cylinder", "shape": "cylinder", "center": [130, 20], "color": [0.42, 0.75, 0.74]}
+    ],
+    "cube_centers_xy": [[60, 22], [58, 12], [63, 6], [70, 5], [78, 7], [84, 10], [83, 21], [78, 28], [71, 31], [64, 29], [66, 20], [76, 12]],
+    "cube_yaw_degrees": [0, 35, -25, 15, 0, 20, 35, -15, 30, 0, 10, -20],
+    "friction": {"foam_field": 0.5, "beacon_field": 0.4, "other": 0.6},
+    "bounce": 0.0
+  }
+}
