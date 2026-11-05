@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PID Control Simulator — Mass-Spring-Damper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f4f0; --surface: #ffffff; --surface2: #eeede9; --border: #d4d2cc;
+    --text: #1a1917; --text2: #6b6a65; --text3: #9e9d99;
+    --blue: #1a56db; --blue-light: #e8f0fe; --green: #166534;
+    --orange: #c2410c; --red: #b91c1c; --accent: #1a1917;
+  }
+  body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { background: var(--accent); color: #fff; padding: 1.25rem 2rem; display: flex; align-items: baseline; gap: 1.5rem; }
+  header h1 { font-size: 1.1rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+  header .subtitle { font-size: 0.8rem; opacity: 0.5; font-family: 'IBM Plex Mono', monospace; }
+  .tag { margin-left: auto; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; padding: 3px 10px; font-size: 0.72rem; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.05em; }
+  .layout { display: grid; grid-template-columns: 280px 1fr; gap: 0; min-height: calc(100vh - 60px); }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+  .main { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  .section-title { font-size: 0.7rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 0.75rem; }
+  .gain-block { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .gain-row { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .gain-row:last-child { border-bottom: none; }
+  .gain-header { display: flex; justify-content: space-between; align-items: baseline; }
+  .gain-name { font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; font-weight: 500; }
+  .gain-value { font-family: 'IBM Plex Mono', monospace; font-size: 1rem; font-weight: 500; min-width: 3ch; text-align: right; }
+  .gain-desc { font-size: 0.72rem; color: var(--text3); line-height: 1.4; }
+  input[type=range] { width: 100%; height: 3px; appearance: none; background: var(--surface2); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; background: var(--blue); border-radius: 50%; cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; background: var(--blue); border-radius: 50%; border: none; cursor: pointer; }
+  .presets-grid { display: flex; flex-direction: column; gap: 5px; }
+  .preset-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 0.75rem; font-family: 'IBM Plex Sans', sans-serif; color: var(--text2); cursor: pointer; text-align: left; transition: background 0.12s, color 0.12s, border-color 0.12s; line-height: 1.3; }
+  .preset-btn:hover { background: var(--blue-light); color: var(--blue); border-color: #93c5fd; }
+  .preset-btn.active { background: var(--blue-light); color: var(--blue); border-color: var(--blue); font-weight: 500; }
+  .preset-btn.danger:hover { background: #fff1f2; color: var(--red); border-color: #fca5a5; }
+  .preset-btn.danger.active { background: #fff1f2; color: var(--red); border-color: var(--red); font-weight: 500; }
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; transition: border-color 0.2s, background 0.2s; }
+  .metric-card.unstable { background: #fff1f2; border-color: #fca5a5; }
+  .metric-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 4px; }
+  .metric-value { font-family: 'IBM Plex Mono', monospace; font-size: 1.05rem; font-weight: 500; color: var(--text); }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; transition: border-color 0.2s; }
+  .chart-card.unstable { border-color: #fca5a5; }
+  .chart-card .legend { display: flex; gap: 1.25rem; margin-bottom: 0.75rem; flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text2); }
+  .legend-swatch { width: 20px; height: 3px; border-radius: 2px; }
+  .legend-swatch.dashed { background: repeating-linear-gradient(to right, #166534 0, #166534 4px, transparent 4px, transparent 7px); }
+  .legend-swatch.dotted { background: repeating-linear-gradient(to right, #c2410c 0, #c2410c 3px, transparent 3px, transparent 6px); }
+  .chart-wrap { position: relative; width: 100%; height: 240px; }
+  .phys-wrap { position: relative; width: 100%; height: 130px; }
+
+  /* Instability banner */
+  .unstable-banner {
+    display: none; align-items: center; gap: 10px;
+    background: #fff1f2; border: 1px solid #fca5a5; border-radius: 8px;
+    padding: 10px 14px; font-size: 0.78rem; color: var(--red);
+  }
+  .unstable-banner.visible { display: flex; }
+  .unstable-banner strong { font-weight: 500; }
+  .unstable-icon { font-size: 16px; flex-shrink: 0; }
+
+  /* Playback bar */
+  .playback-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface2); border-radius: 0 0 8px 8px; border-top: 1px solid var(--border); margin: 0.75rem -1.25rem -1rem; }
+  .pb-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; color: var(--text); transition: background 0.1s; flex-shrink: 0; }
+  .pb-btn:hover { background: var(--blue-light); color: var(--blue); border-color: #93c5fd; }
+  .pb-btn.playing { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .pb-btn svg { width: 14px; height: 14px; fill: currentColor; }
+  /* Skip button — slightly wider */
+  .pb-btn.skip-btn { width: auto; padding: 0 10px; font-size: 0.72rem; font-family: 'IBM Plex Mono', monospace; gap: 4px; }
+  .pb-btn.skip-btn svg { width: 12px; height: 12px; }
+  .scrub-wrap { flex: 1; min-width: 80px; }
+  #scrubber { width: 100%; height: 3px; appearance: none; background: var(--border); border-radius: 2px; outline: none; cursor: pointer; }
+  #scrubber::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; background: var(--blue); border-radius: 50%; cursor: pointer; }
+  #scrubber::-moz-range-thumb { width: 12px; height: 12px; background: var(--blue); border-radius: 50%; border: none; cursor: pointer; }
+  .speed-group { display: flex; align-items: center; gap: 4px; }
+  .speed-label { font-size: 0.7rem; color: var(--text3); font-family: 'IBM Plex Mono', monospace; }
+  .speed-btn { padding: 4px 7px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); font-size: 0.7rem; font-family: 'IBM Plex Mono', monospace; color: var(--text2); cursor: pointer; transition: background 0.1s; }
+  .speed-btn:hover { background: var(--blue-light); color: var(--blue); }
+  .speed-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .time-display { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: var(--text2); margin-left: auto; white-space: nowrap; }
+  .phys-header { display: flex; align-items: center; margin-bottom: 8px; }
+  .live-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 0.68rem; font-family: 'IBM Plex Mono', monospace; color: var(--text3); margin-left: auto; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); transition: background 0.2s; }
+  .live-dot.active { background: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,0.2); }
+  .live-dot.unstable { background: var(--red); box-shadow: 0 0 0 3px rgba(185,28,28,0.2); }
+  .eq-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; color: var(--text2); line-height: 1.9; }
+  .eq-box .eq-main { font-size: 0.92rem; color: var(--text); font-weight: 500; }
+  .kp-color { color: var(--blue); } .ki-color { color: var(--green); } .kd-color { color: var(--orange); }
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>PID Control Simulator</h1>
+  <span class="subtitle">mass–spring–damper system</span>
+  <span class="tag">Mechatronics</span>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div>
+      <div class="section-title">Controller gains</div>
+      <div class="gain-block">
+        <div class="gain-row">
+          <div class="gain-header"><span class="gain-name kp-color">Kp</span><span class="gain-value kp-color" id="kp-val">64.0</span></div>
+          <div class="gain-desc">Proportional — reacts to current error</div>
+          <input type="range" min="0" max="120" step="0.5" value="64" id="kp">
+        </div>
+        <div class="gain-row">
+          <div class="gain-header"><span class="gain-name ki-color">Ki</span><span class="gain-value ki-color" id="ki-val">14.0</span></div>
+          <div class="gain-desc">Integral — eliminates steady-state error</div>
+          <input type="range" min="0" max="60" step="0.5" value="14" id="ki">
+        </div>
+        <div class="gain-row">
+          <div class="gain-header"><span class="gain-name kd-color">Kd</span><span class="gain-value kd-color" id="kd-val">9.0</span></div>
+          <div class="gain-desc">Derivative — damps oscillations</div>
+          <input type="range" min="0" max="30" step="0.25" value="9" id="kd">
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="section-title">Presets</div>
+      <div class="presets-grid">
+        <button class="preset-btn active" id="p-well">Well-tuned</button>
+        <button class="preset-btn" id="p-slow">Low Kp — sluggish</button>
+        <button class="preset-btn" id="p-noI">Low Ki — steady-state error</button>
+        <button class="preset-btn" id="p-noD">Low Kd — underdamped</button>
+	<button class="preset-btn" id="p-hiD">High Kd — overdamped</button>
+        <button class="preset-btn danger" id="p-unstable">Unstable — too much Kp</button>
+      </div>
+    </div>
+    <div style="margin-top: auto;">
+      <div class="section-title">Control law</div>
+      <div class="eq-box">
+        <div class="eq-main">u(t) = <span class="kp-color">Kp</span>·e + <span class="ki-color">Ki</span>·∫e dt + <span class="kd-color">Kd</span>·ė</div>
+        <div style="margin-top:6px; font-size:0.72rem;">
+          Plant: mẍ + bẋ + kx = u<br>
+          m=1 kg · k=2 N/m · b=0.25 N·s/m<br>
+          Setpoint: x = 1.0 m
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="unstable-banner" id="unstable-banner">
+      <span class="unstable-icon">⚠</span>
+      <span><strong>Unstable system.</strong> The closed-loop poles have crossed into the right half-plane — amplitude grows without bound. In a real system, the actuator would saturate or the mechanism would break.</span>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-card" id="mc-rise"><div class="metric-label">Rise time</div><div class="metric-value" id="m-rise">—</div></div>
+      <div class="metric-card" id="mc-over"><div class="metric-label">Overshoot</div><div class="metric-value" id="m-over">—</div></div>
+      <div class="metric-card" id="mc-settle"><div class="metric-label">Settling time</div><div class="metric-value" id="m-settle">—</div></div>
+      <div class="metric-card" id="mc-ss"><div class="metric-label">Steady-state error</div><div class="metric-value" id="m-ss">—</div></div>
+    </div>
+
+    <div class="chart-card" id="chart-card">
+      <div class="legend">
+        <span class="legend-item"><span class="legend-swatch" style="background:#1a56db"></span>Position x(t)</span>
+        <span class="legend-item"><span class="legend-swatch dashed"></span>Setpoint</span>
+        <span class="legend-item"><span class="legend-swatch dotted"></span>Control output (norm.)</span>
+      </div>
+      <div class="chart-wrap"><canvas id="pidChart"></canvas></div>
+    </div>
+
+    <div class="chart-card" id="phys-card">
+      <div class="phys-header">
+        <div class="section-title" style="margin-bottom:0">Physical model</div>
+        <div class="live-badge">
+          <span class="live-dot" id="live-dot"></span>
+          <span id="live-label">paused</span>
+        </div>
+      </div>
+      <div class="phys-wrap"><canvas id="physCanvas"></canvas></div>
+      <div class="playback-bar">
+        <button class="pb-btn" id="btn-rewind" title="Restart">
+          <svg viewBox="0 0 16 16"><path d="M2 3h1.5v4.2L13 2v12L3.5 8.8V13H2z"/></svg>
+        </button>
+        <button class="pb-btn" id="btn-play" title="Play / Pause">
+          <svg id="play-icon" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>
+        </button>
+        <!-- Skip to end button -->
+        <button class="pb-btn skip-btn" id="btn-skip" title="Skip to end">
+          <svg viewBox="0 0 16 16"><path d="M3 2l9 6-9 6zM13 2h1.5v12H13z"/></svg>
+          skip
+        </button>
+        <div class="scrub-wrap">
+          <input type="range" id="scrubber" min="0" max="100" step="0.1" value="0">
+        </div>
+        <div class="speed-group">
+          <span class="speed-label">speed</span>
+          <button class="speed-btn" data-speed="0.25">¼×</button>
+          <button class="speed-btn active" data-speed="0.5">½×</button>
+          <button class="speed-btn" data-speed="1">1×</button>
+          <button class="speed-btn" data-speed="2">2×</button>
+        </div>
+        <span class="time-display" id="time-display">0.00 s / 8.00 s</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Plant parameters (lightly damped so Kp instability is reachable) ──
+// Characteristic equation: ms² + (b+Kd)s + (k+Kp) = 0
+// Marginal stability: b+Kd > 0 AND k+Kp > 0 (always), but with Ki the
+// Routh criterion adds: (b+Kd)(k+Kp) > m·Ki
+// Without Kd/Ki: marginally stable for any Kp (needs b=0 to truly diverge),
+// but with Ki the system can go unstable. We use b=0.1 so P-only stays
+// marginally oscillatory at high Kp, and PI can diverge.
+const SETPOINT = 1.0, DT = 0.01, SIM_TIME = 8.0;
+const STEPS = Math.round(SIM_TIME / DT);
+const MASS = 1.0, SPRING = 2.0, DAMPER = 0.1;  // lightly damped
+const MAX_AMP = 1e6; // divergence detection threshold
+
+function simulate(Kp, Ki, Kd) {
+  let pos = 0, vel = 0, integral = 0, prevErr = 0;
+  const t = [], pos_ = [], ctrl_ = [], vel_ = [];
+  let diverged = false;
+  for (let i = 0; i <= STEPS; i++) {
+    const err = SETPOINT - pos;
+    integral += err * DT;
+    const deriv = i === 0 ? 0 : (err - prevErr) / DT;
+    // No hard clamp — let it grow to show instability
+    const u = Kp * err + Ki * integral + Kd * deriv;
+    const acc = (u - SPRING * pos - DAMPER * vel) / MASS;
+    vel += acc * DT;
+    pos += vel * DT;
+    prevErr = err;
+    if (!diverged && (Math.abs(pos) > MAX_AMP || !isFinite(pos))) {
+      diverged = true;
+      pos = Math.sign(pos || 1) * MAX_AMP;
+      vel = 0;
+    }
+    if (diverged) { pos = Math.sign(pos) * MAX_AMP; vel = 0; }
+    t.push(+(i * DT).toFixed(3));
+    pos_.push(isFinite(pos) ? +pos.toFixed(4) : Math.sign(pos) * MAX_AMP);
+    ctrl_.push(isFinite(u) ? +(Math.max(-200, Math.min(200, u)) / 200).toFixed(4) : Math.sign(u || 1));
+    vel_.push(isFinite(vel) ? +vel.toFixed(4) : 0);
+  }
+  return { t, pos: pos_, ctrl: ctrl_, vel: vel_, diverged };
+}
+
+function computeMetrics(pos, t, diverged) {
+  if (diverged) return null;
+  const sp = SETPOINT;
+  let rise = null, settle = null;
+  for (let i = 0; i < pos.length; i++) if (rise === null && pos[i] >= sp * 0.9) rise = t[i];
+  const peak = Math.max(...pos);
+  const over = peak > sp ? ((peak - sp) / sp * 100) : 0;
+  for (let i = pos.length - 1; i >= 0; i--) {
+    if (Math.abs(pos[i] - sp) > 0.05 * sp) { settle = t[Math.min(i+1, pos.length-1)]; break; }
+  }
+  const ss = Math.abs(pos[pos.length - 1] - sp);
+  return { rise, over, settle: settle ?? t[0], ss };
+}
+
+function isUnstable(pos) {
+  const peak = Math.max(...pos.map(Math.abs));
+  return peak > 5;
+}
+
+// ── State ──────────────────────────────────────────────────────
+let chart = null, simData = null;
+let playbackPos = 0, isPlaying = false, playbackSpeed = 0.5;
+let lastTS = null, raf = null;
+
+// ── Chart ──────────────────────────────────────────────────────
+function buildChart() {
+  const ctx = document.getElementById('pidChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { data: [], borderColor: '#1a56db', borderWidth: 2, pointRadius: 0, tension: 0.1, yAxisID: 'y' },
+      { data: [], borderColor: '#166534', borderWidth: 1.5, borderDash: [6,3], pointRadius: 0, yAxisID: 'y' },
+      { data: [], borderColor: '#c2410c', borderWidth: 1.5, borderDash: [3,3], pointRadius: 0, yAxisID: 'y2' }
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { ticks: { maxTicksLimit: 9, color: '#9e9d99', font: { size: 11, family: 'IBM Plex Mono' } }, grid: { color: 'rgba(0,0,0,0.06)' }, title: { display: true, text: 'time (s)', color: '#9e9d99', font: { size: 11 } } },
+        y: { ticks: { color: '#9e9d99', font: { size: 11, family: 'IBM Plex Mono' } }, grid: { color: 'rgba(0,0,0,0.06)' }, title: { display: true, text: 'position (m)', color: '#9e9d99', font: { size: 11 } }, min: -2, max: 3 },
+        y2: { position: 'right', ticks: { color: '#c2410c', font: { size: 11, family: 'IBM Plex Mono' } }, grid: { display: false }, title: { display: true, text: 'u(t) norm.', color: '#c2410c', font: { size: 11 } }, min: -1.2, max: 1.2 }
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: (c) => { const n = ['position','setpoint','control']; return ` ${n[c.datasetIndex]}: ${c.parsed.y.toFixed(3)}`; }
+      }}}
+    }
+  });
+}
+
+function updateChartScale(unstable) {
+  if (unstable) {
+    chart.options.scales.y.min = -8;
+    chart.options.scales.y.max = 10;
+  } else {
+    chart.options.scales.y.min = -2;
+    chart.options.scales.y.max = 3;
+  }
+}
+
+function renderChartUpTo(idx) {
+  chart.data.labels = simData.t.slice(0, idx + 1).map(v => v.toFixed(2));
+  chart.data.datasets[0].data = simData.pos.slice(0, idx + 1).map(v => Math.max(-20, Math.min(20, v)));
+  chart.data.datasets[1].data = Array(idx + 1).fill(SETPOINT);
+  chart.data.datasets[2].data = simData.ctrl.slice(0, idx + 1);
+  chart.update('none');
+}
+
+// ── Physics canvas ─────────────────────────────────────────────
+function drawPhysics(idx) {
+  const pos  = simData.pos[idx];
+  const vel  = simData.vel[idx];
+  const ctrl = simData.ctrl[idx];
+  const unstable = simData.diverged || isUnstable(simData.pos.slice(0, idx + 1));
+
+  const canvas = document.getElementById('physCanvas');
+  const W = canvas.width, H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const wallX = 36, floorY = H - 16;
+
+  // Floor
+  ctx.strokeStyle = '#d4d2cc'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(wallX, floorY); ctx.lineTo(W - 20, floorY); ctx.stroke();
+
+  // Wall
+  ctx.beginPath(); ctx.moveTo(wallX, 14); ctx.lineTo(wallX, floorY); ctx.stroke();
+  ctx.lineWidth = 1;
+  for (let y = 22; y < floorY; y += 10) {
+    ctx.beginPath(); ctx.moveTo(wallX, y); ctx.lineTo(wallX - 8, y + 7); ctx.stroke();
+  }
+
+  const trackLen = W - 100;
+  const massW = 48, massH = 38;
+  const minX = wallX + 8, maxX = minX + trackLen - massW;
+
+  // For display: clamp to visible range even if diverged
+  const displayPos = Math.max(-0.5, Math.min(2.0, pos));
+  const massX = minX + ((displayPos + 0.5) / 2.5) * (maxX - minX);
+  const massY = floorY - massH - 2;
+  const cy = massY + massH / 2;
+
+  // Spring
+  const springLen = Math.max(8, massX - wallX);
+  ctx.strokeStyle = unstable ? '#fca5a5' : '#9e9d99'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(wallX, cy);
+  const coils = 10;
+  for (let i = 0; i <= coils * 2; i++) {
+    const sx = wallX + (i / (coils * 2)) * springLen;
+    const amp = 5 + 3 * (1 - springLen / (maxX - wallX));
+    const sy = cy + (i % 2 === 0 ? 0 : (i % 4 === 1 ? -amp : amp));
+    ctx.lineTo(sx, sy);
+  }
+  ctx.lineTo(massX, cy); ctx.stroke();
+
+  // Control force bar
+  const barMaxW = massW * 0.9;
+  const barW = Math.abs(ctrl) * barMaxW;
+  const barH = 4, barY = massY - barH - 3;
+  const barColor = ctrl >= 0 ? '#1a56db' : '#b91c1c';
+  if (barW > 1) {
+    ctx.fillStyle = barColor + '33';
+    ctx.fillRect(massX + (massW - barMaxW) / 2, barY, barMaxW, barH);
+    const barX = ctrl >= 0 ? massX + (massW - barMaxW) / 2 : massX + (massW - barMaxW) / 2 + barMaxW - barW;
+    ctx.fillStyle = barColor;
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = barColor; ctx.font = '9px "IBM Plex Mono"'; ctx.textAlign = 'center';
+    ctx.fillText('u = ' + (ctrl * 200).toFixed(0) + ' N', massX + massW / 2, barY - 2);
+  }
+
+  // Mass block
+  ctx.fillStyle = unstable ? '#b91c1c' : '#1a56db';
+  ctx.beginPath(); ctx.roundRect(massX, massY, massW, massH, 5); ctx.fill();
+  if (Math.abs(vel) > 0.03 && !unstable) {
+    ctx.fillStyle = vel > 0 ? 'rgba(255,90,0,0.13)' : 'rgba(0,80,220,0.13)';
+    ctx.beginPath(); ctx.roundRect(massX, massY, massW, massH, 5); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = '500 12px "IBM Plex Mono"'; ctx.textAlign = 'center';
+  ctx.fillText(unstable ? '!' : 'm', massX + massW / 2, massY + massH / 2 + 4);
+
+  // Velocity arrow (only when stable)
+  if (!unstable && Math.abs(vel) > 0.02) {
+    const arrowLen = Math.min(32, Math.abs(vel) * 22);
+    const dir = vel > 0 ? 1 : -1;
+    const ax = massX + massW / 2 + dir * (massW / 2 + 2), ay = cy;
+    ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + dir * arrowLen, ay); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ax + dir * arrowLen, ay);
+    ctx.lineTo(ax + dir * arrowLen - dir * 6, ay - 4);
+    ctx.moveTo(ax + dir * arrowLen, ay);
+    ctx.lineTo(ax + dir * arrowLen - dir * 6, ay + 4);
+    ctx.stroke();
+    ctx.fillStyle = '#c2410c'; ctx.font = '10px "IBM Plex Mono"';
+    ctx.textAlign = vel > 0 ? 'left' : 'right';
+    ctx.fillText('ẋ=' + vel.toFixed(2), ax + dir * (arrowLen + 5), ay - 5);
+  }
+
+  // Setpoint line
+  const spX = minX + ((SETPOINT + 0.5) / 2.5) * (maxX - minX) + massW / 2;
+  ctx.strokeStyle = '#166534'; ctx.lineWidth = 1.2; ctx.setLineDash([4,3]);
+  ctx.beginPath(); ctx.moveTo(spX, 14); ctx.lineTo(spX, floorY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#166534'; ctx.font = '10px "IBM Plex Mono"'; ctx.textAlign = 'center';
+  ctx.fillText('target', spX, 11);
+
+  // Readout bottom right
+  if (unstable && Math.abs(pos) > 5) {
+    ctx.fillStyle = '#b91c1c'; ctx.font = '11px "IBM Plex Mono"'; ctx.textAlign = 'right';
+    ctx.fillText('DIVERGING  |x| = ' + Math.abs(pos).toExponential(1), W - 22, floorY - 4);
+  } else {
+    const err = SETPOINT - pos;
+    ctx.fillStyle = Math.abs(err) < 0.05 ? '#166534' : '#6b6a65';
+    ctx.font = '11px "IBM Plex Mono"'; ctx.textAlign = 'right';
+    ctx.fillText('e = ' + err.toFixed(3) + ' m', W - 22, floorY - 4);
+  }
+}
+
+function resizePhys() {
+  const c = document.getElementById('physCanvas');
+  c.width = c.parentElement.offsetWidth;
+  c.height = 130;
+  if (simData) drawPhysics(Math.min(Math.floor(playbackPos), simData.pos.length - 1));
+}
+
+// ── UI state helpers ───────────────────────────────────────────
+function setUnstableUI(on) {
+  document.getElementById('unstable-banner').classList.toggle('visible', on);
+  document.getElementById('chart-card').classList.toggle('unstable', on);
+  document.getElementById('phys-card').classList.toggle('unstable', on);
+  ['mc-rise','mc-over','mc-settle','mc-ss'].forEach(id => document.getElementById(id).classList.toggle('unstable', on));
+}
+
+// ── Playback ───────────────────────────────────────────────────
+function setPlayIcon(playing) {
+  const btn = document.getElementById('btn-play');
+  const icon = document.getElementById('play-icon');
+  btn.classList.toggle('playing', playing);
+  icon.innerHTML = playing
+    ? '<rect x="3" y="2" width="4" height="12"/><rect x="9" y="2" width="4" height="12"/>'
+    : '<path d="M4 2l10 6-10 6z"/>';
+}
+
+function setLive(active) {
+  const dot = document.getElementById('live-dot');
+  const lbl = document.getElementById('live-label');
+  const unstable = simData && isUnstable(simData.pos);
+  dot.classList.toggle('active', active && !unstable);
+  dot.classList.toggle('unstable', active && unstable);
+  lbl.textContent = active ? (unstable ? 'diverging' : 'live') : 'paused';
+}
+
+function startPlay() {
+  if (isPlaying) return;
+  if (playbackPos >= simData.t.length - 1) playbackPos = 0;
+  isPlaying = true; lastTS = null;
+  setPlayIcon(true); setLive(true);
+  raf = requestAnimationFrame(tick);
+}
+
+function pausePlay() {
+  isPlaying = false;
+  if (raf) { cancelAnimationFrame(raf); raf = null; }
+  setPlayIcon(false); setLive(false);
+}
+
+function skipToEnd() {
+  pausePlay();
+  playbackPos = simData.t.length - 1;
+  renderChartUpTo(simData.t.length - 1);
+  drawPhysics(simData.t.length - 1);
+  document.getElementById('scrubber').value = 100;
+  document.getElementById('time-display').textContent = SIM_TIME.toFixed(2) + ' s / ' + SIM_TIME.toFixed(2) + ' s';
+  showFinalMetrics();
+}
+
+function tick(ts) {
+  if (!isPlaying) return;
+  if (lastTS === null) lastTS = ts;
+  const wallDt = (ts - lastTS) / 1000; lastTS = ts;
+  playbackPos = Math.min(playbackPos + (wallDt * playbackSpeed) / DT, simData.t.length - 1);
+  const idx = Math.floor(playbackPos);
+  renderChartUpTo(idx);
+  drawPhysics(idx);
+  setLive(true);
+  document.getElementById('scrubber').value = (playbackPos / (simData.t.length - 1) * 100).toFixed(1);
+  document.getElementById('time-display').textContent = simData.t[idx].toFixed(2) + ' s / ' + SIM_TIME.toFixed(2) + ' s';
+  if (playbackPos >= simData.t.length - 1) {
+    pausePlay(); showFinalMetrics();
+  } else {
+    raf = requestAnimationFrame(tick);
+  }
+}
+
+function seekTo(idx) {
+  pausePlay();
+  playbackPos = idx;
+  renderChartUpTo(idx);
+  drawPhysics(idx);
+  document.getElementById('time-display').textContent = simData.t[idx].toFixed(2) + ' s / ' + SIM_TIME.toFixed(2) + ' s';
+}
+
+function showFinalMetrics() {
+  const unstable = isUnstable(simData.pos);
+  setUnstableUI(unstable);
+  if (unstable) {
+    document.getElementById('m-rise').textContent = '—';
+    document.getElementById('m-over').textContent = '∞';
+    document.getElementById('m-settle').textContent = '∞';
+    document.getElementById('m-ss').textContent = '∞';
+  } else {
+    const m = computeMetrics(simData.pos, simData.t, false);
+    if (m) {
+      document.getElementById('m-rise').textContent = m.rise !== null ? m.rise.toFixed(2) + ' s' : '> 8 s';
+      document.getElementById('m-over').textContent = m.over.toFixed(1) + '%';
+      document.getElementById('m-settle').textContent = m.settle.toFixed(2) + ' s';
+      document.getElementById('m-ss').textContent = m.ss.toFixed(4) + ' m';
+    }
+  }
+}
+
+// ── Recompute ──────────────────────────────────────────────────
+function recompute() {
+  pausePlay();
+  const Kp = +document.getElementById('kp').value;
+  const Ki = +document.getElementById('ki').value;
+  const Kd = +document.getElementById('kd').value;
+  simData = simulate(Kp, Ki, Kd);
+  const unstable = isUnstable(simData.pos);
+  updateChartScale(unstable);
+  setUnstableUI(false); // reset — will show after sim completes
+  playbackPos = 0;
+  ['m-rise','m-over','m-settle','m-ss'].forEach(id => document.getElementById(id).textContent = '—');
+  renderChartUpTo(0); drawPhysics(0);
+  document.getElementById('scrubber').value = 0;
+  document.getElementById('time-display').textContent = '0.00 s / ' + SIM_TIME.toFixed(2) + ' s';
+  startPlay();
+}
+
+// ── Wiring ─────────────────────────────────────────────────────
+document.getElementById('btn-play').addEventListener('click', () => { isPlaying ? pausePlay() : startPlay(); });
+
+document.getElementById('btn-rewind').addEventListener('click', () => {
+  pausePlay(); playbackPos = 0;
+  renderChartUpTo(0); drawPhysics(0);
+  document.getElementById('scrubber').value = 0;
+  document.getElementById('time-display').textContent = '0.00 s / ' + SIM_TIME.toFixed(2) + ' s';
+  ['m-rise','m-over','m-settle','m-ss'].forEach(id => document.getElementById(id).textContent = '—');
+  setUnstableUI(false);
+});
+
+document.getElementById('btn-skip').addEventListener('click', skipToEnd);
+
+document.getElementById('scrubber').addEventListener('input', function() {
+  const idx = Math.round((+this.value / 100) * (simData.t.length - 1));
+  seekTo(idx);
+});
+
+document.querySelectorAll('.speed-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    playbackSpeed = +this.dataset.speed;
+    document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+function updateLabels() {
+  document.getElementById('kp-val').textContent = (+document.getElementById('kp').value).toFixed(1);
+  document.getElementById('ki-val').textContent = (+document.getElementById('ki').value).toFixed(1);
+  document.getElementById('kd-val').textContent = (+document.getElementById('kd').value).toFixed(1);
+}
+
+['kp','ki','kd'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    updateLabels();
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    recompute();
+  });
+});
+
+const PRESETS = {
+  'p-well':     { kp: 64,  ki: 14,  kd: 9   },
+  'p-slow':     { kp: 8,   ki: 3.5,  kd: 1.8  },
+  'p-noI':      { kp: 24,  ki: 0,  kd: 3   },
+  'p-noD':      { kp: 50,  ki: 8,  kd: 1   },
+  'p-hiD':      { kp: 64,  ki: 14,  kd: 16   },
+  'p-unstable': { kp: 100, ki: 30, kd: 0   },  // Routh: (b)(k+Kp) < m·Ki → 0.1*102 < 30 → unstable
+};
+
+function applyPreset(id) {
+  const p = PRESETS[id];
+  document.getElementById('kp').value = p.kp;
+  document.getElementById('ki').value = p.ki;
+  document.getElementById('kd').value = p.kd;
+  updateLabels();
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.id === id));
+  recompute();
+}
+
+Object.keys(PRESETS).forEach(id => {
+  document.getElementById(id).addEventListener('click', () => applyPreset(id));
+});
+
+// ── Init ───────────────────────────────────────────────────────
+buildChart();
+resizePhys();
+window.addEventListener('resize', resizePhys);
+simData = simulate(64, 14, 9);
+renderChartUpTo(0); drawPhysics(0);
+document.getElementById('time-display').textContent = '0.00 s / ' + SIM_TIME.toFixed(2) + ' s';
+startPlay();
+</script>
+</body>
+</html>
