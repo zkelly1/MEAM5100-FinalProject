@@ -1,0 +1,12 @@
+Built-in image_gen
+
+undefined
+
+Correction:
+undefined
+
+Chassis preservation correction:
+Image1 is the original chassis and MUST define exact geometry; image2 is a module concept with incorrect wheel and cup placement. Create image1 with module installed, preserving BOTH entire flat horizontal side rails and BOTH original wheels in their exact original positions, chassis outline, original front edges and original camera. Transfer the blue side mounting plate/gear/yellow motor assembly from image2 into rear of central bay. Add two diagonal arm links running forward AND downward WITHIN CENTRAL BAY to a shallow cup holding purple cube, centered laterally between side rails, at ground height. Cup FRONT flush with original FRONT EDGE of chassis, NOT beyond footprint, NOT outside beside wheel. Rear face of cube is about2in behind front edge. All module parts fit in original opening, do not alter chassis to fit module. Empty air beneath bay behind cup, no floor panel. Do not move wheels, do not remove front half of near side rail, do not move cup toward viewer. Keep LED ring, whisker, rear board, thin plate structure unchanged. White background, no text.
+
+Placement correction:
+Fix the misplaced cube/cup in this image. Image pixel coordinates1666x944. Cup currently around(850,620) on near side rail: WRONG. Move entire cup and purple cube to center approximately(1310,420), in the white opening BETWEEN the rails at FRONT RIGHT, not on either rail. Bottom of cup on white ground. Front of cup approximately along line between far rail front corner(1350,235) and near rail front corner(1610,580), centered along that line at(1480,407). Thus cube/cup center around(1340,430) and green flap center around(1440,470). Two blue links must connect pivot at(855,420) diagonally toward cup at(1300,450). Eliminate incorrect V links running toward near rail at(730,620). Cup entirely in white bay, purple cube upright. Rear mounting plate, gear, yellow motor stay exactly as are. Both chassis rails and wheels remain unchanged, no resizing chassis. No text.
