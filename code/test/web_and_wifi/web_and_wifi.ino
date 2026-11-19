@@ -1,8 +1,8 @@
 /** @file web_and_wifi.ino
  * Standalone access point and control-page starter copied from Lab 4.
  */
-#include "../../src/web_and_wifi/wifi_info.h"
-#include "../../src/web_and_wifi/webpage.h"
+#include "../../src/robot/src/web_and_wifi/wifi_info.h"
+#include "../../src/robot/src/web_and_wifi/webpage.h"
 
 void setup()
 {
@@ -15,6 +15,6 @@ void setup()
 
 void loop()
 {
-    // Serve the visual demo; no motors or sensors are initialized by this sketch.
+    // Serve the basic page; no motors or sensors are initialized by this sketch.
     handleWebRequest();
 }

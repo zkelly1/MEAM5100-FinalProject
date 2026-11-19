@@ -1,19 +1,10 @@
-/** @file wifi_info.h
- * Robot access point and control-page address.
- */
-
-#pragma once
-
-#include <WiFi.h>
+#include "wifi_info.h"
 
 const char *ssid = "Lab4-ZK";
 const char *password = "lab4bench";
 
 IPAddress robotIP(192, 168, 1, 131);
 IPAddress subnetMask(255, 255, 255, 0);
-
-// I use port 8080 since ports 0-1023 are used for well-known services.
-const int WEB_PORT = 8080;
 
 /**
  * @brief Start the robot access point and print the control-page address.
