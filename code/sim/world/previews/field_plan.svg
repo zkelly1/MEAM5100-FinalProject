@@ -59,6 +59,6 @@
 <text x="23" y="350.0" class="label" text-anchor="middle" transform="rotate(-90 23 350.0)">60 in / 1.524 m</text>
 <text x="95" y="695" class="label" text-anchor="start">Purple: twelve 2-inch cubes · Brown circle: 6-inch beacon · Colored squares/circles: 3-inch obstacles</text>
 <text x="95" y="723" class="small" text-anchor="start">Low goals: 5-inch notch, 2.5-inch sill · High goals: 5 × 5-inch opening, 2-inch drop · Goal boxes: 10 × 25 inches</text>
-<text x="95" y="751" class="small" text-anchor="start">Obstacle and cube placements are one sample layout. Undimensioned details and height datums are documented in README.md.</text>
+<text x="95" y="751" class="small" text-anchor="start">Obstacle and cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.</text>
 <text x="95" y="777" class="small" text-anchor="start">Source: SportsBall rules v3, page 7 and G1–G16. Written dimensions take precedence over the illustrative scale.</text>
 </svg>

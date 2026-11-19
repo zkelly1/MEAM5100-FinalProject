@@ -1,5 +1,5 @@
 {
-  "source": "admin/Final Project Instructions/SportsBall_Rules_2026A_v3.docx (1).pdf, page 7; rules G1-G16 on pages 4-5",
+  "source": "admin/course_materials/final_project_instructions/sports_ball_rules_2026_a_v3_docx_1.pdf, page 7; rules G1-G16 on pages 4-5",
   "units": "inches, except explicitly named kg values",
   "measured": {
     "field_length": 144,
@@ -21,6 +21,7 @@
     "obstacle_footprint": 3,
     "cube_size": 2,
     "cube_count": 12,
+    "cube_mass_kg": 0.010,
     "beacon_diameter": 6,
     "beacon_height": 4,
     "beacon_emitter_height": 3.75
@@ -36,7 +37,6 @@
     "obstacle_height": 3,
     "beacon_center": [72, 17],
     "beacon_mass_kg": 1.0,
-    "cube_mass_kg": 0.015,
     "obstacles": [
       {"name": "red_cylinder", "shape": "cylinder", "center": [14, 20], "color": [0.76, 0.24, 0.10]},
       {"name": "red_box", "shape": "box", "center": [38, 15], "color": [0.06, 0.48, 0.45]},
