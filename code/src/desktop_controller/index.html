@@ -105,9 +105,15 @@
         </section>
         <section class="card" aria-labelledby="beacon_title">
             <div class="card_header"><h2 id="beacon_title">Beacon</h2><span class="muted">Frequency</span></div>
-            <div class="metric_row"><p class="value"><span id="beacon_freq">—</span><span class="unit">Hz</span></p>
-                <svg class="signal" viewBox="0 0 110 30" aria-hidden="true"><path d="M0 15 H110" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 5"/></svg>
+            <div class="metric_row">
+                <div><span class="label">25 Hz input · Raw</span><p class="value"><span id="raw_25hz">—</span><span class="unit">Hz</span></p></div>
+                <div><span class="label">25 Hz input · Clamped</span><p class="value"><span id="clamped_25hz">—</span><span class="unit">Hz</span></p></div>
             </div>
+            <div class="metric_row">
+                <div><span class="label">662 Hz input · Raw</span><p class="value"><span id="raw_662hz">—</span><span class="unit">Hz</span></p></div>
+                <div><span class="label">662 Hz input · Clamped</span><p class="value"><span id="clamped_662hz">—</span><span class="unit">Hz</span></p></div>
+            </div>
+            <p class="muted">Clamped: -1 means unrecognized.</p>
         </section>
         <section class="card vive_card" aria-labelledby="vive_title">
             <div class="card_header"><h2 id="vive_title">Vive location</h2><span class="muted">Position &amp; orientation</span></div>
@@ -154,7 +160,9 @@
             const mobile = response.tophat.is_mobile;
             element('mobility').textContent = mobile ? 'Mobile' : 'Immobilized';
             element('mobility').dataset.status = mobile ? 'good' : 'bad';
-            element('beacon_freq').textContent = response.beacon.freq ?? '—';
+            for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
+                element(field).textContent = response.beacon[field] ?? '—';
+            }
             const front = response.vive.vive_front_position_x_y;
             const back = response.vive.vive_back_position_x_y;
             element('front_position').textContent = `(${front[0] ?? '—'}, ${front[1] ?? '—'})`;

@@ -98,11 +98,11 @@ static void sendState()
         response["state"]["last_state_name"] = STATE_STRS[lastStateIdx];
     }
 
-    // Beacon: null means no valid measurement is available yet.
-    response["beacon"]["freq"] = nullptr;
-    if (stateSnapshot.beacon.valid) {
-        response["beacon"]["freq"] = stateSnapshot.beacon.frequency_hz;
-    }
+    // Beacon readings are always reported; -1 identifies an unrecognized frequency.
+    response["beacon"]["raw_25hz"] = stateSnapshot.beacon.raw_25hz;
+    response["beacon"]["clamped_25hz"] = stateSnapshot.beacon.clamped_25hz;
+    response["beacon"]["raw_662hz"] = stateSnapshot.beacon.raw_662hz;
+    response["beacon"]["clamped_662hz"] = stateSnapshot.beacon.clamped_662hz;
 
     // Top Hat: keep missing readings distinct from an actual zero stamina.
     response["tophat"]["is_mobile"] = ROBOT_IS_MOBILE;
