@@ -13,6 +13,9 @@ void setup()
     setupServer();
 
     // Setup all of our peripherals if they are connected.
+    if (MOTOR_IS_CONNECTED) {
+        setupMotor();
+    }
     if (ROBOT_VIVE_IS_CONNECTED) {
         setupVive();
     }
@@ -30,6 +33,7 @@ void loop()
     const PositionReading position = readPosition();
     const StaminaReading stamina = readStamina();
     const BeaconReading beacon = readBeaconFrequency();
+    const MotorReading motor = readMotor();
 
     // If the stamina reading is valid,
     // we should denote that our robot is not mobile
@@ -40,7 +44,7 @@ void loop()
 
     // Handle any input to the device via the webserver
     // our output to the client
-    const WebReading webInput = readFromController(position, stamina, beacon);
+    const WebReading webInput = readFromController(position, stamina, beacon, motor);
 
     // If the webInput has a different state than we have, 
     // we should update the state 
@@ -59,6 +63,7 @@ void loop()
            4. Tackle the TA bot
         */
         case STATE_MANUAL_CONTROL: {
+            updateMotor(webInput);
             Serial.println(STATE_STRS[CURRENT_STATE_IDX]);
             break;
         }
@@ -103,4 +108,8 @@ void loop()
             break;
         }
     }
+    
+    // Continue control and timeout handling even when no web command arrives.
+    updateMotorControl();
+
 }

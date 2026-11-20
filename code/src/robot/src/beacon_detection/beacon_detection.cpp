@@ -27,24 +27,20 @@ static BeaconReading calculateFrequency(uint32_t edges662, uint32_t edges25,
                                         uint32_t elapsedMs)
 {
     BeaconReading result{};
-    // Without elapsed time, leave both inputs at their default unrecognized values.
-    if (elapsedMs == 0) {
-        return result;
-    }
-
     // Each rising edge is one cycle. Convert cycles per millisecond to Hz using
-    // the actual measurement window shared by both counters.
+    // the actual measurement window shared by both counters. The caller waits
+    // for the measurement interval, so elapsedMs is always greater than zero.
     result.raw_25hz = edges25 * 1000.0f / elapsedMs;
     result.raw_662hz = edges662 * 1000.0f / elapsedMs;
 
     // Include both tolerance bounds. Classify each input independently so that
     // detecting one beacon does not discard the other input's measurement.
-    if (result.raw_25hz >= BEACON_25_MIN_HZ && result.raw_25hz <= BEACON_25_MAX_HZ) {
-        result.clamped_25hz = 25.0f;
-    }
-    if (result.raw_662hz >= BEACON_662_MIN_HZ && result.raw_662hz <= BEACON_662_MAX_HZ) {
-        result.clamped_662hz = 662.0f;
-    }
+    result.clamped_25hz =
+        (result.raw_25hz >= BEACON_25_MIN_HZ && result.raw_25hz <= BEACON_25_MAX_HZ)
+        ? 25.0f : -1.0f;
+    result.clamped_662hz =
+        (result.raw_662hz >= BEACON_662_MIN_HZ && result.raw_662hz <= BEACON_662_MAX_HZ)
+        ? 662.0f : -1.0f;
     return result;
 }
 

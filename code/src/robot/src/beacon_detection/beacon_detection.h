@@ -6,6 +6,10 @@
 constexpr uint8_t BEACON_662_PIN = 2;
 constexpr uint8_t BEACON_25_PIN = 42;
 
+// Reserved output pins from the Team 12 circuit document.
+constexpr uint8_t BEACON_RGB_LED_PIN = 38;
+constexpr uint8_t LIFT_SERVO_PIN = 47;
+
 
 // Count for half a second, as in Lab 4.2, to resolve the 25 Hz signal.
 constexpr uint32_t BEACON_MEASUREMENT_INTERVAL_MS = 500;

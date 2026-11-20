@@ -92,8 +92,11 @@
                         <option value="2">Autonomous · Wall follow</option><option value="3">Autonomous · Goal</option>
                         <option value="4">Autonomous · Find beacon</option>
                     </select>
+                    <label>Left RPM <input id="left_rpm" type="number" min="-20" max="20" step="any" value="0" required></label>
+                    <label>Right RPM <input id="right_rpm" type="number" min="-20" max="20" step="any" value="0" required></label>
                     <button id="send" class="primary" type="submit">Send data</button>
                 </div>
+                <p class="muted">Signed RPM sets direction. Motors stop 750 ms after the last command; Send data sends once.</p>
             </form>
         </section>
         <section class="card" aria-labelledby="tophat_title">
@@ -102,6 +105,18 @@
                 <div><span class="label">Stamina</span><p class="value"><span id="stamina">—</span><span class="unit">SP</span></p></div>
                 <div><span class="label">Received packets</span><p id="received_packets" class="value">—</p></div>
             </div>
+        </section>
+        <section class="card" aria-labelledby="motor_title">
+            <div class="card_header"><h2 id="motor_title">Motors</h2><span class="muted">RPM</span></div>
+            <div class="metric_row">
+                <div><span class="label">Left · Requested</span><p class="value"><span id="leftRequestedRPM">—</span><span class="unit">RPM</span></p></div>
+                <div><span class="label">Left · Observed</span><p class="value"><span id="leftObservedRPM">—</span><span class="unit">RPM</span></p></div>
+            </div>
+            <div class="metric_row">
+                <div><span class="label">Right · Requested</span><p class="value"><span id="rightRequestedRPM">—</span><span class="unit">RPM</span></p></div>
+                <div><span class="label">Right · Observed</span><p class="value"><span id="rightObservedRPM">—</span><span class="unit">RPM</span></p></div>
+            </div>
+            <p class="muted">Observed RPM is speed magnitude; requested RPM includes direction.</p>
         </section>
         <section class="card" aria-labelledby="beacon_title">
             <div class="card_header"><h2 id="beacon_title">Beacon</h2><span class="muted">Frequency</span></div>
@@ -163,6 +178,9 @@
             for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
                 element(field).textContent = response.beacon[field] ?? '—';
             }
+            for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM', 'rightObservedRPM']) {
+                element(field).textContent = response.motor[field] ?? '—';
+            }
             const front = response.vive.vive_front_position_x_y;
             const back = response.vive.vive_back_position_x_y;
             element('front_position').textContent = `(${front[0] ?? '—'}, ${front[1] ?? '—'})`;
@@ -203,6 +221,8 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         requested_state_idx: Number(element('requested_state').value),
+                        leftRPM: Number(element('left_rpm').value),
+                        rightRPM: Number(element('right_rpm').value),
                         // Milliseconds since this page opened, wrapped to fit uint32_t.
                         timestamp: Math.floor(performance.now()) >>> 0
                     })

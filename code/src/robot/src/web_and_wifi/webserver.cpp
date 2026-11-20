@@ -13,6 +13,7 @@ struct StateSnapshot {
     PositionReading position;
     StaminaReading stamina;
     BeaconReading beacon;
+    MotorReading motor;
 };
 static StateSnapshot stateSnapshot;
 
@@ -52,13 +53,15 @@ void setupServer()
 // Main loop: process incoming requests and return any new command.
 WebReading readFromController(const PositionReading &position,
                               const StaminaReading &stamina,
-                              const BeaconReading &beacon)
+                              const BeaconReading &beacon,
+                              const MotorReading &motor)
 {
     // Const references avoid copying on entry and prevent changing the caller's
     // readings. Assignments below copy them into our persistent snapshot.
     stateSnapshot.position = position;
     stateSnapshot.stamina = stamina;
     stateSnapshot.beacon = beacon;
+    stateSnapshot.motor = motor;
 
     // Update the snapshot before a GET handler can use it.
     
@@ -104,6 +107,12 @@ static void sendState()
     response["beacon"]["raw_662hz"] = stateSnapshot.beacon.raw_662hz;
     response["beacon"]["clamped_662hz"] = stateSnapshot.beacon.clamped_662hz;
 
+    // Motor targets and encoder speed magnitudes from the cached reading.
+    response["motor"]["leftRequestedRPM"] = stateSnapshot.motor.leftRequestedRPM;
+    response["motor"]["leftObservedRPM"] = stateSnapshot.motor.leftObservedRPM;
+    response["motor"]["rightRequestedRPM"] = stateSnapshot.motor.rightRequestedRPM;
+    response["motor"]["rightObservedRPM"] = stateSnapshot.motor.rightObservedRPM;
+
     // Top Hat: keep missing readings distinct from an actual zero stamina.
     response["tophat"]["is_mobile"] = ROBOT_IS_MOBILE;
     response["tophat"]["received_packets"] = received_packets;
@@ -138,7 +147,7 @@ static void sendState()
     sendJson(200, response);
 }
 
-// POST /state expects {"requested_state_idx": 0, "timestamp": 12345}.
+// POST /state expects requested_state_idx, timestamp, leftRPM, and rightRPM.
 static void receiveState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data:
@@ -162,7 +171,20 @@ static void receiveState()
         return;
     }
 
+    if (!command["leftRPM"].is<float>() || !command["rightRPM"].is<float>()) {
+        sendError(400, "Expected numeric leftRPM and rightRPM");
+        return;
+    }
+    const float leftRPM = command["leftRPM"].as<float>();
+    const float rightRPM = command["rightRPM"].as<float>();
+    if (!isfinite(leftRPM) || !isfinite(rightRPM)) {
+        sendError(400, "Motor RPM values must be finite");
+        return;
+    }
+
     // Update the pending command with this information from the controller
+    pendingCommand.leftRPM = leftRPM;
+    pendingCommand.rightRPM = rightRPM;
     pendingCommand.requestedStateIdx = requestedStateIdx;
     pendingCommand.timestamp = command["timestamp"];
     pendingCommand.valid = true;

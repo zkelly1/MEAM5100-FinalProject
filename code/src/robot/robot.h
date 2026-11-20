@@ -1,6 +1,9 @@
 #pragma once
 
 #include <stdint.h>
+#include "src/distance_sensors/distance_sensors.h"
+#include "src/whisker/whisker.h"
+#include "src/motor/motor.h"
 
 #include "src/vive_detection/vive_detection.h"
 #include "src/tophat/tophat.h"
@@ -10,6 +13,7 @@
 
 // Hardware configuration: true enables setup and reads, false skips setup
 // and makes the read function return its default invalud / dummy reading.
+constexpr bool ROBOT_MOTOR_IS_CONNECTED = false;
 constexpr bool ROBOT_VIVE_IS_CONNECTED = false;
 constexpr bool ROBOT_TOPHAT_IS_CONNECTED = false;
 constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = false;
@@ -32,3 +36,7 @@ extern uint8_t PREVIOUS_STATE_IDX;
 
 // Top Hat: Keep track of if the robot is mobile or not
 extern bool ROBOT_IS_MOBILE;
+
+// Reserved wiring from Team 12 circuit document; drivers not implemented yet.
+constexpr uint8_t BATTERY_SENSE_PIN = 3;
+constexpr uint8_t CORRAL_SENSOR_PIN = 18;
