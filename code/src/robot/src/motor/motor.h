@@ -29,9 +29,16 @@ const int RIGHT_LEDC_CHANNEL = 2;
 const int LEDC_RESOLUTION_BITS = 10;
 const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 
-// Limit the requested speed and duty while testing the robot
+// Temporary open-loop test: command sign sets direction; magnitude is ignored.
+// Feedback and startup boost paths are commented out in motor.cpp for now.
+constexpr bool MOTOR_FULL_DUTY_TEST_MODE = true;
+
+// Limits used by normal RPM control (not the full-duty test output).
 const int MAX_WHEEL_SPEED_RPM = 20;
 const int MAX_MOTOR_DUTY_PERCENT = 60;
+// Brief breakaway pulse, then resume the normal PI duty (limited to 60%).
+constexpr uint32_t MOTOR_STARTUP_BOOST_MS = 100;
+constexpr int MOTOR_STARTUP_BOOST_DUTY_PERCENT = 100;
 // A-edge counting: 3 edges per motor turn × 150.58 gear ratio.
 // Verify polarity and PI gains on hardware.
 constexpr uint32_t MOTOR_UPDATE_INTERVAL_MS = 50;
@@ -45,12 +52,15 @@ const float RIGHT_ENCODER_EDGES_PER_WHEEL_TURN = 451.74;
 const int LEFT_MOTOR_POLARITY = 1;
 const int RIGHT_MOTOR_POLARITY = -1;
 
+/* Retained PI tuning parameters; unused during raw-duty testing.
 // Kp controls how strongly the duty responds to the speed error at each update
 // A larger Kp gives a stronger immediate correction, but too much can cause oscillation
 const float Kp = 1.0;
 
 // Ki helps with steady state error
 const float Ki = 1.0;
+
+*/
 
 // Initialize outputs and encoder interrupts only when MOTOR_IS_CONNECTED is true.
 void setupMotor();
@@ -60,6 +70,9 @@ struct WebReading;
 struct MotorReading {
     float leftRequestedRPM = 0.0f;
     float rightRequestedRPM = 0.0f;
+    // Cumulative rising edges since boot, sampled with the RPM measurement.
+    uint32_t leftEncoderCount = 0;
+    uint32_t rightEncoderCount = 0;
     // Single-channel encoders measure speed magnitude, not direction.
     float leftObservedRPM = 0.0f;
     float rightObservedRPM = 0.0f;

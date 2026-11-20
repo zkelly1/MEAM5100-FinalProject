@@ -70,6 +70,16 @@
         .value { font-size:2.4rem; font-weight:600; letter-spacing:-.04em; line-height:1.15; font-variant-numeric:tabular-nums; }
         .unit { font-size:.9rem; font-weight:400; color:var(--muted); margin-left:6px; letter-spacing:0; }
         .metric_row { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+        .telemetry_table { width:100%; border-collapse:collapse; table-layout:fixed; font-variant-numeric:tabular-nums; }
+        .telemetry_table th, .telemetry_table td { padding:14px 6px; text-align:right; border-bottom:1px solid var(--line); }
+        .telemetry_table thead th { color:var(--muted); font-size:.75rem; font-weight:600; vertical-align:bottom; }
+        .telemetry_table th:first-child { text-align:left; width:28%; }
+        [aria-labelledby="motor_title"] .telemetry_table th:first-child { width:18%; }
+        [aria-labelledby="tophat_title"] .telemetry_table th:first-child { width:60%; }
+        .telemetry_table tbody th { font-size:.85rem; }
+        .telemetry_table td { font-size:1.15rem; font-weight:600; overflow-wrap:anywhere; }
+        .telemetry_table tbody tr:last-child > * { border-bottom:0; }
+        .telemetry_table .column_unit { display:block; font-size:.7rem; font-weight:400; margin-top:3px; }
         .signal { width:110px; height:30px; color:#b9ccd0; flex-shrink:0; }
         .vive_layout { flex-wrap:wrap; display:flex; align-items:center; justify-content:center; gap:50px; }
         .robot_box { position:relative; width:240px; padding:20px; border:2px solid #9ab8bc; border-radius:16px; background:#f2f8f7; text-align:center; }
@@ -136,8 +146,9 @@
                     <button id="send" class="primary" type="submit">Send data</button>
                 </div>
                 <div class="speed_control">
-                    <label for="drive_speed" class="label">Speed <output id="speed_value">50% · 10 RPM</output></label>
-                    <input id="drive_speed" type="range" min="0" max="100" step="5" value="50">
+                    <label for="drive_speed" class="label">Duty <output id="speed_value">100% · Test mode</output></label>
+                    <input id="drive_speed" type="range" min="0" max="100" step="5" value="100" disabled aria-describedby="duty_test_note">
+                    <p id="duty_test_note" class="hint">Testing: duty is fixed at 100%. RPM commands select direction only; speed regulation is disabled.</p>
                 </div>
                 <div class="drive_pad" role="group" aria-label="Drive direction">
                     <button type="button" data-direction="forward" aria-pressed="false">↑ Forward</button>
@@ -146,40 +157,50 @@
                     <button type="button" data-direction="right" aria-pressed="false">Right →</button>
                     <button type="button" data-direction="back" aria-pressed="false">↓ Back</button>
                 </div>
-                <p id="drive_preview" class="muted">Left 0 RPM · Right 0 RPM</p>
-                <p class="hint">Click a direction to send a manual command. Left/right turn in place. Each click sends once; motors stop after 750 ms without another command. Speed changes apply to the next command.</p>
+                <p id="drive_preview" class="muted">Left 0% · Right 0%</p>
+                <p class="hint">Click a direction to send a manual command. Left/right turn in place. Each click sends once; motors stop after 750 ms without another command.</p>
             </form>
         </section>
       </div>
       <div class="right_column">
         <section class="card" aria-labelledby="tophat_title">
             <div class="card_header"><h2 id="tophat_title">Top Hat</h2><span id="mobility" class="badge">Unknown mobility</span></div>
-            <div class="metric_row">
-                <div><span class="label">Stamina</span><p class="value"><span id="stamina">—</span><span class="unit">SP</span></p></div>
-                <div><span class="label">Received packets</span><p id="received_packets" class="value">—</p></div>
-            </div>
+            <table class="telemetry_table" aria-labelledby="tophat_title">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead>
+                <tbody>
+                    <tr><th scope="row">Stamina <span class="column_unit">SP</span></th><td id="stamina">—</td></tr>
+                    <tr><th scope="row">Received packets</th><td id="received_packets">—</td></tr>
+                </tbody>
+            </table>
         </section>
         <section class="card" aria-labelledby="motor_title">
-            <div class="card_header"><h2 id="motor_title">Motors</h2><span class="muted">RPM</span></div>
-            <div class="metric_row">
-                <div><span class="label">Left · Requested</span><p class="value"><span id="leftRequestedRPM">—</span><span class="unit">RPM</span></p></div>
-                <div><span class="label">Left · Observed</span><p class="value"><span id="leftObservedRPM">—</span><span class="unit">RPM</span></p></div>
-            </div>
-            <div class="metric_row">
-                <div><span class="label">Right · Requested</span><p class="value"><span id="rightRequestedRPM">—</span><span class="unit">RPM</span></p></div>
-                <div><span class="label">Right · Observed</span><p class="value"><span id="rightObservedRPM">—</span><span class="unit">RPM</span></p></div>
-            </div>
+            <div class="card_header"><h2 id="motor_title">Motors</h2></div>
+            <table class="telemetry_table" aria-labelledby="motor_title">
+                <thead><tr>
+                    <th scope="col">Wheel</th>
+                    <th scope="col">Requested<span class="column_unit">RPM</span></th>
+                    <th scope="col">Encoder<span class="column_unit">Count</span></th>
+                    <th scope="col">Observed<span class="column_unit">RPM</span></th>
+                </tr></thead>
+                <tbody>
+                    <tr><th scope="row">Left</th><td id="leftRequestedRPM">—</td><td id="leftEncoderCount">—</td><td id="leftObservedRPM">—</td></tr>
+                    <tr><th scope="row">Right</th><td id="rightRequestedRPM">—</td><td id="rightEncoderCount">—</td><td id="rightObservedRPM">—</td></tr>
+                </tbody>
+            </table>
         </section>
         <section class="card" aria-labelledby="beacon_title">
-            <div class="card_header"><h2 id="beacon_title">Beacon</h2><span class="muted">Frequency</span></div>
-            <div class="metric_row">
-                <div><span class="label">25 Hz input · Raw</span><p class="value"><span id="raw_25hz">—</span><span class="unit">Hz</span></p></div>
-                <div><span class="label">25 Hz input · Clamped</span><p class="value"><span id="clamped_25hz">—</span><span class="unit">Hz</span></p></div>
-            </div>
-            <div class="metric_row">
-                <div><span class="label">662 Hz input · Raw</span><p class="value"><span id="raw_662hz">—</span><span class="unit">Hz</span></p></div>
-                <div><span class="label">662 Hz input · Clamped</span><p class="value"><span id="clamped_662hz">—</span><span class="unit">Hz</span></p></div>
-            </div>
+            <div class="card_header"><h2 id="beacon_title">Beacon</h2></div>
+            <table class="telemetry_table" aria-labelledby="beacon_title">
+                <thead><tr>
+                    <th scope="col">Input</th>
+                    <th scope="col">Raw<span class="column_unit">Hz</span></th>
+                    <th scope="col">Clamped<span class="column_unit">Hz</span></th>
+                </tr></thead>
+                <tbody>
+                    <tr><th scope="row">25 Hz</th><td id="raw_25hz">—</td><td id="clamped_25hz">—</td></tr>
+                    <tr><th scope="row">662 Hz</th><td id="raw_662hz">—</td><td id="clamped_662hz">—</td></tr>
+                </tbody>
+            </table>
         </section>
       </div>
     </div>
@@ -194,15 +215,15 @@
 
         let driveDirection = 'stop';
         function driveRPM() {
-            const rpm = 20 * Number(element('drive_speed').value) / 100;
+            // Preserve the existing RPM API; firmware test mode uses only the sign.
+            const rpm = 20;
             const signs = { forward: [1, 1], back: [-1, -1], left: [-1, 1], right: [1, -1], stop: [0, 0] };
             return signs[driveDirection].map(sign => sign * rpm);
         }
         function updateDrivePreview() {
-            const percent = Number(element('drive_speed').value);
-            element('speed_value').textContent = `${percent}% · ${20 * percent / 100} RPM`;
+            element('speed_value').textContent = '100% · Test mode';
             const [left, right] = driveRPM();
-            element('drive_preview').textContent = `Left ${left} RPM · Right ${right} RPM`;
+            element('drive_preview').textContent = `Left ${Math.sign(left) * 100}% · Right ${Math.sign(right) * 100}%`;
             document.querySelectorAll('[data-direction]').forEach(button => {
                 button.setAttribute('aria-pressed', String(button.dataset.direction === driveDirection));
             });
@@ -248,7 +269,7 @@
             for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
                 element(field).textContent = response.beacon[field] ?? '—';
             }
-            for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM', 'rightObservedRPM']) {
+            for (const field of ['leftRequestedRPM', 'leftEncoderCount', 'leftObservedRPM', 'rightRequestedRPM', 'rightEncoderCount', 'rightObservedRPM']) {
                 element(field).textContent = response.motor[field] ?? '—';
             }
             const front = response.vive.vive_front_position_x_y;

@@ -13,7 +13,7 @@ void setup()
     setupServer();
 
     // Setup all of our peripherals if they are connected.
-    if (MOTOR_IS_CONNECTED) {
+    if (ROBOT_MOTOR_IS_CONNECTED) {
         setupMotor();
     }
     if (ROBOT_VIVE_IS_CONNECTED) {

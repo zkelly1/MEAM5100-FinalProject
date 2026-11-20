@@ -26,7 +26,7 @@ const unsigned long MOTOR_REVERSE_DELAY_MS = 250;
 // Save the millis() timestamp when we last accepted a wheel-speed command
 static unsigned long lastCommandReceivedTime = 0;
 
-// Struct for each motor to have its data in, so we can access these easily 
+// Struct for each motor to have its data in, so we can access these easily
 struct MotorInfo {
     int motorPinA;
     int motorPinB;
@@ -35,14 +35,16 @@ struct MotorInfo {
     int encoderPin;
     float encoderEdgesPerWheelTurn;
 
-    float motorTargetRPM = 0.0f;       // Signed requested speed from the browser 
-    int motorDuty = 0;            // Duty percentage calculated by feedback.h 
-    int motorPreviousDuty = 0;     // Duty percentage last written to the hardware 
+    float motorTargetRPM = 0.0f;       // Signed requested speed from the browser
+    int motorDuty = 0;            // Duty percentage calculated by feedback.h
+    int motorPreviousDuty = 0;     // Duty percentage last written to the hardware
     int motorDirection = FORWARD;
+    bool motorRunStarted = false;
+    uint32_t motorStartTime = 0;
     unsigned long motorStopTime = 0;
-    float motorMeasuredRPM = 0;           // Measured speed magnitude from encoder pulses 
-    float motorIntegral = 0;      // Saved error for the PI controller 
-    volatile unsigned long motorEdges = 0; // Updated by the encoder interrupt 
+    float motorMeasuredRPM = 0;           // Measured speed magnitude from encoder pulses
+    float motorIntegral = 0;      // Saved error for the PI controller
+    volatile unsigned long motorEdges = 0; // Updated by the encoder interrupt
     unsigned long previousMotorEdges = 0;
 };
 
@@ -79,6 +81,7 @@ static void applyMotorOutput(MotorInfo &motor)
 {
     // A zero target means stop and return without applying motor power.
     if (motor.motorTargetRPM == 0) {
+        motor.motorRunStarted = false;
         // Only record a new stop time when the duty changes from nonzero to zero.
         if (motor.motorPreviousDuty != 0) {
             ledcWrite(motor.motorPinA, MOTOR_STOP);
@@ -102,6 +105,7 @@ static void applyMotorOutput(MotorInfo &motor)
 
     // A direction change needs a pause with PWM off before reversing.
     if (requestedDirection != motor.motorDirection) {
+        motor.motorRunStarted = false;
         // Turn PWM off and record when we started coasting.
         // Skip this on later calls so the waiting period does not restart
         if (motor.motorPreviousDuty != 0) {
@@ -125,16 +129,34 @@ static void applyMotorOutput(MotorInfo &motor)
         motor.motorDirection = requestedDirection;
     }
 
+    // Keep startup boost / feedback selection for later; currently use raw duty.
+    /*
+    // Start once per stopped-to-running transition, after any reversal delay.
+    // Repeated commands and PI duty dropping to zero do not restart the boost.
+    if (!motor.motorRunStarted) {
+        motor.motorRunStarted = true;
+        motor.motorStartTime = millis();
+    }
+    const bool boosting = millis() - motor.motorStartTime < MOTOR_STARTUP_BOOST_MS;
+    // Stop and reversal checks above still take priority in test mode.
+    const int outputDuty = MOTOR_FULL_DUTY_TEST_MODE ? MOTOR_FULL_DUTY
+        : (boosting ? MOTOR_STARTUP_BOOST_DUTY_PERCENT : motor.motorDuty);
+
+    */
+    const int outputDuty = MOTOR_FULL_DUTY;
+
     // Keep the inactive input low, then PWM the input for the desired direction.
     const int electricalDirection = motor.motorDirection * motor.motorPolarity;
-    const int pwmDutyValue = LEDC_RESOLUTION * motor.motorDuty / MOTOR_FULL_DUTY;
+    const int pwmDutyValue = LEDC_RESOLUTION * outputDuty / MOTOR_FULL_DUTY;
     const int activePin = electricalDirection > 0 ? motor.motorPinA : motor.motorPinB;
     const int inactivePin = electricalDirection > 0 ? motor.motorPinB : motor.motorPinA;
     ledcWrite(inactivePin, 0);
     ledcWrite(activePin, pwmDutyValue);
-    motor.motorPreviousDuty = motor.motorDuty;
+    motor.motorPreviousDuty = outputDuty;
 }
 
+// Retained for later tuning; disabled during raw-duty testing.
+/*
 // PI output is a percentage. Limit the accumulated error and the PWM.
 static float calculateMotorDuty(MotorInfo &motor, float elapsedSeconds)
 {
@@ -147,7 +169,7 @@ static float calculateMotorDuty(MotorInfo &motor, float elapsedSeconds)
     // Compare speed magnitudes here. The motor functions handle direction.
     float error = fabsf(motor.motorTargetRPM) - motor.motorMeasuredRPM;
 
-    // Add this measurement's error to the wheel's saved accumulated error 
+    // Add this measurement's error to the wheel's saved accumulated error
     motor.motorIntegral += error * elapsedSeconds;
 
     // Keep the accumulated error between zero and the amount that gives maximum duty.
@@ -173,7 +195,9 @@ static float calculateMotorDuty(MotorInfo &motor, float elapsedSeconds)
     return requestedDuty;
 }
 
-// Measure one wheel and calculate its next duty; motors.h applies it next in the main loop.
+*/
+
+// Measure one wheel for telemetry only; this does not adjust the motor duty.
 // Passing by reference means changes are saved directly in leftMotorInfo or rightMotorInfo.
 static void updateWheelFeedback(MotorInfo &motor, float elapsedSeconds)
 {
@@ -184,6 +208,8 @@ static void updateWheelFeedback(MotorInfo &motor, float elapsedSeconds)
                     / (motor.encoderEdgesPerWheelTurn * elapsedSeconds);
     motor.previousMotorEdges = currentEdges;
 
+    // Encoder readings are telemetry only. Keep the feedback path for later.
+    /*
     if (motor.motorTargetRPM == 0) {
         motor.motorDuty = 0;
         motor.motorIntegral = 0;
@@ -200,7 +226,14 @@ static void updateWheelFeedback(MotorInfo &motor, float elapsedSeconds)
         return;
     }
 
-    motor.motorDuty = calculateMotorDuty(motor, elapsedSeconds);
+    // Keep measuring encoder RPM during testing, but bypass PI control.
+    if (MOTOR_FULL_DUTY_TEST_MODE) {
+        motor.motorIntegral = 0;
+        motor.motorDuty = MOTOR_FULL_DUTY;
+    } else {
+        motor.motorDuty = calculateMotorDuty(motor, elapsedSeconds);
+    }
+    */
 }
 
 
@@ -220,7 +253,7 @@ static void IRAM_ATTR countRightEncoderPulse()
 
 void setupMotor()
 {
-    if (!MOTOR_IS_CONNECTED || motorReady) {
+    if (!ROBOT_MOTOR_IS_CONNECTED || motorReady) {
         return;
     }
     pinMode(MOTOR_PWMA_PIN, OUTPUT);
@@ -251,14 +284,16 @@ void updateMotor(const WebReading &webInput)
     if (!webInput.valid) {
         return;
     }
-    if (!MOTOR_IS_CONNECTED || !motorReady) {
-        return;
-    }
     leftMotorInfo.motorTargetRPM = limitRPM(webInput.leftRPM);
     rightMotorInfo.motorTargetRPM = limitRPM(webInput.rightRPM);
-    lastCommandReceivedTime = millis();
+
+    // Report accepted requests even when the motor hardware is disconnected.
     motorReading.leftRequestedRPM = leftMotorInfo.motorTargetRPM;
     motorReading.rightRequestedRPM = rightMotorInfo.motorTargetRPM;
+    if (!ROBOT_MOTOR_IS_CONNECTED || !motorReady) {
+        return;
+    }
+    lastCommandReceivedTime = millis();
 }
 
 MotorReading readMotor()
@@ -268,7 +303,7 @@ MotorReading readMotor()
 
 void updateMotorControl()
 {
-    if (!MOTOR_IS_CONNECTED || !motorReady) {
+    if (!ROBOT_MOTOR_IS_CONNECTED || !motorReady) {
         return;
     }
     const uint32_t now = millis();
@@ -282,8 +317,8 @@ void updateMotorControl()
         rightMotorInfo.motorTargetRPM = 0;
     }
 
-    // Encoder feedback determines PWM magnitude; applyMotorOutput handles
-    // stopping and the nonblocking 250 ms pause before changing direction.
+    // Read encoders for telemetry, then apply raw duty independently of measured RPM.
+    // applyMotorOutput handles stopping and the 250 ms reversal pause.
     const float elapsedSeconds = elapsedMs / 1000.0f;
     updateWheelFeedback(leftMotorInfo, elapsedSeconds);
     updateWheelFeedback(rightMotorInfo, elapsedSeconds);
@@ -293,6 +328,9 @@ void updateMotorControl()
     // Cache the effective targets (including timeout stops) and measured speeds.
     motorReading.leftRequestedRPM = leftMotorInfo.motorTargetRPM;
     motorReading.rightRequestedRPM = rightMotorInfo.motorTargetRPM;
+    // Reuse the interrupt-safe snapshots taken by updateWheelFeedback.
+    motorReading.leftEncoderCount = leftMotorInfo.previousMotorEdges;
+    motorReading.rightEncoderCount = rightMotorInfo.previousMotorEdges;
     motorReading.leftObservedRPM = leftMotorInfo.motorMeasuredRPM;
     motorReading.rightObservedRPM = rightMotorInfo.motorMeasuredRPM;
 }

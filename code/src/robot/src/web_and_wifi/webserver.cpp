@@ -109,8 +109,10 @@ static void sendState()
 
     // Motor targets and encoder speed magnitudes from the cached reading.
     response["motor"]["leftRequestedRPM"] = stateSnapshot.motor.leftRequestedRPM;
+    response["motor"]["leftEncoderCount"] = stateSnapshot.motor.leftEncoderCount;
     response["motor"]["leftObservedRPM"] = stateSnapshot.motor.leftObservedRPM;
     response["motor"]["rightRequestedRPM"] = stateSnapshot.motor.rightRequestedRPM;
+    response["motor"]["rightEncoderCount"] = stateSnapshot.motor.rightEncoderCount;
     response["motor"]["rightObservedRPM"] = stateSnapshot.motor.rightObservedRPM;
 
     // Top Hat: keep missing readings distinct from an actual zero stamina.
