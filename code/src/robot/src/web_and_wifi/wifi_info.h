@@ -14,4 +14,4 @@ extern IPAddress subnetMask;
 // I use port 8080 since ports 0-1023 are used for well-known services.
 constexpr int WEB_PORT = 8080;
 
-void startWiFi();
+void setupWiFi();

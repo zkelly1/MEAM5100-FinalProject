@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Robot controller</title>
+    <style>
+        body { font-family: sans-serif; max-width: 650px; margin: 40px auto; padding: 0 16px; }
+        select, button { font: inherit; padding: 6px; }
+        table { border-collapse: collapse; margin: 20px 0; width: 100%; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ccc; }
+        #message { min-height: 1.5em; }
+    </style>
+</head>
+<body>
+    <h1>Robot controller</h1>
+    <p>Connect to the robot's Wi-Fi, then refresh its state.</p>
+    <button id="refresh" type="button">Refresh</button>
+
+    <table>
+        <thead><tr><th>State</th><th>Index</th><th>Name</th></tr></thead>
+        <tbody>
+            <tr><th>Current</th><td id="current_idx">—</td><td id="current_name">—</td></tr>
+            <tr><th>Previous</th><td id="last_idx">—</td><td id="last_name">—</td></tr>
+        </tbody>
+    </table>
+
+    <form id="state_form">
+        <label>Requested state
+            <!-- Values match the state indices defined in robot.h. -->
+            <select id="requested_state">
+                <option value="0">STATE_MANUAL_CONTROL</option>
+                <option value="1">STATE_AUTONOMOUS_NAVIGATE</option>
+                <option value="2">STATE_AUTONOMOUS_WALL_FOLLOW</option>
+                <option value="3">STATE_AUTONOMOUS_GOAL</option>
+                <option value="4">STATE_AUTONOMOUS_FIND_BEACON</option>
+            </select>
+        </label>
+        <button id="send" type="submit">Send state</button>
+    </form>
+    <p id="message" role="status" aria-live="polite">No state received yet.</p>
+
+    <script>
+        const ROBOT_ADDRESS = "http://192.168.1.131:8080";
+        const element = id => document.getElementById(id);
+
+        // GET and POST use the same endpoint; the HTTP method selects the handler.
+        async function requestState(options = {}) {
+            const response = await fetch(`${ROBOT_ADDRESS}/state`, {
+                ...options,
+                cache: 'no-store',
+                signal: AbortSignal.timeout(5000)
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            return data;
+        }
+
+        async function refreshState() {
+            const state = await requestState();
+            element('current_idx').textContent = state.current_state_idx;
+            element('current_name').textContent = state.current_state_name;
+            element('last_idx').textContent = state.last_state_idx;
+            element('last_name').textContent = state.last_state_name;
+        }
+
+        // Only send requests when a button is clicked; there is no automatic polling.
+        async function performAction(action) {
+            element('refresh').disabled = true;
+            element('send').disabled = true;
+            element('message').textContent = 'Contacting robot…';
+            try {
+                await action();
+                element('message').textContent = 'State refreshed from robot.';
+            } catch (error) {
+                element('message').textContent = `Request failed: ${error.message}. Check the robot connection.`;
+            } finally {
+                element('refresh').disabled = false;
+                element('send').disabled = false;
+            }
+        }
+
+        element('refresh').addEventListener('click', () => performAction(refreshState));
+        element('state_form').addEventListener('submit', event => {
+            event.preventDefault();
+            performAction(async () => {
+                await requestState({
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        requested_state_idx: Number(element('requested_state').value),
+                        // Milliseconds since this page opened, wrapped to fit uint32_t.
+                        timestamp: Math.floor(performance.now()) >>> 0
+                    })
+                });
+                await refreshState();
+            });
+        });
+    </script>
+</body>
+</html>

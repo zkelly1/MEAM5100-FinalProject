@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "robot.h"
+#include "src/web_and_wifi/webserver.h"
 
 void setup()
 {
@@ -8,7 +9,8 @@ void setup()
 
     // Begin the WiFi transmission
     // This device is the access point that things connect to
-    startWiFi();
+    setupWiFi();
+    setupServer();
 
     // Setup all of our peripherals if they are connected.
     if (ROBOT_VIVE_IS_CONNECTED) {
@@ -25,22 +27,20 @@ void setup()
 void loop()
 {
     // Handle any input to the device via the website
-    const WebReading webInput = readFromWeb();
+    const WebReading webInput = readFromController();
 
     // Let's get some critical information before we handle state information
     const PositionReading position = readPosition();
     const StaminaReading stamina = readStamina();
     const BeaconReading beacon = readBeaconFrequency();
 
-    // TODO: Use valid, fresh readings to choose and execute the robot state.
-    // Silence unused-variable warnings while the state behavior is still empty.
+    // These readings will be used when we add the robot behavior.
     (void)position;
-    (void)stamina;
     (void)beacon;
 
     // If the webInput has a different state than we have, 
     // we should update the state 
-    if(CURRENT_STATE_IDX != webInput.requestedStateIdx) {
+    if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
         PREVIOUS_STATE_IDX = CURRENT_STATE_IDX; 
         CURRENT_STATE_IDX = webInput.requestedStateIdx;
     }

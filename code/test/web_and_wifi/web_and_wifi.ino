@@ -1,20 +1,21 @@
 /** @file web_and_wifi.ino
- * Standalone access point and control-page starter copied from Lab 4.
+ * Standalone access point and JSON API test.
  */
 #include "../../src/robot/src/web_and_wifi/wifi_info.h"
-#include "../../src/robot/src/web_and_wifi/webpage.h"
+#include "../../src/robot/src/web_and_wifi/webserver.h"
 
 void setup()
 {
     // Begin communicating with the serial device.
     Serial.begin(115200);
     // Start the network and print the address to open in the browser.
-    startWiFi();
-    server.begin();
+    setupWiFi();
+    setupServer();
 }
 
 void loop()
 {
-    // Serve the basic page; no motors or sensors are initialized by this sketch.
-    handleWebRequest();
+    // Handle JSON requests; sensor telemetry stays at its default invalid values.
+    // This sketch receives commands without operating any hardware.
+    (void)readFromController();
 }

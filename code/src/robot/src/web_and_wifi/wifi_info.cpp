@@ -9,11 +9,9 @@ IPAddress subnetMask(255, 255, 255, 0);
 /**
  * @brief Start the robot access point and print the control-page address.
  */
-void startWiFi()
+void setupWiFi()
 {
     WiFi.mode(WIFI_AP);
     WiFi.softAPConfig(robotIP, robotIP, subnetMask);
     WiFi.softAP(ssid, password);
-    Serial.printf("Made WiFi network \"%s\"\n", ssid);
-    Serial.printf("Open http://%s:%d\n", WiFi.softAPIP().toString().c_str(), WEB_PORT);
 }

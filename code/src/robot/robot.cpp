@@ -11,5 +11,5 @@ const char *const STATE_STRS[STATE_COUNT] = {
 uint8_t CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
 uint8_t PREVIOUS_STATE_IDX = STATE_MANUAL_CONTROL;
 
-// Start immobile until the Top Hat supplies a valid, nonzero stamina reading.
-bool ROBOT_IS_MOBILE = false;
+// Default to mobile for testing; valid Top Hat readings update this in loop().
+bool ROBOT_IS_MOBILE = true;

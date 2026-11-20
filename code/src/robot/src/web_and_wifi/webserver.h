@@ -1,0 +1,20 @@
+/** @file webserver.h
+ * JSON API between the robot and the desktop controller.
+ * Requires the ArduinoJson 7 library in addition to the ESP32 board package.
+ */
+#pragma once
+
+#include "wifi_info.h"
+
+struct WebReading {
+    bool valid = false;
+    uint8_t requestedStateIdx = 0;
+    // Controller-provided timestamp in milliseconds; not the ESP32 clock.
+    uint32_t timestamp = 0;
+};
+
+// Register the API endpoints and begin listening on WEB_PORT.
+void setupServer();
+
+// Give the HTTP server time to process a request, then return any new command.
+WebReading readFromController();
