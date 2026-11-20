@@ -5,3 +5,6 @@
 
 // Supply the global state variables used by the telemetry endpoint.
 #include "../../src/robot/robot.cpp"
+
+// Defines the packet counter shared by the server and Top Hat module.
+#include "../../src/robot/src/tophat/tophat.cpp"

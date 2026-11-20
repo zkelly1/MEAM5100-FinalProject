@@ -26,30 +26,27 @@ void setup()
 
 void loop()
 {
-    // Handle any input to the device via the website
-    const WebReading webInput = readFromController();
-
     // Let's get some critical information before we handle state information
     const PositionReading position = readPosition();
     const StaminaReading stamina = readStamina();
     const BeaconReading beacon = readBeaconFrequency();
-
-    // These readings will be used when we add the robot behavior.
-    (void)position;
-    (void)beacon;
-
-    // If the webInput has a different state than we have, 
-    // we should update the state 
-    if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
-        PREVIOUS_STATE_IDX = CURRENT_STATE_IDX; 
-        CURRENT_STATE_IDX = webInput.requestedStateIdx;
-    }
 
     // If the stamina reading is valid,
     // we should denote that our robot is not mobile
     // if our points are 0, otherwise it is mobile
     if (stamina.valid) {
         ROBOT_IS_MOBILE = stamina.points != 0;
+    }
+
+    // Handle any input to the device via the webserver
+    // our output to the client
+    const WebReading webInput = readFromController(position, stamina, beacon);
+
+    // If the webInput has a different state than we have, 
+    // we should update the state 
+    if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
+        PREVIOUS_STATE_IDX = CURRENT_STATE_IDX; 
+        CURRENT_STATE_IDX = webInput.requestedStateIdx;
     }
 
     // Run the behavior for the current state.

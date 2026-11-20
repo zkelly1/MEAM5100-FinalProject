@@ -5,41 +5,127 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot controller</title>
     <style>
-        body { font-family: sans-serif; max-width: 650px; margin: 40px auto; padding: 0 16px; }
-        select, button { font: inherit; padding: 6px; }
-        table { border-collapse: collapse; margin: 20px 0; width: 100%; }
-        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ccc; }
-        #message { min-height: 1.5em; }
+        :root { color-scheme: light; --ink:#192d38; --muted:#5c707b; --line:#dce5e9; --accent:#00776b; }
+        * { box-sizing:border-box; }
+        body { margin:0; background:#edf2f5; color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+        main { max-width:1120px; margin:0 auto; padding:44px 28px 24px; }
+        header { display:flex; justify-content:space-between; align-items:center; gap:24px; margin-bottom:28px; }
+        h1 { font-size:2rem; line-height:1.2; letter-spacing:-.04em; margin:0 0 8px; }
+        h2 { font-size:1.05rem; margin:0; letter-spacing:-.015em; }
+        p { margin:0; }
+        .muted { color:var(--muted); }
+        .eyebrow { font-size:.75rem; letter-spacing:.12em; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px; }
+        .header_actions { display:flex; align-items:center; gap:12px; flex-shrink:0; }
+        button,select { font:inherit; }
+        button { border:1px solid var(--line); border-radius:9px; padding:11px 18px; background:white; color:var(--ink); cursor:pointer; font-weight:600; transition:background .15s; }
+        button:hover { background:#e6f3f0; }
+        button:disabled { opacity:.55; cursor:wait; }
+        button.primary { background:var(--accent); border-color:var(--accent); color:white; }
+        button.primary:hover { background:#005e55; }
+        :focus-visible { outline:3px solid #3a96c2; outline-offset:3px; }
+        .badge { display:inline-flex; align-items:center; padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:#f3f6f8; color:var(--muted); font-size:.85rem; font-weight:600; }
+        [data-status="good"] { background:#e4f4ed; border-color:#b9dfcd; color:#146446; }
+        [data-status="bad"] { background:#fff0f0; border-color:#edbaba; color:#a02727; }
+        [data-status="waiting"] { background:#fff5df; border-color:#e9d5a6; color:#7c5915; }
+        .dashboard { display:grid; grid-template-columns:1.55fr 1fr; gap:20px; }
+        .card { border:1px solid var(--line); border-radius:14px; background:white; padding:24px; box-shadow:0 3px 10px #20394604; min-width:0; }
+        .card_header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:22px; }
+        .card_header .muted { font-size:.85rem; }
+        .state_card { grid-row:span 2; }
+        .state_row { display:flex; align-items:center; gap:16px; padding:18px 0; }
+        .state_row + .state_row { border-top:1px solid var(--line); }
+        .state_row:first-of-type { padding-top:0; }
+        .index { display:grid; place-items:center; flex:0 0 56px; height:56px; border-radius:10px; background:#e4f3ef; color:var(--accent); font:600 1.6rem ui-monospace,SFMono-Regular,monospace; }
+        .previous .index { background:#f0f3f5; color:var(--muted); }
+        .label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:5px; }
+        .state_name { font:600 .9rem/1.6 ui-monospace,SFMono-Regular,monospace; overflow-wrap:anywhere; }
+        form { margin-top:16px; padding-top:22px; border-top:1px solid var(--line); }
+        .form_row { display:flex; gap:10px; margin-top:8px; }
+        select { min-width:0; width:100%; border:1px solid #bccdd5; border-radius:9px; padding:11px 32px 11px 12px; background:#fff; color:var(--ink); appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%235c707b' stroke-width='2'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
+        .form_row button { white-space:nowrap; }
+        .hint { font-size:.85rem; color:var(--muted); margin-top:12px; }
+        .value { font-size:2.4rem; font-weight:600; letter-spacing:-.04em; line-height:1.15; font-variant-numeric:tabular-nums; }
+        .unit { font-size:.9rem; font-weight:400; color:var(--muted); margin-left:6px; letter-spacing:0; }
+        .metric_row { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+        .signal { width:110px; height:30px; color:#b9ccd0; flex-shrink:0; }
+        .vive_card { grid-column:1/-1; }
+        .vive_layout { display:flex; align-items:center; justify-content:center; gap:50px; }
+        .robot_box { position:relative; width:240px; padding:20px; border:2px solid #9ab8bc; border-radius:16px; background:#f2f8f7; text-align:center; }
+        .receiver { position:relative; z-index:1; }
+        .receiver::before { content:""; display:block; width:12px; height:12px; margin:0 auto 6px; border:3px solid #fff; border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+        .receiver .label { color:var(--ink); font-weight:600; }
+        .receiver_position { font:500 .95rem ui-monospace,SFMono-Regular,monospace; }
+        .robot_axis { height:42px; width:1px; margin:12px auto; border-left:2px dashed #b6cdca; }
+        .orientation { max-width:200px; }
+        .orientation .value { font-size:2rem; }
+        .status_bar { margin-top:20px; padding:16px 20px; border:1px solid var(--line); border-radius:12px; background:#f9fbfc; }
+        .status_bar p { font-size:.9rem; }
+        .metadata { display:flex; flex-wrap:wrap; gap:8px 24px; margin-top:8px; color:var(--muted); font-size:.8rem; }
+        .metadata strong { font-weight:500; font-variant-numeric:tabular-nums; }
+        footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:var(--muted); font-size:.8rem; padding:20px 2px; }
+        @media(max-width:760px) {
+            main { padding:24px 16px; } header { align-items:flex-start; flex-direction:column; gap:18px; }
+            .header_actions { width:100%; justify-content:space-between; }
+            .dashboard { grid-template-columns:1fr; gap:14px; } .state_card { grid-row:auto; }
+            .card { padding:20px; } .vive_layout { gap:20px; flex-wrap:wrap; }
+            .form_row { flex-direction:column; } .form_row button { width:100%; }
+        }
     </style>
 </head>
 <body>
-    <h1>Robot controller</h1>
-    <p>Connect to the robot's Wi-Fi, then refresh its state.</p>
-    <button id="refresh" type="button">Refresh</button>
-
-    <table>
-        <thead><tr><th>State</th><th>Index</th><th>Name</th></tr></thead>
-        <tbody>
-            <tr><th>Current</th><td id="current_idx">—</td><td id="current_name">—</td></tr>
-            <tr><th>Previous</th><td id="last_idx">—</td><td id="last_name">—</td></tr>
-        </tbody>
-    </table>
-
-    <form id="state_form">
-        <label>Requested state
-            <!-- Values match the state indices defined in robot.h. -->
-            <select id="requested_state">
-                <option value="0">STATE_MANUAL_CONTROL</option>
-                <option value="1">STATE_AUTONOMOUS_NAVIGATE</option>
-                <option value="2">STATE_AUTONOMOUS_WALL_FOLLOW</option>
-                <option value="3">STATE_AUTONOMOUS_GOAL</option>
-                <option value="4">STATE_AUTONOMOUS_FIND_BEACON</option>
-            </select>
-        </label>
-        <button id="send" type="submit">Send state</button>
-    </form>
-    <p id="message" role="status" aria-live="polite">No state received yet.</p>
-
+<main>
+    <header>
+        <div><h1>Controller</h1></div>
+        <div class="header_actions"><span id="connection" class="badge">Awaiting data</span><button id="refresh" type="button">Refresh</button></div>
+    </header>
+    <div class="dashboard">
+        <section class="card state_card" aria-labelledby="state_title">
+            <div class="card_header"><h2 id="state_title">State control</h2><span class="muted">Index / name</span></div>
+            <div class="state_row"><span id="current_idx" class="index" aria-label="Current state index">—</span><div><span class="label">Current state</span><p id="current_name" class="state_name">—</p></div></div>
+            <div class="state_row previous"><span id="last_idx" class="index" aria-label="Previous state index">—</span><div><span class="label">Previous state</span><p id="last_name" class="state_name">—</p></div></div>
+            <form id="state_form">
+                <label for="requested_state" class="label">Requested behavior</label>
+                <div class="form_row">
+                    <!-- Values match the state indices defined in robot.h. -->
+                    <select id="requested_state">
+                        <option value="0">Manual control</option><option value="1">Autonomous · Navigate</option>
+                        <option value="2">Autonomous · Wall follow</option><option value="3">Autonomous · Goal</option>
+                        <option value="4">Autonomous · Find beacon</option>
+                    </select>
+                    <button id="send" class="primary" type="submit">Send data</button>
+                </div>
+            </form>
+        </section>
+        <section class="card" aria-labelledby="tophat_title">
+            <div class="card_header"><h2 id="tophat_title">Top Hat</h2><span id="mobility" class="badge">Unknown mobility</span></div>
+            <div class="metric_row">
+                <div><span class="label">Stamina</span><p class="value"><span id="stamina">—</span><span class="unit">SP</span></p></div>
+                <div><span class="label">Received packets</span><p id="received_packets" class="value">—</p></div>
+            </div>
+        </section>
+        <section class="card" aria-labelledby="beacon_title">
+            <div class="card_header"><h2 id="beacon_title">Beacon</h2><span class="muted">Frequency</span></div>
+            <div class="metric_row"><p class="value"><span id="beacon_freq">—</span><span class="unit">Hz</span></p>
+                <svg class="signal" viewBox="0 0 110 30" aria-hidden="true"><path d="M0 15 H110" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 5"/></svg>
+            </div>
+        </section>
+        <section class="card vive_card" aria-labelledby="vive_title">
+            <div class="card_header"><h2 id="vive_title">Vive location</h2><span class="muted">Position &amp; orientation</span></div>
+            <div class="vive_layout">
+                <div class="robot_box" role="group" aria-label="Top-down robot diagram with front and back Vive receivers">
+                    <div class="receiver"><span class="label">Front Vive</span><p id="front_position" class="receiver_position">(—, —)</p></div>
+                    <div class="robot_axis" aria-hidden="true"></div>
+                    <div class="receiver"><span class="label">Back Vive</span><p id="back_position" class="receiver_position">(—, —)</p></div>
+                </div>
+                <div class="orientation"><span class="label">Heading</span><p class="value"><span id="heading">—</span><span class="unit">deg</span></p></div>
+            </div>
+        </section>
+    </div>
+    <section class="status_bar" aria-label="Request status and metadata">
+        <p id="message" role="status" aria-live="polite">Waiting for robot.</p>
+        <div class="metadata"><span>Robot timestamp <strong id="timestamp">—</strong> ms</span><span>Last refreshed <strong id="last_refresh">—</strong></span></div>
+    </section>
+</main>
     <script>
         const ROBOT_ADDRESS = "http://192.168.1.131:8080";
         const element = id => document.getElementById(id);
@@ -57,30 +143,50 @@
         }
 
         async function refreshState() {
-            const state = await requestState();
+            const response = await requestState();
+            const state = response.state;
             element('current_idx').textContent = state.current_state_idx;
             element('current_name').textContent = state.current_state_name;
             element('last_idx').textContent = state.last_state_idx;
             element('last_name').textContent = state.last_state_name;
+            element('stamina').textContent = response.tophat.stamina ?? '—';
+            element('received_packets').textContent = response.tophat.received_packets ?? '—';
+            const mobile = response.tophat.is_mobile;
+            element('mobility').textContent = mobile ? 'Mobile' : 'Immobilized';
+            element('mobility').dataset.status = mobile ? 'good' : 'bad';
+            element('beacon_freq').textContent = response.beacon.freq ?? '—';
+            const front = response.vive.vive_front_position_x_y;
+            const back = response.vive.vive_back_position_x_y;
+            element('front_position').textContent = `(${front[0] ?? '—'}, ${front[1] ?? '—'})`;
+            element('back_position').textContent = `(${back[0] ?? '—'}, ${back[1] ?? '—'})`;
+            element('heading').textContent = response.vive.heading ?? '—';
+            element('timestamp').textContent = response.metadata.timestamp;
+            element('last_refresh').textContent = new Date().toLocaleTimeString();
         }
 
         // Only send requests when a button is clicked; there is no automatic polling.
-        async function performAction(action) {
+        async function performAction(action, successMessage) {
             element('refresh').disabled = true;
             element('send').disabled = true;
             element('message').textContent = 'Contacting robot…';
+            element('connection').textContent = 'Requesting';
+            element('connection').dataset.status = 'waiting';
             try {
                 await action();
-                element('message').textContent = 'State refreshed from robot.';
+                element('message').textContent = successMessage;
+                element('connection').textContent = 'Request succeeded';
+                element('connection').dataset.status = 'good';
             } catch (error) {
-                element('message').textContent = `Request failed: ${error.message}. Check the robot connection.`;
+                element('message').textContent = `Request failed: ${error.message}. Check Wi-Fi. Any displayed readings are from the last successful refresh.`;
+                element('connection').textContent = 'Request failed';
+                element('connection').dataset.status = 'bad';
             } finally {
                 element('refresh').disabled = false;
                 element('send').disabled = false;
             }
         }
 
-        element('refresh').addEventListener('click', () => performAction(refreshState));
+        element('refresh').addEventListener('click', () => performAction(refreshState, 'Data refreshed.'));
         element('state_form').addEventListener('submit', event => {
             event.preventDefault();
             performAction(async () => {
@@ -94,7 +200,7 @@
                     })
                 });
                 await refreshState();
-            });
+            }, 'Data sent and refreshed.');
         });
     </script>
 </body>

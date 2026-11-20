@@ -5,6 +5,9 @@
 #pragma once
 
 #include "wifi_info.h"
+#include "../vive_detection/vive_detection.h"
+#include "../tophat/tophat.h"
+#include "../beacon_detection/beacon_detection.h"
 
 struct WebReading {
     bool valid = false;
@@ -17,4 +20,6 @@ struct WebReading {
 void setupServer();
 
 // Give the HTTP server time to process a request, then return any new command.
-WebReading readFromController();
+WebReading readFromController(const PositionReading &position,
+                              const StaminaReading &stamina,
+                              const BeaconReading &beacon);

@@ -21,21 +21,20 @@ BeaconReading readBeaconFrequency()
     // Then, let's get the current time.
     const uint32_t currentTime = millis();
 
-    // If the beacon sensor is not connected, just return a dummy value
-    if (!ROBOT_BEACONSENSOR_IS_CONNECTED) {
-        return reading; 
-    }
 
     // Let's get the current reading when the measurement interval has elapsed.
     if (currentTime - lastReadTime >= BEACON_MEASUREMENT_INTERVAL_MS) {
-        // TODO: Snapshot interrupt timing safely, then calculate the beacon frequency.
-        // Update the value and validity here once the read logic is implemented.
-        // For now, the cached reading stays invalid.
+        // Only access the hardware when it is connected.
+        if (ROBOT_BEACONSENSOR_IS_CONNECTED) {
+            // TODO: Snapshot interrupt timing safely, then calculate the beacon frequency.
+            // Update the value and validity here once the read logic is implemented.
+            // For now, the cached reading stays invalid.
+        }
 
         // Save the time of this read attempt
         reading.last_update_ms = millis();
 
-        // Save the last read time as the current read time.
+        // Advance the interval even when the sensor is disconnected.
         lastReadTime = currentTime;
     }
 

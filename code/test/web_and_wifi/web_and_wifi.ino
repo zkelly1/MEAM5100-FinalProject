@@ -17,5 +17,8 @@ void loop()
 {
     // Handle JSON requests; sensor telemetry stays at its default invalid values.
     // This sketch receives commands without operating any hardware.
-    (void)readFromController();
+    const PositionReading position{};
+    const StaminaReading stamina{};
+    const BeaconReading beacon{};
+    (void)readFromController(position, stamina, beacon);
 }
