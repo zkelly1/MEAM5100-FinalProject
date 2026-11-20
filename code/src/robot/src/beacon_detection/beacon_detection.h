@@ -8,7 +8,7 @@ constexpr uint8_t BEACON_25_PIN = 42;
 
 
 // How often we process which frequency we are measuring
-constexpr uint32_t BEACON_MEASUREMENT_INTERVAL = 50;
+constexpr uint32_t BEACON_MEASUREMENT_INTERVAL_MS = 50;
 
 struct BeaconReading {
     float frequency_hz = 0.0f;

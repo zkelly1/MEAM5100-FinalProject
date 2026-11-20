@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "../../robot.h"
 #include <Wire.h>
 #include <utility>
 #include "tophat.h"
@@ -43,8 +44,13 @@ StaminaReading readStamina()
     // Then, let's get the current time.
     const uint32_t currentTime = millis();
 
+    // If the Top Hat is not connected, just return a dummy value
+    if (!ROBOT_TOPHAT_IS_CONNECTED) {
+        return reading; 
+    }
+
     // Let's get the current reading when the measurement interval has elapsed.
-    if (currentTime - lastReadTime >= TOPHAT_MEASUREMENT_INTERVAL) {
+    if (currentTime - lastReadTime >= TOPHAT_MEASUREMENT_INTERVAL_MS) {
         // For now, report zero received wireless packets, then request stamina.
         // TODO: Replace zero with the actual packet count when WiFi is connected.
         uint8_t packets = 0; 
@@ -68,9 +74,6 @@ StaminaReading readStamina()
                 reading.points = stamina;
             }
         }
-
-        // Save the time of this read attempt, even if the reading is invalid.
-        reading.last_update_ms = millis();
 
         // Save the last read time as the current read time.
         lastReadTime = currentTime;

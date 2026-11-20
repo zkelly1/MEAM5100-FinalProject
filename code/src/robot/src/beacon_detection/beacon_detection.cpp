@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "../../robot.h"
 #include "beacon_detection.h"
 
 void setupBeacon()
@@ -20,8 +21,13 @@ BeaconReading readBeaconFrequency()
     // Then, let's get the current time.
     const uint32_t currentTime = millis();
 
+    // If the beacon sensor is not connected, just return a dummy value
+    if (!ROBOT_BEACONSENSOR_IS_CONNECTED) {
+        return reading; 
+    }
+
     // Let's get the current reading when the measurement interval has elapsed.
-    if (currentTime - lastReadTime >= BEACON_MEASUREMENT_INTERVAL) {
+    if (currentTime - lastReadTime >= BEACON_MEASUREMENT_INTERVAL_MS) {
         // TODO: Snapshot interrupt timing safely, then calculate the beacon frequency.
         // Update the value and validity here once the read logic is implemented.
         // For now, the cached reading stays invalid.

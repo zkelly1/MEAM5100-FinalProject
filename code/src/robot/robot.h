@@ -5,13 +5,30 @@
 #include "src/vive_detection/vive_detection.h"
 #include "src/tophat/tophat.h"
 #include "src/beacon_detection/beacon_detection.h"
+#include "src/web_and_wifi/wifi_info.h"
+
+
+// Hardware configuration: true enables setup and reads; false skips setup
+// and makes the read function return its default (invalid) reading.
+
+// If the vive sensors are not connected, just return a dummy value
+constexpr bool ROBOT_VIVE_IS_CONNECTED = true;
+
+// If the Top Hat is not connected, just return a dummy value
+constexpr bool ROBOT_TOPHAT_IS_CONNECTED = true;
+
+// If the beacon sensor is not connected, just return a dummy value
+constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = true;
 
 #define STATE_MANUAL_CONTROL ((uint8_t)0)
-#define STATE_WALL_FOLLOW ((uint8_t)1)
-#define STATE_IMMOBILE ((uint8_t)2)
+#define STATE_AUTONOMOUS_NAVIGATE ((uint8_t)1)
+#define STATE_AUTONOMOUS_WALL_FOLLOW ((uint8_t)2)
+#define STATE_AUTONOMOUS_GOAL ((uint8_t)3)
+#define STATE_AUTONOMOUS_FIND_BEACON ((uint8_t)4)
 
-// Declared here for shared use; defined once in robot.cpp.
-// Array entries follow the numeric state IDs above.
-extern const char *const STATE_STRS[3];
-extern uint8_t STATE_IDX;
+constexpr uint8_t STATE_COUNT = 5;
 
+extern const char *const STATE_STRS[STATE_COUNT];
+extern uint8_t CURRENT_STATE_IDX;
+extern uint8_t PREVIOUS_STATE_IDX;
+extern bool ROBOT_IS_MOBILE;
