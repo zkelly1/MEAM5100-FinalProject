@@ -27,6 +27,48 @@ void setup()
     }
 }
 
+// Handle state transitions,
+void transitionState(WebReading &webInput,
+                     const PositionReading &position,
+                     const StaminaReading &stamina,
+                     const BeaconReading &beacon,
+                     const MotorReading &motor)
+{
+    // If the webInput has a different state than we have,
+    // we should update the state
+    if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
+        PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+        CURRENT_STATE_IDX = webInput.requestedStateIdx;
+    }
+
+    // If we are currently in autonomous turn to beacon to beacon state
+    // this just involves rotating
+    if(CURRENT_STATE_IDX == STATE_AUTONOMOUS_TURN_TO_BEACON) {
+        bool beaconFound = beacon.valid && (beacon.clamped_25hz == BEACON_25_FREQUENCY_HZ || beacon.clamped_662hz == BEACON_662_FREQUENCY_HZ);
+
+
+        // If we just found the beacon, we need to
+        // enter the manual control state with stopped motors
+        if(beaconFound) {
+
+            // If the beacon is found, let's just add a hacky
+            // thing where we force a stop regardless of
+            // the user input (if it exists or doesn't exist)
+            webInput.valid = true;
+            webInput.requestedStateIdx = STATE_MANUAL_CONTROL;
+            webInput.leftRPM = 0;
+            webInput.rightRPM = 0;
+
+            // Swap the states
+            PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+            CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+        }
+
+        // Otherwise, device executes automatic turning
+    }
+
+}
+
 void loop()
 {
     // Let's get some critical information before we handle state information
@@ -38,20 +80,20 @@ void loop()
     // If the stamina reading is valid,
     // we should denote that our robot is not mobile
     // if our points are 0, otherwise it is mobile
+    // This will be global variable for the whole robot, so
+    // for instance the motors will just know
     if (stamina.valid) {
         ROBOT_IS_MOBILE = stamina.points != 0;
     }
 
     // Handle any input to the device via the webserver
-    // our output to the client
-    const WebReading webInput = readFromController(position, stamina, beacon, motor);
+    // our output to the client.
+    // NOTE: We do NOT make this const because we may do some hacky additions
+    //       do it to get the behavior that we want
+    WebReading webInput = readFromController(position, stamina, beacon, motor);
 
-    // If the webInput has a different state than we have, 
-    // we should update the state 
-    if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
-        PREVIOUS_STATE_IDX = CURRENT_STATE_IDX; 
-        CURRENT_STATE_IDX = webInput.requestedStateIdx;
-    }
+    // Given the inputs, transition states if necessary
+    transitionState(webInput, position, stamina, beacon, motor);
 
     // Run the behavior for the current state.
     switch (CURRENT_STATE_IDX) {
@@ -63,7 +105,8 @@ void loop()
            4. Tackle the TA bot
         */
         case STATE_MANUAL_CONTROL: {
-            updateMotor(webInput);
+            // Update the motor RPM with the web input
+            updateMotorRPM(webInput);
             Serial.println(STATE_STRS[CURRENT_STATE_IDX]);
             break;
         }
@@ -99,6 +142,19 @@ void loop()
             break;
         }
 
+        case STATE_AUTONOMOUS_TURN_TO_BEACON: {
+            // Let's just make a fake web turn command to force
+            // the robot to turn to the left
+            WebReading turnCommand{};
+            turnCommand.valid = true;
+            turnCommand.requestedStateIdx = STATE_AUTONOMOUS_TURN_TO_BEACON;
+            turnCommand.leftRPM = 0.0f;
+            turnCommand.rightRPM = 10.0f;
+            updateMotorRPM(turnCommand);
+
+            break;
+        }
+
         // TODO: Find cube and score cube, read beacon and score an active goal
 
 
@@ -108,8 +164,9 @@ void loop()
             break;
         }
     }
-    
-    // Continue control and timeout handling even when no web command arrives.
+
+    // Update the duty cycle and such things on the motors
+    // to actually achieve the requested RPM
     updateMotorControl();
 
 }

@@ -23,25 +23,30 @@ static void IRAM_ATTR countBeacon25Pulse()
 
 // Keep both inputs' raw measurements and classifications in one reading.
 // Each clamped value is its input's target frequency, or -1 when unrecognized.
-static BeaconReading calculateFrequency(uint32_t edges662, uint32_t edges25,
-                                        uint32_t elapsedMs)
+static void calculateFrequency(BeaconReading &reading, uint32_t edges662, uint32_t edges25,
+                               uint32_t elapsedMs)
 {
-    BeaconReading result{};
+
     // Each rising edge is one cycle. Convert cycles per millisecond to Hz using
     // the actual measurement window shared by both counters. The caller waits
     // for the measurement interval, so elapsedMs is always greater than zero.
-    result.raw_25hz = edges25 * 1000.0f / elapsedMs;
-    result.raw_662hz = edges662 * 1000.0f / elapsedMs;
+    reading.raw_25hz = edges25 * 1000.0f / elapsedMs;
+    reading.raw_662hz = edges662 * 1000.0f / elapsedMs;
 
     // Include both tolerance bounds. Classify each input independently so that
     // detecting one beacon does not discard the other input's measurement.
-    result.clamped_25hz =
-        (result.raw_25hz >= BEACON_25_MIN_HZ && result.raw_25hz <= BEACON_25_MAX_HZ)
-        ? 25.0f : -1.0f;
-    result.clamped_662hz =
-        (result.raw_662hz >= BEACON_662_MIN_HZ && result.raw_662hz <= BEACON_662_MAX_HZ)
-        ? 662.0f : -1.0f;
-    return result;
+    if (reading.raw_25hz >= BEACON_25_MIN_HZ && reading.raw_25hz <= BEACON_25_MAX_HZ) {
+        reading.clamped_25hz = 25.0f;
+    } else {
+        reading.clamped_25hz = -1.0f;
+    }
+
+    if (reading.raw_662hz >= BEACON_662_MIN_HZ && reading.raw_662hz <= BEACON_662_MAX_HZ) {
+        reading.clamped_662hz = 662.0f;
+    } else {
+        reading.clamped_662hz = -1.0f;
+    }
+
 }
 
 void setupBeacon()
@@ -93,7 +98,7 @@ BeaconReading readBeaconFrequency()
             const uint32_t elapsedMs = currentTime - lastReadTime;
 
             // One call preserves both raw frequencies and their independent classifications.
-            reading = calculateFrequency(edges662, edges25, elapsedMs);
+            calculateFrequency(reading, edges662, edges25, elapsedMs);
         }
 
         // Save the time of this read attempt

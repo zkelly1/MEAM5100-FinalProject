@@ -13,18 +13,19 @@
 
 // Hardware configuration: true enables setup and reads, false skips setup
 // and makes the read function return its default invalud / dummy reading.
-constexpr bool ROBOT_MOTOR_IS_CONNECTED = false;
+constexpr bool ROBOT_MOTOR_IS_CONNECTED = true;
 constexpr bool ROBOT_VIVE_IS_CONNECTED = false;
 constexpr bool ROBOT_TOPHAT_IS_CONNECTED = false;
-constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = false;
+constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = true;
 
 // States: Enums for quick reference 
-constexpr uint8_t STATE_COUNT = 5;
+constexpr uint8_t STATE_COUNT = 6;
 #define STATE_MANUAL_CONTROL ((uint8_t)0)
 #define STATE_AUTONOMOUS_NAVIGATE ((uint8_t)1)
 #define STATE_AUTONOMOUS_WALL_FOLLOW ((uint8_t)2)
 #define STATE_AUTONOMOUS_GOAL ((uint8_t)3)
 #define STATE_AUTONOMOUS_FIND_BEACON ((uint8_t)4)
+#define STATE_AUTONOMOUS_TURN_TO_BEACON ((uint8_t)5)
 
 // States: Also we will make a list of string representations of those 
 // states 

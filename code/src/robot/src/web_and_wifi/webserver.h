@@ -15,7 +15,6 @@ struct WebReading {
     float leftRPM = 0.0f;
     float rightRPM = 0.0f;
     uint8_t requestedStateIdx = 0;
-    // Controller-provided timestamp in milliseconds; not the ESP32 clock.
     uint32_t timestamp = 0;
 };
 

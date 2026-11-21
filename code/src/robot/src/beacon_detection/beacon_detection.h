@@ -27,11 +27,13 @@ constexpr float BEACON_662_MAX_HZ = BEACON_662_FREQUENCY_HZ + BEACON_662_ERROR_H
 
 struct BeaconReading {
     float raw_25hz = 0.0f;
-    // Each input is classified independently; -1 means unrecognized.
+
+    // Each input is classified independently, -1 means unrecognized.
     float clamped_25hz = -1.0f;
     float raw_662hz = 0.0f;
     float clamped_662hz = -1.0f;
-    bool valid = true;
+
+    bool valid = true; // added a valid flag here in case we want to do something with it later, but right now always true
     uint32_t last_update_ms = 0;
 };
 

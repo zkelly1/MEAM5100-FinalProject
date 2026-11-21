@@ -58,6 +58,7 @@
         .form_row { display:flex; gap:10px; margin-top:8px; }
         select { min-width:0; width:100%; border:1px solid #bccdd5; border-radius:9px; padding:11px 32px 11px 12px; background:#fff; color:var(--ink); appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%235c707b' stroke-width='2'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
         .form_row button { white-space:nowrap; }
+        .drive_pad button { touch-action:none; user-select:none; }
         .drive_pad { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:100%; max-width:580px; margin:26px auto; }
         .drive_pad button { min-height:108px; padding:20px 8px; font-size:1.15rem; touch-action:manipulation; }
         .drive_pad [data-direction="forward"] { grid-column:2; }
@@ -142,13 +143,14 @@
                         <option value="0">Manual control</option><option value="1">Autonomous · Navigate</option>
                         <option value="2">Autonomous · Wall follow</option><option value="3">Autonomous · Goal</option>
                         <option value="4">Autonomous · Find beacon</option>
+                        <option value="5">Autonomous · Turn to beacon</option>
                     </select>
                     <button id="send" class="primary" type="submit">Send data</button>
                 </div>
                 <div class="speed_control">
-                    <label for="drive_speed" class="label">Duty <output id="speed_value">100% · Test mode</output></label>
-                    <input id="drive_speed" type="range" min="0" max="100" step="5" value="100" disabled aria-describedby="duty_test_note">
-                    <p id="duty_test_note" class="hint">Testing: duty is fixed at 100%. RPM commands select direction only; speed regulation is disabled.</p>
+                    <label for="drive_speed" class="label">Target speed <output id="speed_value">20 RPM</output></label>
+                    <input id="drive_speed" type="range" min="0" max="20" step="1" value="20" aria-describedby="duty_test_note">
+                    <p id="duty_test_note" class="hint">Wheel speed for the PI controller. The robot caps it at MAX_WHEEL_SPEED_RPM (20 RPM in motor.h).</p>
                 </div>
                 <div class="drive_pad" role="group" aria-label="Drive direction">
                     <button type="button" data-direction="forward" aria-pressed="false">↑ Forward</button>
@@ -157,8 +159,8 @@
                     <button type="button" data-direction="right" aria-pressed="false">Right →</button>
                     <button type="button" data-direction="back" aria-pressed="false">↓ Back</button>
                 </div>
-                <p id="drive_preview" class="muted">Left 0% · Right 0%</p>
-                <p class="hint">Click a direction to send a manual command. Left/right turn in place. Each click sends once; motors stop after 750 ms without another command.</p>
+                <p id="drive_preview" class="muted">Left 0 RPM · Right 0 RPM</p>
+                <p class="hint">Hold a direction to drive; release to stop. Commands repeat every 150 ms. Left/right turn in place. Connection loss stops the motors after 750 ms.</p>
             </form>
         </section>
       </div>
@@ -215,32 +217,119 @@
 
         let driveDirection = 'stop';
         function driveRPM() {
-            // Preserve the existing RPM API; firmware test mode uses only the sign.
-            const rpm = 20;
+            // Target wheel speed from the slider; the PI controller holds it.
+            const rpm = Number(element('drive_speed').value);
             const signs = { forward: [1, 1], back: [-1, -1], left: [-1, 1], right: [1, -1], stop: [0, 0] };
             return signs[driveDirection].map(sign => sign * rpm);
         }
         function updateDrivePreview() {
-            element('speed_value').textContent = '100% · Test mode';
+            element('speed_value').textContent = `${element('drive_speed').value} RPM`;
             const [left, right] = driveRPM();
-            element('drive_preview').textContent = `Left ${Math.sign(left) * 100}% · Right ${Math.sign(right) * 100}%`;
+            element('drive_preview').textContent = `Left ${left} RPM · Right ${right} RPM`;
             document.querySelectorAll('[data-direction]').forEach(button => {
                 button.setAttribute('aria-pressed', String(button.dataset.direction === driveDirection));
             });
         }
         element('drive_speed').addEventListener('input', updateDrivePreview);
-        document.querySelectorAll('[data-direction]').forEach(button => {
-            button.addEventListener('click', () => {
-                driveDirection = button.dataset.direction;
-                element('requested_state').value = '0';
-                updateDrivePreview();
-                element('state_form').requestSubmit();
-            });
-        });
-        element('requested_state').addEventListener('change', () => {
+        let holdTimer = null;
+        let heldButton = null;
+        let heldInput = null;
+        let pendingCommand = null;
+        let sendingCommand = false;
+
+        // Serialize POSTs and keep only the latest intent: release replaces any
+        // queued movement with stop, without an accumulating request backlog.
+        async function sendDriveCommand() {
+            const [leftRPM, rightRPM] = driveRPM();
+            pendingCommand = {
+                requested_state_idx: Number(element('requested_state').value),
+                leftRPM, rightRPM,
+                timestamp: Math.floor(performance.now()) >>> 0
+            };
+            if (sendingCommand) return;
+            sendingCommand = true;
+            try {
+                while (pendingCommand) {
+                    const command = pendingCommand;
+                    pendingCommand = null;
+                    await requestState({
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(command)
+                    });
+                    element('connection').textContent = 'Request succeeded';
+                    element('connection').dataset.status = 'good';
+                    element('request_error').hidden = true;
+                }
+            } catch (error) {
+                endHold(false);
+                pendingCommand = null;
+                element('request_error').hidden = false;
+                element('message').textContent = `Request failed: ${error.message}. Hold again to retry. The robot stops when commands time out.`;
+                element('connection').textContent = 'Request failed';
+                element('connection').dataset.status = 'bad';
+            } finally {
+                sendingCommand = false;
+            }
+        }
+
+        function endHold(sendStop = true) {
+            const wasHolding = heldButton !== null;
+            clearInterval(holdTimer);
+            holdTimer = null;
+            heldButton = null;
+            heldInput = null;
             driveDirection = 'stop';
             updateDrivePreview();
+            if (sendStop && wasHolding) sendDriveCommand();
+        }
+
+        function beginHold(button, input) {
+            if (heldButton) return;
+            heldButton = button;
+            heldInput = input;
+            driveDirection = button.dataset.direction;
+            element('requested_state').value = '0';
+            updateDrivePreview();
+            sendDriveCommand();
+            if (driveDirection !== 'stop') holdTimer = setInterval(sendDriveCommand, 150);
+        }
+
+        document.querySelectorAll('[data-direction]').forEach(button => {
+            button.addEventListener('pointerdown', event => {
+                if (event.button !== 0 || heldButton) return;
+                event.preventDefault();
+                button.focus();
+                button.setPointerCapture(event.pointerId);
+                beginHold(button, event.pointerId);
+            });
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+                button.addEventListener(type, event => {
+                    if (heldButton === button && heldInput === event.pointerId) endHold();
+                });
+            }
+            button.addEventListener('keydown', event => {
+                if (![' ', 'Enter'].includes(event.key)) return;
+                event.preventDefault();
+                if (!event.repeat) beginHold(button, event.key);
+            });
+            button.addEventListener('keyup', event => {
+                if (heldButton === button && heldInput === event.key) {
+                    event.preventDefault();
+                    endHold();
+                }
+            });
+            button.addEventListener('blur', () => {
+                if (heldButton === button) endHold();
+            });
+            button.addEventListener('contextmenu', event => event.preventDefault());
         });
+        window.addEventListener('blur', () => endHold());
+        window.addEventListener('pagehide', () => endHold());
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) endHold();
+        });
+        element('requested_state').addEventListener('change', () => endHold());
 
         // GET and POST use the same endpoint; the HTTP method selects the handler.
         async function requestState(options = {}) {
@@ -280,11 +369,10 @@
             element('last_refresh').textContent = new Date().toLocaleTimeString();
         }
 
-        // Only send requests when a button is clicked; there is no automatic polling.
+        // Manual telemetry refresh; drive commands use their own serialized queue.
         async function performAction(action, successMessage) {
             element('refresh').disabled = true;
             element('send').disabled = true;
-            document.querySelectorAll('[data-direction]').forEach(button => button.disabled = true);
             element('request_error').hidden = true;
             element('connection').textContent = 'Requesting';
             element('connection').dataset.status = 'waiting';
@@ -301,28 +389,13 @@
             } finally {
                 element('refresh').disabled = false;
                 element('send').disabled = false;
-                document.querySelectorAll('[data-direction]').forEach(button => button.disabled = false);
             }
         }
 
         element('refresh').addEventListener('click', () => performAction(refreshState, 'Data refreshed.'));
         element('state_form').addEventListener('submit', event => {
             event.preventDefault();
-            const [leftRPM, rightRPM] = driveRPM();
-            performAction(async () => {
-                await requestState({
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        requested_state_idx: Number(element('requested_state').value),
-                        leftRPM,
-                        rightRPM,
-                        // Milliseconds since this page opened, wrapped to fit uint32_t.
-                        timestamp: Math.floor(performance.now()) >>> 0
-                    })
-                });
-                await refreshState();
-            }, 'Data sent and refreshed.');
+            sendDriveCommand();
         });
     </script>
 </body>
