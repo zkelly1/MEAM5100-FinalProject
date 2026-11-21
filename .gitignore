@@ -83,3 +83,7 @@ htmlcov/
 *.lot
 /submission/*.log
 /submission/*.xdv
+
+# Temporary file bundles and concept renders
+/new_state_only_changed_files.zip
+/media/design_renders/
