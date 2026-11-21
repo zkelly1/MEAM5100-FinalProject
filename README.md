@@ -35,13 +35,15 @@ port. We compiled this version with ESP32 package **3.3.12** and ArduinoJson
 is included in the repository. Check the pin assignments and connected-device
 flags before uploading.
 
-The robot and the computer communicate through JSON messages over HTTP. The
-webpage sends a `POST` to `/state` containing the requested state, left and right
+The robot and the computer communicate over Wi-Fi. The robot creates its own
+Wi-Fi access point and runs a web server using HTTP over TCP. The webpage acts
+as the client, and the server and client exchange JSON messages with each other.
+The client sends a `POST` to `/state` containing the requested state, left and right
 wheel RPM, and a timestamp. A `GET` to the same endpoint returns the robot's
 state and sensor readings. ArduinoJson parses incoming commands and builds the
 responses on the ESP32.
 
-The robot creates its own Wi-Fi network, configured in
+The Wi-Fi network settings are configured in
 [`wifi_info.cpp`](code/src/robot/src/web_and_wifi/wifi_info.cpp). Connect the
 computer to that network. With Python 3 installed, run this from the repository
 root to serve the webpage:
