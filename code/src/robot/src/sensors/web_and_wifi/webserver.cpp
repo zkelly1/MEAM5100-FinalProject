@@ -6,7 +6,7 @@
 #include <WebServer.h>
 
 static WebServer server(WEB_PORT);
-static WebReading pendingCommand;
+static WebReading nextCommand;
 
 // Own copies of the latest readings so the HTTP handlers can access them.
 struct StateSnapshot {
@@ -14,6 +14,7 @@ struct StateSnapshot {
     StaminaReading stamina;
     BeaconReading beacon;
     MotorReading motor;
+    WhiskerReading whisker;
 };
 static StateSnapshot stateSnapshot;
 
@@ -50,25 +51,26 @@ void setupServer()
     server.begin();
 }
 
-// Main loop: process incoming requests and return any new command.
 WebReading readFromController(const PositionReading &position,
                               const StaminaReading &stamina,
                               const BeaconReading &beacon,
-                              const MotorReading &motor)
+                              const MotorReading &motor,
+                              const WhiskerReading &whisker)
 {
-    // Const references avoid copying on entry and prevent changing the caller's
-    // readings. Assignments below copy them into our persistent snapshot.
+    // Copy the current state to the snapshot so we can return it 
+    // if the user sends a GET
     stateSnapshot.position = position;
     stateSnapshot.stamina = stamina;
     stateSnapshot.beacon = beacon;
     stateSnapshot.motor = motor;
+    stateSnapshot.whisker = whisker;
 
     // Update the snapshot before a GET handler can use it.
     
     // Then, handle any GETs or POSTs
-    pendingCommand.valid = false;
+    nextCommand.valid = false;
     server.handleClient();
-    return pendingCommand;
+    return nextCommand;
 }
 
 
@@ -115,31 +117,41 @@ static void sendState()
     response["motor"]["rightEncoderCount"] = stateSnapshot.motor.rightEncoderCount;
     response["motor"]["rightObservedRPM"] = stateSnapshot.motor.rightObservedRPM;
 
+    // Whisker: only send the last command if the reading is valid.
+    response["whisker"]["requestedAngleDegrees"] = nullptr;
+    response["whisker"]["pulseWidthUs"] = nullptr;
+    response["whisker"]["last_update_ms"] = nullptr;
+    if (stateSnapshot.whisker.valid) {
+        response["whisker"]["requestedAngleDegrees"] = stateSnapshot.whisker.requestedAngleDegrees;
+        response["whisker"]["pulseWidthUs"] = stateSnapshot.whisker.pulseWidthUs;
+        response["whisker"]["last_update_ms"] = stateSnapshot.whisker.last_update_ms;
+    }
+
     // Top Hat: keep missing readings distinct from an actual zero stamina.
-    response["tophat"]["is_mobile"] = ROBOT_IS_MOBILE;
+    response["tophat"]["is_mobile"] = nullptr;
     response["tophat"]["received_packets"] = received_packets;
     response["tophat"]["stamina"] = nullptr;
     if (stateSnapshot.stamina.valid) {
         response["tophat"]["stamina"] = stateSnapshot.stamina.points;
+        response["tophat"]["is_mobile"] = stateSnapshot.stamina.points != 0;
     }
 
     // Vive: report each receiver's position separately, without a midpoint.
-    const PositionReading &position = stateSnapshot.position;
     response["vive"]["vive_front_position_x_y"][0] = nullptr;
     response["vive"]["vive_front_position_x_y"][1] = nullptr;
-    if (position.front.valid) {
-        response["vive"]["vive_front_position_x_y"][0] = position.front.x;
-        response["vive"]["vive_front_position_x_y"][1] = position.front.y;
+    if (stateSnapshot.position.front.valid) {
+        response["vive"]["vive_front_position_x_y"][0] = stateSnapshot.position.front.x;
+        response["vive"]["vive_front_position_x_y"][1] = stateSnapshot.position.front.y;
     }
     response["vive"]["vive_back_position_x_y"][0] = nullptr;
     response["vive"]["vive_back_position_x_y"][1] = nullptr;
-    if (position.back.valid) {
-        response["vive"]["vive_back_position_x_y"][0] = position.back.x;
-        response["vive"]["vive_back_position_x_y"][1] = position.back.y;
+    if (stateSnapshot.position.back.valid) {
+        response["vive"]["vive_back_position_x_y"][0] = stateSnapshot.position.back.x;
+        response["vive"]["vive_back_position_x_y"][1] = stateSnapshot.position.back.y;
     }
     response["vive"]["heading"] = nullptr;
-    if (position.both_positions_valid && isfinite(position.heading)) {
-        response["vive"]["heading"] = position.heading;
+    if (stateSnapshot.position.both_positions_valid && isfinite(stateSnapshot.position.heading)) {
+        response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
     // Metadata: milliseconds since the ESP32 started.
@@ -149,34 +161,47 @@ static void sendState()
     sendJson(200, response);
 }
 
-// POST /state expects requested_state_idx, timestamp, leftRPM, and rightRPM.
+// POST /state expects requested_state_idx, timestamp, leftRPM, rightRPM,
+// and whisker.angleDegrees.
 static void receiveState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data:
     // count one incoming request per handler call, not TCP ACKs or resends.
     ++received_packets;
 
+    // First, let's read the JSON command we just received.
     JsonDocument command;
-
-    // Attempt to deserialize the JSON command we just received 
     const DeserializationError error = deserializeJson(command, server.arg("plain"));
-    if (error || !command["requested_state_idx"].is<uint8_t>() ||
+
+    // If we could not read the JSON, there is nothing to process.
+    if (error) {
+        sendError(400, "Invalid JSON command");
+        return;
+    }
+
+
+    // Let's make sure the state and timestamp are valid integers.
+    if (!command["requested_state_idx"].is<uint8_t>() ||
         !command["timestamp"].is<uint32_t>()) {
         sendError(400, "Expected requested_state_idx and timestamp integers");
         return;
     }
 
-    // Grab the requested state out of it
+    // Then, check that the requested state is one we actually have.
     const uint8_t requestedStateIdx = command["requested_state_idx"];
     if (requestedStateIdx >= STATE_COUNT) {
         sendError(400, "Unknown robot state");
         return;
     }
 
+
+    // Both motor speeds should be numbers.
     if (!command["leftRPM"].is<float>() || !command["rightRPM"].is<float>()) {
         sendError(400, "Expected numeric leftRPM and rightRPM");
         return;
     }
+
+    // Grab the speeds and check that neither is infinite or NaN.
     const float leftRPM = command["leftRPM"].as<float>();
     const float rightRPM = command["rightRPM"].as<float>();
     if (!isfinite(leftRPM) || !isfinite(rightRPM)) {
@@ -184,14 +209,35 @@ static void receiveState()
         return;
     }
 
-    // Update the pending command with this information from the controller
-    pendingCommand.leftRPM = leftRPM;
-    pendingCommand.rightRPM = rightRPM;
-    pendingCommand.requestedStateIdx = requestedStateIdx;
-    pendingCommand.timestamp = command["timestamp"];
-    pendingCommand.valid = true;
 
-    // Send a response back
+    // We should also have a whisker angle in degrees.
+    // Missing values, null, and strings are not valid angles.
+    if (!command["whisker"]["angleDegrees"].is<float>()) {
+        sendError(400, "Expected numeric whisker.angleDegrees");
+        return;
+    }
+
+    // Let's check that the angle is finite and within our servo's range.
+    const float whiskerAngleDegrees = command["whisker"]["angleDegrees"].as<float>();
+    if (!isfinite(whiskerAngleDegrees)
+        || whiskerAngleDegrees < WHISKER_MIN_ANGLE_DEGREES
+        || whiskerAngleDegrees > WHISKER_MAX_ANGLE_DEGREES) {
+        sendError(400, "Whisker angle must be finite and within the configured range");
+        return;
+    }
+
+
+    // If everything checks out, update the next command.
+    // We wait until here so a bad request cannot partially change it.
+    nextCommand.leftRPM = leftRPM;
+    nextCommand.rightRPM = rightRPM;
+    nextCommand.requestedStateIdx = requestedStateIdx;
+    nextCommand.timestamp = command["timestamp"];
+    nextCommand.whiskerAngleDegrees = whiskerAngleDegrees;
+    nextCommand.valid = true;
+
+
+    // Send a response back so the controller knows we accepted the command.
     JsonDocument response;
     response["ok"] = true;
     sendJson(202, response);

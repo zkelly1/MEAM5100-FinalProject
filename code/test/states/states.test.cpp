@@ -15,7 +15,8 @@ PositionReading readPosition() { return {}; }
 StaminaReading readStamina() { return nextStamina; }
 BeaconReading readBeaconFrequency() { return nextBeacon; }
 WebReading readFromController(const PositionReading &, const StaminaReading &,
-                              const BeaconReading &, const MotorReading &)
+                              const BeaconReading &, const MotorReading &,
+                              const WhiskerReading &)
 {
     const WebReading result = nextCommand;
     nextCommand.valid = false;
@@ -79,7 +80,7 @@ int main()
 
     const WebReading immutableInput{true, 18, 19, STATE_AUTONOMOUS_TURN_TO_BEACON, 42};
     CURRENT_STATE_IDX = STATE_AUTONOMOUS_TURN_TO_BEACON;
-    autonomous_turn_to_beacon(immutableInput, {}, {}, nextBeacon, readMotor());
+    autonomous_turn_to_beacon(immutableInput, {}, {}, nextBeacon, readMotor(), {});
     expectRPM(0, 0);
     assert(immutableInput.valid && immutableInput.requestedStateIdx == STATE_AUTONOMOUS_TURN_TO_BEACON);
     assert(immutableInput.leftRPM == 18 && immutableInput.rightRPM == 19 && immutableInput.timestamp == 42);
@@ -98,5 +99,43 @@ int main()
     testMillis += 50;
     request(STATE_MANUAL_CONTROL, 20, 20);
     expectRPM(0, 0);
+    // Stamina depletion must stop a previous manual command without a new POST.
+    nextStamina.points = 10;
+    request(STATE_MANUAL_CONTROL, 12, 12);
+    nextStamina.points = 0;
+    loop();
+    expectRPM(0, 0);
+    nextStamina.points = 10;
+    loop();
+    expectRPM(0, 0); // Recovery does not replay an old manual command.
+    request(STATE_MANUAL_CONTROL, 12, 12);
+    expectRPM(12, 12);
+
+    // Every autonomous state also stops on zero stamina.
+    nextBeacon.clamped_25hz = -1;
+    nextBeacon.clamped_662hz = -1;
+    for (uint8_t state : {STATE_AUTONOMOUS_NAVIGATE, STATE_AUTONOMOUS_WALL_FOLLOW,
+                          STATE_AUTONOMOUS_GOAL, STATE_AUTONOMOUS_FIND_BEACON,
+                          STATE_AUTONOMOUS_TURN_TO_BEACON}) {
+        nextStamina.points = 10;
+        request(STATE_MANUAL_CONTROL, 15, 15);
+        nextStamina.points = 0;
+        request(state, 20, 20);
+        expectRPM(0, 0);
+    }
+    nextStamina.points = 10;
+    loop();
+    expectRPM(0, 10); // Autonomous behavior can continue when stamina recovers.
+    nextStamina.points = 0;
+    loop();
+    expectRPM(0, 0);
+
+    // Missing readings are not a measured zero stamina value.
+    nextStamina.valid = false;
+    request(STATE_MANUAL_CONTROL, 7, 8);
+    expectRPM(7, 8);
+    request(STATE_AUTONOMOUS_TURN_TO_BEACON);
+    expectRPM(0, 10);
+
     std::cout << "State dispatch, immutable web input, beacon stops, motor limits, watchdog and stamina checks passed.\n";
 }

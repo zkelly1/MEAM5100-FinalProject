@@ -168,7 +168,7 @@ void updateMotorRPM(const MotorInput &motorInput)
     rightMotorInfo.motorTargetRPM = limitRPM(motorInput.rightRPM);
 
     // Save the accepted targets for the webpage. The control update later
-    // replaces these with zero if stamina or the command timeout stops the motors.
+    // replaces these with zero if the command timeout stops the motors.
     motorReading.leftRequestedRPM = leftMotorInfo.motorTargetRPM;
     motorReading.rightRequestedRPM = rightMotorInfo.motorTargetRPM;
 
@@ -369,8 +369,8 @@ void updateMotorControl()
         return;
     }
 
-    // Stop when stamina is depleted or the latest command has expired.
-    if (!ROBOT_IS_MOBILE || now - lastCommandReceivedTime >= COMMAND_TIMEOUT_MS) {
+    // Stop when the latest command has expired.
+    if (now - lastCommandReceivedTime >= COMMAND_TIMEOUT_MS) {
         leftMotorInfo.motorTargetRPM = 0;
         rightMotorInfo.motorTargetRPM = 0;
     }

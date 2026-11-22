@@ -32,6 +32,9 @@ void setup()
     if (ROBOT_BEACONSENSOR_IS_CONNECTED) {
         setupBeacon();
     }
+    if (ROBOT_WHISKER_IS_CONNECTED) {
+        setupWhisker();
+    }
 }
 
 void loop()
@@ -41,18 +44,10 @@ void loop()
     const StaminaReading stamina = readStamina();
     const BeaconReading beacon = readBeaconFrequency();
     const MotorReading motor = readMotor();
-
-    // If the stamina reading is valid,
-    // we should denote that our robot is not mobile
-    // if our points are 0, otherwise it is mobile
-    // This will be global variable for the whole robot, so
-    // for instance the motors will just know
-    if (stamina.valid) {
-        ROBOT_IS_MOBILE = stamina.points != 0;
-    }
+    const WhiskerReading whisker = readWhisker();
 
     // Read the latest web request without changing it during state execution.
-    const WebReading webInput = readFromController(position, stamina, beacon, motor);
+    const WebReading webInput = readFromController(position, stamina, beacon, motor, whisker);
 
     // Manually changed state if users desired it
     if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
@@ -70,7 +65,7 @@ void loop()
            4. Tackle the TA bot
         */
         case STATE_MANUAL_CONTROL: {
-            manual_control(webInput, position, stamina, beacon, motor);
+            manual_control(webInput, position, stamina, beacon, motor, whisker);
             break;
         }
 
@@ -79,7 +74,7 @@ void loop()
         */
         case STATE_AUTONOMOUS_NAVIGATE: {
 
-            autonomous_navigate(webInput, position, stamina, beacon, motor);
+            autonomous_navigate(webInput, position, stamina, beacon, motor, whisker);
             break;
         }
 
@@ -87,7 +82,7 @@ void loop()
             6. Complete a full wall following circuit
         */
         case STATE_AUTONOMOUS_WALL_FOLLOW: {
-            autonomous_wall_follow(webInput, position, stamina, beacon, motor);
+            autonomous_wall_follow(webInput, position, stamina, beacon, motor, whisker);
             break;
         }
 
@@ -96,7 +91,7 @@ void loop()
             9. Score in the high goal
         */
         case STATE_AUTONOMOUS_GOAL: {
-            autonomous_goal(webInput, position, stamina, beacon, motor);
+            autonomous_goal(webInput, position, stamina, beacon, motor, whisker);
             break;
         }
 
@@ -104,14 +99,14 @@ void loop()
             10. Find and read beacon
         */
         case STATE_AUTONOMOUS_FIND_BEACON: {
-            autonomous_find_beacon(webInput, position, stamina, beacon, motor);
+            autonomous_find_beacon(webInput, position, stamina, beacon, motor, whisker);
             break;
         }
 
         case STATE_AUTONOMOUS_TURN_TO_BEACON: {
             // Turn until we find the beacon, then stop
             // and go back to manual control
-            autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor);
+            autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor, whisker);
 
             break;
         }

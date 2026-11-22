@@ -82,12 +82,13 @@ changes, and calls the selected behavior in `src/states`. Each state receives
 const references to the readings and supplies its own `MotorInput`. Each hardware
 module keeps its setup and reading functions in its own folder under `src/sensors`.
 Unfinished autonomous states send a stop command until their behavior is implemented.
+Each state sets both motor RPMs to zero when a valid stamina reading is zero.
 
 | File or folder | What it contains |
 | --- | --- |
 | [`code/src/robot/robot.ino`](code/src/robot/robot.ino) | Device setup, the main loop, state transitions, and the behavior switch. |
 | [`src/states`](code/src/robot/src/states) | One source/header pair per state, including manual control and turn-to-beacon behavior. |
-| [`robot.h`](code/src/robot/robot.h) / [`robot.cpp`](code/src/robot/robot.cpp) | Hardware flags, state IDs and names, current and previous state, and mobility status. |
+| [`robot.h`](code/src/robot/robot.h) / [`robot.cpp`](code/src/robot/robot.cpp) | Hardware flags, state IDs and names, and current and previous state. |
 | [`src/sensors/motor`](code/src/robot/src/sensors/motor) | Motor pins, encoder interrupts, requested RPM, PI feedback, and output timing. |
 | [`src/sensors/web_and_wifi`](code/src/robot/src/sensors/web_and_wifi) | Access-point settings and the JSON command and telemetry endpoints. |
 | [`src/sensors/beacon_detection`](code/src/robot/src/sensors/beacon_detection) | Pulse counting, frequency measurements, and beacon classification. |

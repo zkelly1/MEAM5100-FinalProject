@@ -6,6 +6,17 @@ const GAMEPAD_LEFT_TRIGGER = 6;
 const GAMEPAD_RIGHT_TRIGGER = 7;
 const GAMEPAD_TURN_RPM = 10;
 const GAMEPAD_TRIGGER_DEADZONE = 0.01;
+const GAMEPAD_STICK_DEADZONE = 0.3;
+
+// The upper half of the left stick maps left, up, right to 0, 90, 180 degrees.
+// Centering the stick or moving below this arc keeps the last requested angle.
+function mapGamepadWhisker(axes, previousAngle)
+{
+    const [x, y] = axes;
+    if (!Number.isFinite(x) || !Number.isFinite(y)
+        || Math.hypot(x, y) < GAMEPAD_STICK_DEADZONE || y > 0) return previousAngle;
+    return Math.round(Math.atan2(Math.max(0, -y), -x) * 180 / Math.PI);
+}
 
 // Pure conversion shared by live output and demo. Bumpers take priority;
 // opposing bumpers stop, and opposing triggers subtract. Preserve analog RPM.

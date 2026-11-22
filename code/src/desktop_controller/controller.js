@@ -6,6 +6,11 @@ const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
 const GAMEPAD_MAX_RPM = 20;
 const AUTO_REFRESH_INTERVAL_MS = 250;
+const WHISKER_DEFAULT_ANGLE = 90;
+let requestedWhiskerAngle = WHISKER_DEFAULT_ANGLE;
+let lastSentWhiskerAngle = WHISKER_DEFAULT_ANGLE;
+let servoPointer = null;
+let servoSendTimer = null;
 
 function element(id)
 {
@@ -22,6 +27,7 @@ function updateManualControlOptions()
     element('screen_hint').hidden = !manual || controlSource !== 'screen';
     document.querySelector('.drive_pad').hidden = !manual || controlSource !== 'screen';
     element('gamepad_panel').hidden = !manual || controlSource !== 'gamepad';
+    element('servo_control').hidden = !manual || controlSource !== 'screen';
 }
 
 // Switching to controller input requires neutral triggers and bumpers first.
@@ -67,8 +73,10 @@ async function sendDriveCommand()
     pendingCommand = {
         requested_state_idx: Number(element('requested_state').value),
         leftRPM, rightRPM,
+        whisker: { angleDegrees: requestedWhiskerAngle },
         timestamp: Math.floor(performance.now()) >>> 0
     };
+    lastSentWhiskerAngle = requestedWhiskerAngle;
     if (sendingCommand) return;
     sendingCommand = true;
     try {
@@ -194,6 +202,85 @@ function updateMotorGauge(field, value)
     gauge.setAttribute('aria-valuetext', valid ? `${rpm.toFixed(1)} RPM` : 'No Reading');
 }
 
+// Both arms share a pivot. The wider observed arm remains visible underneath.
+function drawWhiskerArm(id, angle)
+{
+    const radians = angle * Math.PI / 180;
+    const x = 100 - 80 * Math.cos(radians);
+    const y = 100 - 80 * Math.sin(radians);
+    element(id).setAttribute('x2', x);
+    element(id).setAttribute('y2', y);
+    return { x, y };
+}
+
+function setRequestedWhiskerAngle(angle)
+{
+    requestedWhiskerAngle = Math.round(Math.max(0, Math.min(180, angle)));
+    drawWhiskerArm('requested_arm', requestedWhiskerAngle);
+    const point = drawWhiskerArm('control_arm', requestedWhiskerAngle);
+    element('servo_handle').setAttribute('cx', point.x);
+    element('servo_handle').setAttribute('cy', point.y);
+    element('requested_angle').textContent = `${requestedWhiskerAngle}°`;
+    element('servo_control_value').textContent = `${requestedWhiskerAngle}°`;
+    element('servo_dial').setAttribute('aria-valuenow', requestedWhiskerAngle);
+    element('servo_dial').setAttribute('aria-valuetext', `${requestedWhiskerAngle} Degrees`);
+}
+
+function updateObservedWhisker(angle)
+{
+    const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
+    drawWhiskerArm('observed_arm', valid ? angle : WHISKER_DEFAULT_ANGLE);
+    element('observed_angle').textContent = valid ? `${angle.toFixed(0)}°` : `${WHISKER_DEFAULT_ANGLE}° · Default`;
+}
+
+function rotateWhiskerFromPointer(event)
+{
+    const dial = element('servo_dial');
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(dial.getScreenCTM().inverse());
+    const x = point.x - 100;
+    const y = Math.min(0, point.y - 100);
+    if (Math.hypot(x, y) < 8) return;
+    setRequestedWhiskerAngle(Math.atan2(Math.max(0, -y), -x) * 180 / Math.PI);
+}
+
+function endServoDrag()
+{
+    const wasDragging = servoPointer !== null;
+    servoPointer = null;
+    clearInterval(servoSendTimer);
+    servoSendTimer = null;
+    if (wasDragging) sendDriveCommand();
+}
+
+element('servo_dial').addEventListener('pointerdown', event => {
+    if (event.button !== 0 || servoPointer !== null || controlSource !== 'screen') return;
+    event.preventDefault();
+    servoPointer = event.pointerId;
+    element('servo_dial').focus();
+    element('servo_dial').setPointerCapture(event.pointerId);
+    rotateWhiskerFromPointer(event);
+    sendDriveCommand();
+    servoSendTimer = setInterval(() => {
+        if (requestedWhiskerAngle !== lastSentWhiskerAngle) sendDriveCommand();
+    }, DRIVE_COMMAND_INTERVAL_MS);
+});
+element('servo_dial').addEventListener('pointermove', event => {
+    if (event.pointerId === servoPointer) rotateWhiskerFromPointer(event);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    element('servo_dial').addEventListener(type, event => {
+        if (event.pointerId === servoPointer) endServoDrag();
+    });
+}
+element('servo_dial').addEventListener('keydown', event => {
+    const change = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+    if (change === undefined && !['Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    setRequestedWhiskerAngle(event.key === 'Home' ? 0 : event.key === 'End' ? 180
+        : requestedWhiskerAngle + change * (event.shiftKey ? 10 : 1));
+    sendDriveCommand();
+});
+
 function formatStateName(name)
 {
     if (!name) return '—';
@@ -205,6 +292,7 @@ function formatStateName(name)
 async function refreshState()
 {
     const response = await requestState();
+    updateObservedWhisker(response.whisker?.requestedAngleDegrees);
     const state = response.state;
     element('current_idx').textContent = state.current_state_idx;
     element('current_name').textContent = formatStateName(state.current_state_name);
@@ -213,8 +301,8 @@ async function refreshState()
     element('stamina').textContent = response.tophat.stamina ?? '—';
     element('received_packets').textContent = response.tophat.received_packets ?? '—';
     const mobile = response.tophat.is_mobile;
-    element('mobility').textContent = mobile ? 'Mobile' : 'Immobilized';
-    element('mobility').dataset.status = mobile ? 'good' : 'bad';
+    element('mobility').textContent = mobile == null ? 'Unknown Mobility' : mobile ? 'Mobile' : 'Immobilized';
+    element('mobility').dataset.status = mobile == null ? '' : mobile ? 'good' : 'bad';
     for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
         element(field).textContent = response.beacon[field] ?? '—';
     }
@@ -299,6 +387,7 @@ function stopAllInputs()
 {
     endHold();
     stopGamepad();
+    endServoDrag();
 }
 
 function selectControlSource(source)
@@ -337,19 +426,24 @@ function pollGamepad(now)
         stopGamepad();
         gamepadIndex = controller.index;
     }
-    const neutral = [4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE);
+    const neutral = [4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE)
+        && Math.hypot(controller.axes[0] ?? 0, controller.axes[1] ?? 0) < GAMEPAD_STICK_DEADZONE;
     if (!gamepadArmed && neutral) gamepadArmed = true;
     gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, GAMEPAD_MAX_RPM) : [0, 0];
+    if (gamepadArmed) setRequestedWhiskerAngle(mapGamepadWhisker(controller.axes, requestedWhiskerAngle));
     updateDriveControls();
     const moving = gamepadRPM.some(rpm => rpm !== 0);
     // Repeat motion within the firmware watchdog window; send release immediately.
-    if ((moving && now - gamepadLastSend >= DRIVE_COMMAND_INTERVAL_MS) || (!moving && gamepadWasMoving)) {
+    const servoChanged = gamepadArmed && requestedWhiskerAngle !== lastSentWhiskerAngle;
+    if (((moving || servoChanged) && now - gamepadLastSend >= DRIVE_COMMAND_INTERVAL_MS) || (!moving && gamepadWasMoving)) {
         gamepadLastSend = now;
         sendDriveCommand();
     }
     gamepadWasMoving = moving;
 }
 requestAnimationFrame(pollGamepad);
+setRequestedWhiskerAngle(WHISKER_DEFAULT_ANGLE);
+updateObservedWhisker(null);
 for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM', 'rightObservedRPM']) {
     updateMotorGauge(field, field.includes('Requested') ? 0 : null);
 }

@@ -21,3 +21,15 @@ check({7: 0.005}, [0, 0]);
 check({7: 0.5}, [4, 4], 8);
 check({4: 1}, [-10, 10], 0);
 console.log('12 controller mapping checks passed');
+
+assert.equal(context.mapGamepadWhisker([-1, 0], 90), 0);
+assert.equal(context.mapGamepadWhisker([0, -1], 0), 90);
+assert.equal(context.mapGamepadWhisker([1, 0], 90), 180);
+assert.equal(context.mapGamepadWhisker([-0.7, -0.7], 90), 45);
+assert.equal(context.mapGamepadWhisker([0.7, -0.7], 90), 135);
+assert.equal(context.mapGamepadWhisker([0, 0], 60), 60);
+assert.equal(context.mapGamepadWhisker([0.1, -0.1], 60), 60);
+assert.equal(context.mapGamepadWhisker([0, 1], 60), 60);
+assert.equal(context.mapGamepadWhisker([], 60), 60);
+assert.equal(context.mapGamepadWhisker([NaN, -1], 60), 60);
+console.log('10 whisker stick mapping checks passed');

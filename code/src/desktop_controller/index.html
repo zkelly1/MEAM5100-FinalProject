@@ -49,7 +49,15 @@
             <div class="robot_body" role="group" aria-label="Robot with front and back Vive receivers">
                 <span class="front_label">Front</span>
                 <div class="receiver"><span class="sensor_dot"></span><span class="label">Front Vive</span><p id="front_position" class="receiver_position">(—, —)</p></div>
-                <div class="robot_axis" aria-hidden="true"></div>
+                <div class="servo_display">
+                    <svg viewBox="0 0 200 120" aria-label="Whisker Arm Angles" role="img">
+                        <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
+                        <line id="observed_arm" class="servo_arm observed_arm" x1="100" y1="100" x2="100" y2="20"/>
+                        <line id="requested_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
+                        <circle class="servo_pivot" cx="100" cy="100" r="6"/>
+                    </svg>
+                    <div class="arm_legend"><span class="requested_angle">Requested <output id="requested_angle">90°</output></span><span class="observed_angle">Observed <output id="observed_angle">90° · Default</output></span></div>
+                </div>
                 <div class="orientation"><span class="label">Heading</span><p><span id="heading">—</span><span class="unit">°</span></p></div>
                 <div class="robot_axis" aria-hidden="true"></div>
                 <div class="receiver"><span class="sensor_dot"></span><span class="label">Back Vive</span><p id="back_position" class="receiver_position">(—, —)</p></div>
@@ -106,6 +114,7 @@
                 </div>
                 <div id="gamepad_panel" hidden>
                     <p class="hint">RT Forward · LT Reverse · LB / RB Turn</p>
+                    <p class="hint">Left Stick Upper Arc · Whisker</p>
                 </div>
                 <div id="screen_speed" class="speed_control">
                     <label for="drive_speed" class="label">Target Speed <output id="speed_value">20 RPM</output></label>
@@ -119,6 +128,17 @@
                     <button type="button" data-direction="back" aria-pressed="false">↓ Back</button>
                 </div>
                 <p id="screen_hint" class="hint">Hold to Drive. Release to Stop.</p>
+                <div id="servo_control" class="servo_control">
+                    <div class="label">Whisker <output id="servo_control_value">90°</output></div>
+                    <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Whisker Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
+                        <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
+                        <line id="control_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
+                        <circle id="servo_handle" cx="100" cy="20" r="9"/>
+                        <circle class="servo_pivot" cx="100" cy="100" r="5"/>
+                        <text x="10" y="118">0°</text><text x="166" y="118">180°</text>
+                    </svg>
+                    <p class="hint">Drag to Rotate</p>
+                </div>
             </form>
         </section>
     </div>

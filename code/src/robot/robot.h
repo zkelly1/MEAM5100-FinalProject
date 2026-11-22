@@ -17,6 +17,7 @@ constexpr bool ROBOT_MOTOR_IS_CONNECTED = true;
 constexpr bool ROBOT_VIVE_IS_CONNECTED = false;
 constexpr bool ROBOT_TOPHAT_IS_CONNECTED = false;
 constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = true;
+constexpr bool ROBOT_WHISKER_IS_CONNECTED = false;
 
 // States: Enums for quick reference 
 constexpr uint8_t STATE_COUNT = 6;
@@ -34,9 +35,6 @@ extern const char *const STATE_STRS[STATE_COUNT];
 // States: Keep track of the current state and previous state 
 extern uint8_t CURRENT_STATE_IDX;
 extern uint8_t PREVIOUS_STATE_IDX;
-
-// Top Hat: Keep track of if the robot is mobile or not
-extern bool ROBOT_IS_MOBILE;
 
 // Reserved wiring from Team 12 circuit document; drivers not implemented yet.
 constexpr uint8_t BATTERY_SENSE_PIN = 3;

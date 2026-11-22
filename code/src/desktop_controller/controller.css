@@ -1,4 +1,20 @@
 /* Robot overview and controls. */
+.servo_display { width:100%; max-width:240px; margin:14px 0; }
+.servo_display svg,.servo_control svg { display:block; width:100%; overflow:visible; }
+.servo_arc { fill:none; stroke:#c4d8d5; stroke-width:1.5; stroke-dasharray:3 5; }
+.servo_arm { stroke-linecap:round; }
+.observed_arm { stroke:#235b55; stroke-width:14; }
+.requested_arm { stroke:#16c9a5; stroke-width:5; }
+.servo_pivot { fill:#fff; stroke:#235b55; stroke-width:3; }
+.arm_legend { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:.7rem; font-variant-numeric:tabular-nums; }
+.arm_legend span::before { content:""; display:inline-block; width:12px; height:4px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+.requested_angle::before { background:#16c9a5; }.observed_angle::before { background:#235b55; }
+.servo_control { border-top:1px solid var(--line); margin-top:20px; padding-top:16px; }
+.servo_control .label { display:flex; justify-content:space-between; }
+.servo_control svg { max-width:230px; margin:auto; cursor:grab; touch-action:none; user-select:none; }
+.servo_control svg:active { cursor:grabbing; }.servo_control text { font-size:10px; fill:var(--muted); }
+#servo_handle { fill:#16c9a5; stroke:white; stroke-width:3; }
+.servo_control .hint { text-align:center; }
 :root { color-scheme:light; --ink:#21333e; --muted:#687b86; --line:#dce5e9; --accent:#087f75; --observed:#477eb4; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }

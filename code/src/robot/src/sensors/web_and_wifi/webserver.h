@@ -6,6 +6,7 @@
 
 #include "wifi_info.h"
 #include "../motor/motor.h"
+#include "../whisker/whisker.h"
 #include "../vive_detection/vive_detection.h"
 #include "../tophat/tophat.h"
 #include "../beacon_detection/beacon_detection.h"
@@ -16,6 +17,7 @@ struct WebReading {
     float rightRPM = 0.0f;
     uint8_t requestedStateIdx = 0;
     uint32_t timestamp = 0;
+    float whiskerAngleDegrees = WHISKER_START_ANGLE_DEGREES;
 };
 
 // Register the API endpoints and begin listening on WEB_PORT.
@@ -25,4 +27,5 @@ void setupServer();
 WebReading readFromController(const PositionReading &position,
                               const StaminaReading &stamina,
                               const BeaconReading &beacon,
-                              const MotorReading &motor);
+                              const MotorReading &motor,
+                              const WhiskerReading &whisker);

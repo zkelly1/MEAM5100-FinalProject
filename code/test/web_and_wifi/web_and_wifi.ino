@@ -21,5 +21,6 @@ void loop()
     const StaminaReading stamina{};
     const BeaconReading beacon{};
     const MotorReading motor{};
-    (void)readFromController(position, stamina, beacon, motor);
+    const WhiskerReading whisker{};
+    (void)readFromController(position, stamina, beacon, motor, whisker);
 }
