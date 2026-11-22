@@ -93,13 +93,16 @@
                 </div>
                 <!-- Manual input options. Input selection does not start movement until controls are released. -->
                 <div id="manual_control_options" class="manual_control_options" role="group" aria-label="Manual Control input">
-                    <button type="button" id="screen_control" class="control_option" aria-label="On-Screen Controls" aria-pressed="true" title="On-Screen Controls">
+                    <button type="button" id="screen_control" class="control_option" aria-label="Mouse Controls" aria-pressed="true" title="Mouse Controls">
                         <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-                            <rect x="12" y="2" width="8" height="8" rx="1.5"/>
-                            <rect x="2" y="12" width="8" height="8" rx="1.5"/>
-                            <rect x="12" y="12" width="8" height="8" rx="1.5"/>
-                            <rect x="22" y="12" width="8" height="8" rx="1.5"/>
-                            <rect x="12" y="22" width="8" height="8" rx="1.5"/>
+                            <rect x="7" y="2" width="18" height="28" rx="9" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <path d="M16 3 V11 M7 13 H25" fill="none" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                    </button>
+                    <button type="button" id="keyboard_control" class="control_option" aria-pressed="false" aria-label="Keyboard Controls" title="Keyboard Controls">
+                        <svg viewBox="0 0 40 32" aria-hidden="true" focusable="false">
+                            <path d="M14 1 H26 V14 H14 Z M1 17 H13 V30 H1 Z M14 17 H26 V30 H14 Z M27 17 H39 V30 H27 Z" fill="none" stroke="currentColor"/>
+                            <g font-size="9" font-family="sans-serif" text-anchor="middle"><text x="20" y="11">W</text><text x="7" y="27">A</text><text x="20" y="27">S</text><text x="33" y="27">D</text></g>
                         </svg>
                     </button>
                     <button type="button" id="xbox_control" class="control_option" aria-pressed="false" aria-label="Xbox Controller" title="Xbox Controller">
@@ -112,22 +115,47 @@
                         </svg>
                     </button>
                 </div>
+                <div id="keyboard_panel" hidden>
+                    <dl class="input_guide">
+                        <dt>Drive</dt><dd><kbd id="key_w">W</kbd> Forward <span><kbd id="key_s">S</kbd> Reverse</span></dd>
+                        <dt>Turn</dt><dd><kbd id="key_a">A</kbd> Left <span><kbd id="key_d">D</kbd> Right</span></dd>
+                        <dt>Throttle</dt><dd><kbd>Left Shift</kbd> Increase <span><kbd>Left Ctrl</kbd> Decrease</span></dd>
+                        <dt>Whisker</dt><dd><kbd>←</kbd> / <kbd>↓</kbd> Lower Angle <span><kbd>→</kbd> / <kbd>↑</kbd> Raise Angle</span></dd>
+                    </dl>
+                    <p class="hint">Release Movement Keys to Stop.</p>
+                </div>
                 <div id="gamepad_panel" hidden>
-                    <p class="hint">RT Forward · LT Reverse · LB / RB Turn</p>
-                    <p class="hint">Left Stick Upper Arc · Whisker</p>
+                    <dl class="input_guide">
+                        <dt>Drive</dt><dd><kbd>RT</kbd> Forward <span><kbd>LT</kbd> Reverse</span></dd>
+                        <dt>Turn</dt><dd><kbd>LB</kbd> Left <span><kbd>RB</kbd> Right</span></dd>
+                        <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
+                        <dt>Whisker</dt><dd>Left Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
+                    </dl>
+                    <p class="hint">Release Triggers and Bumpers to Stop. Release the Left Stick to Leave the Arm at Its Last Angle.</p>
+                </div>
+
+                <div id="screen_hint">
+                    <dl class="input_guide">
+                        <dt>Drive</dt><dd>Drag Up to Go Forward or Down to Reverse</dd>
+                        <dt>Turn</dt><dd>Drag Left or Right</dd>
+                        <dt>Throttle</dt><dd>Drag Further from Center to Increase Speed</dd>
+                        <dt>Whisker</dt><dd>Drag the Arm Below to Rotate</dd>
+                    </dl>
+                    <p class="hint">Release the Joystick to Stop.</p>
+                </div>
+                <div id="mouse_drive" class="mouse_drive">
+                    <svg id="drive_joystick" viewBox="0 0 200 200" role="img" aria-label="Drag to Drive: Up Forward, Down Reverse, Left or Right to Turn">
+                        <circle class="joystick_base" cx="100" cy="100" r="75"/>
+                        <path class="joystick_axes" d="M25 100 H175 M100 25 V175"/>
+                        <text x="100" y="15" text-anchor="middle">Forward</text>
+                        <text x="100" y="197" text-anchor="middle">Reverse</text>
+                        <circle id="drive_handle" cx="100" cy="100" r="16"/>
+                    </svg>
                 </div>
                 <div id="screen_speed" class="speed_control">
                     <label for="drive_speed" class="label">Target Speed <output id="speed_value">20 RPM</output></label>
-                    <input id="drive_speed" type="range" min="0" max="20" step="1" value="20">
+                    <meter id="drive_speed" min="0" max="20" value="0" aria-label="Target Speed in RPM"></meter>
                 </div>
-                <div class="drive_pad" role="group" aria-label="Drive Direction">
-                    <button type="button" data-direction="forward" aria-pressed="false">↑ Forward</button>
-                    <button type="button" data-direction="left" aria-pressed="false">← Left</button>
-                    <button type="button" data-direction="stop" aria-pressed="true">■ Stop</button>
-                    <button type="button" data-direction="right" aria-pressed="false">Right →</button>
-                    <button type="button" data-direction="back" aria-pressed="false">↓ Back</button>
-                </div>
-                <p id="screen_hint" class="hint">Hold to Drive. Release to Stop.</p>
                 <div id="servo_control" class="servo_control">
                     <div class="label">Whisker <output id="servo_control_value">90°</output></div>
                     <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Whisker Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">

@@ -8,6 +8,17 @@ const GAMEPAD_TURN_RPM = 10;
 const GAMEPAD_TRIGGER_DEADZONE = 0.01;
 const GAMEPAD_STICK_DEADZONE = 0.3;
 
+// Distance sets speed, while direction mixes forward motion and turning.
+function mapJoystickRPM(x, y, maximumRPM)
+{
+    const radius = Math.min(1, Math.hypot(x, y));
+    if (radius < 0.03) return [0, 0];
+    const left = -y + x;
+    const right = -y - x;
+    const scale = Math.max(Math.abs(left), Math.abs(right));
+    return [left / scale * radius * maximumRPM, right / scale * radius * maximumRPM];
+}
+
 // The upper half of the left stick maps left, up, right to 0, 90, 180 degrees.
 // Centering the stick or moving below this arc keeps the last requested angle.
 function mapGamepadWhisker(axes, previousAngle)

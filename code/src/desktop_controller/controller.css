@@ -105,12 +105,27 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 .control_option { display:grid; place-items:center; width:48px; height:42px; padding:8px; }.control_option svg { width:28px; height:28px; fill:currentColor; }
 .control_option[aria-pressed="true"],.drive_pad [aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:white; }
 .speed_control { margin-top:20px; }.speed_control .label { display:flex; justify-content:space-between; }#speed_value { color:var(--ink); }
-#drive_speed { width:100%; height:30px; accent-color:var(--accent); cursor:pointer; }
+#drive_speed { display:block; width:100%; height:22px; accent-color:var(--accent); }
+#drive_speed::-webkit-meter-bar { background:#edf2f4; border:0; border-radius:8px; }
+#drive_speed::-webkit-meter-optimum-value { background:var(--accent); border-radius:8px; }
+.mouse_drive { max-width:250px; margin:16px auto 0; }
+#drive_joystick { display:block; width:100%; touch-action:none; user-select:none; cursor:grab; }
+#drive_joystick:active { cursor:grabbing; }
+.joystick_base { fill:#f0f7f6; stroke:#a7c1c2; stroke-width:2; }
+.joystick_axes { fill:none; stroke:#bdd3d0; stroke-dasharray:3 5; }
+#drive_handle { fill:var(--accent); stroke:white; stroke-width:4; }
+#drive_joystick text { font-size:10px; fill:var(--muted); }
+.input_guide kbd[data-pressed="true"] { background:var(--accent); color:white; }
 .drive_pad { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin:18px 0; }
 .drive_pad button { min-height:48px; font-size:.8rem; padding:8px 3px; touch-action:none; user-select:none; }
 .drive_pad [data-direction="forward"] { grid-column:2; }.drive_pad [data-direction="left"] { grid-column:1; }.drive_pad [data-direction="back"] { grid-column:2; }
 .muted,.hint { color:var(--muted); font-size:.8rem; }.hint { margin-top:10px; }
 #gamepad_panel { margin-top:18px; font-size:.875rem; overflow-wrap:anywhere; }
+.input_guide { margin:18px 0 0; font-size:.8rem; }
+.input_guide dt { color:var(--ink); font-weight:600; margin-top:14px; margin-bottom:5px; }
+.input_guide dd { margin:0; color:var(--muted); line-height:1.9; }
+.input_guide dd span { display:block; }
+.input_guide kbd { display:inline-block; min-width:24px; padding:0 5px; border:1px solid var(--line); border-radius:4px; background:#f5f8fa; color:var(--ink); font-family:inherit; font-size:.75rem; font-weight:600; line-height:1.6; text-align:center; }
 .status_bar { margin-top:18px; padding:16px; background:#fff0f0; border:1px solid #edbaba; border-radius:10px; font-size:.875rem; }
 @media(min-width:1500px) { .robot_stage { gap:32px; }.gauge_track { height:260px; }.robot_body { min-height:400px; } }
 @media(max-width:980px) {

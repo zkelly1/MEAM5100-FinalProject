@@ -26,41 +26,48 @@ function updateManualControlOptions()
     const requestedState = Number(element('requested_state').value);
     const manual = requestedState === STATE_MANUAL_CONTROL;
     element('manual_control_options').hidden = !manual;
-    element('screen_speed').hidden = !manual || controlSource !== 'screen';
+    element('screen_speed').hidden = !manual || controlSource === 'gamepad';
     element('screen_hint').hidden = !manual || controlSource !== 'screen';
-    document.querySelector('.drive_pad').hidden = !manual || controlSource !== 'screen';
+    element('mouse_drive').hidden = !manual || controlSource !== 'screen';
     element('gamepad_panel').hidden = !manual || controlSource !== 'gamepad';
+    element('keyboard_panel').hidden = !manual || controlSource !== 'keyboard';
     element('servo_control').hidden = !manual || controlSource !== 'screen';
 }
 
 // Switching to controller input requires neutral triggers and bumpers first.
 let controlSource = 'screen';
+const keyboardKeys = new Set();
+let keyboardTimer = null;
 let gamepadRPM = [0, 0];
 let gamepadArmed = false;
 let gamepadIndex = null;
 let gamepadLastSend = 0;
 let gamepadWasMoving = false;
 
-let driveDirection = 'stop';
+let mouseRPM = [0, 0];
+let mouseSpeed = 0;
+let keyboardSpeed = 20;
+let joystickPointer = null;
 function driveRPM()
 {
     if (controlSource === 'gamepad') return gamepadRPM;
     // Target wheel speed from the slider; the PI controller holds it.
-    const rpm = Number(element('drive_speed').value);
-    const signs = { forward: [1, 1], back: [-1, -1], left: [-1, 1], right: [1, -1], stop: [0, 0] };
-    return signs[driveDirection].map(sign => sign * rpm);
+    const rpm = keyboardSpeed;
+    if (controlSource === 'keyboard') {
+        const forward = Number(keyboardKeys.has('KeyW')) - Number(keyboardKeys.has('KeyS'));
+        const turn = Number(keyboardKeys.has('KeyD')) - Number(keyboardKeys.has('KeyA'));
+        const scale = Math.max(1, Math.abs(forward) + Math.abs(turn));
+        return [(forward + turn) * rpm / scale, (forward - turn) * rpm / scale];
+    }
+    return mouseRPM;
 }
 function updateDriveControls()
 {
-    element('speed_value').textContent = `${element('drive_speed').value} RPM`;
-    document.querySelectorAll('[data-direction]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.direction === driveDirection));
-    });
+    const speed = controlSource === 'screen' ? mouseSpeed : keyboardSpeed;
+    element('drive_speed').value = speed;
+    element('speed_value').textContent = `${speed.toFixed(1)} RPM`;
 }
-element('drive_speed').addEventListener('input', updateDriveControls);
 let holdTimer = null;
-let heldButton = null;
-let heldInput = null;
 let pendingCommand = null;
 let sendingCommand = false;
 
@@ -105,6 +112,7 @@ async function sendDriveCommand()
         if (generation !== requestGeneration) return;
         endHold(false);
         stopGamepad(false);
+        stopKeyboard(false);
         updateMotorGauge('leftRequestedRPM', 0);
         updateMotorGauge('rightRequestedRPM', 0);
         pendingCommand = null;
@@ -120,58 +128,56 @@ async function sendDriveCommand()
 
 function endHold(sendStop = true)
 {
-    const wasHolding = heldButton !== null;
+    const wasHolding = joystickPointer !== null;
     clearInterval(holdTimer);
     holdTimer = null;
-    heldButton = null;
-    heldInput = null;
-    driveDirection = 'stop';
+    joystickPointer = null;
+    mouseRPM = [0, 0];
+    mouseSpeed = 0;
+    element('drive_handle').setAttribute('cx', 100);
+    element('drive_handle').setAttribute('cy', 100);
     updateDriveControls();
     if (sendStop && wasHolding) sendDriveCommand();
 }
 
-function beginHold(button, input)
+function moveDriveJoystick(event)
 {
-    if (heldButton || controlSource !== 'screen') return;
-    heldButton = button;
-    heldInput = input;
-    driveDirection = button.dataset.direction;
-    element('requested_state').value = String(STATE_MANUAL_CONTROL);
-    updateManualControlOptions();
+    const point = new DOMPoint(event.clientX, event.clientY)
+        .matrixTransform(element('drive_joystick').getScreenCTM().inverse());
+    const rawX = (point.x - 100) / 75;
+    const rawY = (point.y - 100) / 75;
+    const length = Math.hypot(rawX, rawY);
+    const x = rawX / Math.max(1, length);
+    const y = rawY / Math.max(1, length);
+    mouseRPM = mapJoystickRPM(x, y, GAMEPAD_MAX_RPM);
+    mouseSpeed = Math.max(...mouseRPM.map(Math.abs));
+    element('drive_handle').setAttribute('cx', 100 + x * 75);
+    element('drive_handle').setAttribute('cy', 100 + y * 75);
     updateDriveControls();
-    sendDriveCommand();
-    if (driveDirection !== 'stop') holdTimer = setInterval(sendDriveCommand, DRIVE_COMMAND_INTERVAL_MS);
+    // Draw immediately; the timer sends the latest input every 150 ms.
+    updateMotorGauge('leftRequestedRPM', mouseRPM[0]);
+    updateMotorGauge('rightRequestedRPM', mouseRPM[1]);
 }
 
-document.querySelectorAll('[data-direction]').forEach(button => {
-    button.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || heldButton) return;
-        event.preventDefault();
-        button.focus();
-        button.setPointerCapture(event.pointerId);
-        beginHold(button, event.pointerId);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        button.addEventListener(type, event => {
-            if (heldButton === button && heldInput === event.pointerId) endHold();
-        });
-    }
-    button.addEventListener('keydown', event => {
-        if (![' ', 'Enter'].includes(event.key)) return;
-        event.preventDefault();
-        if (!event.repeat) beginHold(button, event.key);
-    });
-    button.addEventListener('keyup', event => {
-        if (heldButton === button && heldInput === event.key) {
-            event.preventDefault();
-            endHold();
-        }
-    });
-    button.addEventListener('blur', () => {
-        if (heldButton === button) endHold();
-    });
-    button.addEventListener('contextmenu', event => event.preventDefault());
+element('drive_joystick').addEventListener('pointerdown', event => {
+    if (event.button !== 0 || joystickPointer !== null || controlSource !== 'screen'
+        || Number(element('requested_state').value) !== STATE_MANUAL_CONTROL) return;
+    event.preventDefault();
+    joystickPointer = event.pointerId;
+    element('drive_joystick').setPointerCapture(event.pointerId);
+    moveDriveJoystick(event);
+    sendDriveCommand();
+    holdTimer = setInterval(sendDriveCommand, DRIVE_COMMAND_INTERVAL_MS);
 });
+element('drive_joystick').addEventListener('pointermove', event => {
+    if (event.pointerId === joystickPointer) moveDriveJoystick(event);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    element('drive_joystick').addEventListener(type, event => {
+        if (event.pointerId === joystickPointer) endHold();
+    });
+}
+element('drive_joystick').addEventListener('contextmenu', event => event.preventDefault());
 window.addEventListener('blur', stopAllInputs);
 window.addEventListener('pagehide', stopAllInputs);
 document.addEventListener('visibilitychange', () => {
@@ -448,6 +454,7 @@ function stopAllInputs()
 {
     endHold();
     stopGamepad();
+    stopKeyboard();
     endServoDrag();
 }
 
@@ -457,12 +464,102 @@ function selectControlSource(source)
     controlSource = source;
     element('screen_control').setAttribute('aria-pressed', String(source === 'screen'));
     element('xbox_control').setAttribute('aria-pressed', String(source === 'gamepad'));
+    element('keyboard_control').setAttribute('aria-pressed', String(source === 'keyboard'));
     updateManualControlOptions();
     updateDriveControls();
 }
 
 element('screen_control').addEventListener('click', () => selectControlSource('screen'));
 element('xbox_control').addEventListener('click', () => selectControlSource('gamepad'));
+element('keyboard_control').addEventListener('click', () => selectControlSource('keyboard'));
+
+const KEYBOARD_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft',
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+
+function keyboardCode(event)
+{
+    if (KEYBOARD_CODES.includes(event.code)) return event.code;
+    return { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD' }[event.key?.toLowerCase()] || event.code;
+}
+
+// Temporary bounded trace for diagnosing physical keyboard input in demo mode.
+const keyboardTrace = [];
+function traceKeyboardEvent(event)
+{
+    if (!demoOnly || controlSource !== 'keyboard') return;
+    keyboardTrace.push({key: event.key, code: event.code, type: event.type,
+        repeat: event.repeat, focused: document.hasFocus(), hidden: document.hidden,
+        target: event.target?.id, state: element('requested_state').value});
+    if (keyboardTrace.length > 80) keyboardTrace.shift();
+    element('keyboard_panel').dataset.inputTrace = JSON.stringify(keyboardTrace);
+}
+
+function showKeyboardKeys()
+{
+    for (const key of ['w', 'a', 's', 'd']) {
+        element(`key_${key}`).dataset.pressed = String(keyboardKeys.has(`Key${key.toUpperCase()}`));
+    }
+}
+
+function stopKeyboard(sendStop = true)
+{
+    const wasActive = keyboardKeys.size > 0;
+    keyboardKeys.clear();
+    showKeyboardKeys();
+    clearInterval(keyboardTimer);
+    keyboardTimer = null;
+    if (sendStop && wasActive && controlSource === 'keyboard') sendDriveCommand();
+}
+
+function updateKeyboardInput()
+{
+    const throttle = Number(keyboardKeys.has('ShiftLeft')) - Number(keyboardKeys.has('ControlLeft'));
+    keyboardSpeed = Math.max(0, Math.min(20, keyboardSpeed + throttle));
+    const angle = Number(keyboardKeys.has('ArrowRight')) + Number(keyboardKeys.has('ArrowUp'))
+        - Number(keyboardKeys.has('ArrowLeft')) - Number(keyboardKeys.has('ArrowDown'));
+    if (angle) setRequestedWhiskerAngle(requestedWhiskerAngle + Math.sign(angle) * 3);
+    updateDriveControls();
+    sendDriveCommand();
+}
+
+function keyboardDown(event)
+{
+    const code = keyboardCode(event);
+    traceKeyboardEvent(event);
+    if (controlSource !== 'keyboard' || document.hidden || !document.hasFocus()
+        || Number(element('requested_state').value) !== STATE_MANUAL_CONTROL
+        || !KEYBOARD_CODES.includes(code)) return;
+    // Let text fields and the state selector keep their usual keyboard behavior.
+    if (event.target?.closest('input, select, textarea, [contenteditable="true"]')
+        && event.target.id !== 'drive_speed') return;
+    event.preventDefault();
+    event.stopPropagation?.();
+    if (event.repeat || keyboardKeys.has(code)) return;
+    keyboardKeys.add(code);
+    showKeyboardKeys();
+    updateKeyboardInput();
+    if (keyboardTimer === null) keyboardTimer = setInterval(updateKeyboardInput, DRIVE_COMMAND_INTERVAL_MS);
+}
+
+function keyboardUp(event)
+{
+    traceKeyboardEvent(event);
+    const code = keyboardCode(event);
+    if (!keyboardKeys.has(code)) return;
+    event.preventDefault();
+    event.stopPropagation?.();
+    keyboardKeys.delete(code);
+    showKeyboardKeys();
+    if (!keyboardKeys.size) {
+        clearInterval(keyboardTimer);
+        keyboardTimer = null;
+    }
+    // Send releases immediately rather than waiting for the next interval.
+    sendDriveCommand();
+}
+
+window.addEventListener('keydown', keyboardDown, true);
+window.addEventListener('keyup', keyboardUp, true);
 function pollGamepad(now)
 {
     requestAnimationFrame(pollGamepad);
@@ -508,3 +605,6 @@ updateObservedWhisker(null);
 for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM', 'rightObservedRPM']) {
     updateMotorGauge(field, field.includes('Requested') ? 0 : null);
 }
+
+
+updateDriveControls();
