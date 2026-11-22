@@ -4,108 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot controller</title>
-    <style>
-        :root { color-scheme: light; --ink:#192d38; --muted:#5c707b; --line:#dce5e9; --accent:#00776b; }
-        * { box-sizing:border-box; }
-        body { margin:0; background:#edf2f5; color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-        main { max-width:1120px; margin:0 auto; padding:44px 28px 24px; }
-        header { display:flex; justify-content:space-between; align-items:center; gap:24px; margin-bottom:28px; }
-        h1 { font-size:2rem; line-height:1.2; letter-spacing:-.04em; margin:0 0 8px; }
-        h2 { font-size:1.05rem; margin:0; letter-spacing:-.015em; }
-        p { margin:0; }
-        .muted { color:var(--muted); }
-        .eyebrow { font-size:.75rem; letter-spacing:.12em; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px; }
-        .header_actions { flex-wrap:wrap; display:flex; align-items:center; gap:12px; flex-shrink:0; }
-        button,select { font:inherit; }
-        button { border:1px solid var(--line); border-radius:9px; padding:11px 18px; background:white; color:var(--ink); cursor:pointer; font-weight:600; transition:background .15s; }
-        button:hover { background:#e6f3f0; }
-        button:disabled { opacity:.55; cursor:wait; }
-        button.primary { background:var(--accent); border-color:var(--accent); color:white; }
-        button.primary:hover { background:#005e55; }
-        :focus-visible { outline:3px solid #3a96c2; outline-offset:3px; }
-        .badge { display:inline-flex; align-items:center; padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:#f3f6f8; color:var(--muted); font-size:.85rem; font-weight:600; }
-        [data-status="good"] { background:#e4f4ed; border-color:#b9dfcd; color:#146446; }
-        [data-status="bad"] { background:#fff0f0; border-color:#edbaba; color:#a02727; }
-        [data-status="waiting"] { background:#fff5df; border-color:#e9d5a6; color:#7c5915; }
-        .dashboard { display:grid; grid-template-columns:1.55fr 1fr; gap:20px; }
-        .card { border:1px solid var(--line); border-radius:14px; background:white; padding:24px; box-shadow:0 3px 10px #20394604; min-width:0; }
-        .card_header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:22px; }
-        .card_header .muted { font-size:.85rem; }
-        .left_column, .right_column { display:flex; flex-direction:column; gap:20px; min-width:0; }
-        .compact_summary { display:grid; grid-template-columns:1fr 1.2fr; gap:14px; }
-        .compact_summary .card { padding:16px; }
-        .compact_summary .card_header { margin-bottom:10px; }
-        .compact_summary .state_row { gap:8px; padding:10px 0; }
-        .compact_summary .index { flex-basis:28px; height:28px; border-radius:6px; font-size:.9rem; }
-        .compact_summary .state_name { font-size:.7rem; }
-        .compact_summary .label { font-size:.75rem; }
-        .compact_summary .robot_box { width:100%; padding:8px; border-width:1px; }
-        .compact_summary .robot_axis { height:12px; margin:6px auto; }
-        .compact_summary .receiver_position { font-size:.75rem; }
-        .compact_summary .receiver::before { display:none; }
-        .compact_summary .vive_layout { gap:8px; }
-        .compact_summary .orientation { display:flex; align-items:center; gap:8px; }
-        .compact_summary .orientation .value { font-size:1rem; }
-        .control_card form { border:0; padding:0; margin:0; }
-        .state_row { display:flex; align-items:center; gap:16px; padding:18px 0; }
-        .state_row + .state_row { border-top:1px solid var(--line); }
-        .state_row:first-of-type { padding-top:0; }
-        .index { display:grid; place-items:center; flex:0 0 56px; height:56px; border-radius:10px; background:#e4f3ef; color:var(--accent); font:600 1.6rem ui-monospace,SFMono-Regular,monospace; }
-        .previous .index { background:#f0f3f5; color:var(--muted); }
-        .label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:5px; }
-        .state_name { font:600 .9rem/1.6 ui-monospace,SFMono-Regular,monospace; overflow-wrap:anywhere; }
-        form { margin-top:16px; padding-top:22px; border-top:1px solid var(--line); }
-        .form_row { display:flex; gap:10px; margin-top:8px; }
-        select { min-width:0; width:100%; border:1px solid #bccdd5; border-radius:9px; padding:11px 32px 11px 12px; background:#fff; color:var(--ink); appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%235c707b' stroke-width='2'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
-        .form_row button { white-space:nowrap; }
-        .drive_pad button { touch-action:none; user-select:none; }
-        .drive_pad { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:100%; max-width:580px; margin:26px auto; }
-        .drive_pad button { min-height:108px; padding:20px 8px; font-size:1.15rem; touch-action:manipulation; }
-        .drive_pad [data-direction="forward"] { grid-column:2; }
-        .drive_pad [data-direction="left"] { grid-column:1; }
-        .drive_pad [data-direction="back"] { grid-column:2; }
-        .drive_pad [aria-pressed="true"] { background:var(--accent); color:white; }
-        .speed_control { margin-top:20px; }
-        #drive_speed { width:100%; height:44px; accent-color:var(--accent); cursor:pointer; }
-        .hint { font-size:.85rem; color:var(--muted); margin-top:12px; }
-        .value { font-size:2.4rem; font-weight:600; letter-spacing:-.04em; line-height:1.15; font-variant-numeric:tabular-nums; }
-        .unit { font-size:.9rem; font-weight:400; color:var(--muted); margin-left:6px; letter-spacing:0; }
-        .metric_row { display:flex; align-items:center; justify-content:space-between; gap:20px; }
-        .telemetry_table { width:100%; border-collapse:collapse; table-layout:fixed; font-variant-numeric:tabular-nums; }
-        .telemetry_table th, .telemetry_table td { padding:14px 6px; text-align:right; border-bottom:1px solid var(--line); }
-        .telemetry_table thead th { color:var(--muted); font-size:.75rem; font-weight:600; vertical-align:bottom; }
-        .telemetry_table th:first-child { text-align:left; width:28%; }
-        [aria-labelledby="motor_title"] .telemetry_table th:first-child { width:18%; }
-        [aria-labelledby="tophat_title"] .telemetry_table th:first-child { width:60%; }
-        .telemetry_table tbody th { font-size:.85rem; }
-        .telemetry_table td { font-size:1.15rem; font-weight:600; overflow-wrap:anywhere; }
-        .telemetry_table tbody tr:last-child > * { border-bottom:0; }
-        .telemetry_table .column_unit { display:block; font-size:.7rem; font-weight:400; margin-top:3px; }
-        .signal { width:110px; height:30px; color:#b9ccd0; flex-shrink:0; }
-        .vive_layout { flex-wrap:wrap; display:flex; align-items:center; justify-content:center; gap:50px; }
-        .robot_box { position:relative; width:240px; padding:20px; border:2px solid #9ab8bc; border-radius:16px; background:#f2f8f7; text-align:center; }
-        .receiver { position:relative; z-index:1; }
-        .receiver::before { content:""; display:block; width:12px; height:12px; margin:0 auto 6px; border:3px solid #fff; border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); }
-        .receiver .label { color:var(--ink); font-weight:600; }
-        .receiver_position { font:500 .95rem ui-monospace,SFMono-Regular,monospace; }
-        .robot_axis { height:42px; width:1px; margin:12px auto; border-left:2px dashed #b6cdca; }
-        .orientation { max-width:200px; }
-        .orientation .value { font-size:2rem; }
-        .status_bar { margin-top:20px; padding:16px 20px; border:1px solid var(--line); border-radius:12px; background:#f9fbfc; }
-        .status_bar p { font-size:.9rem; }
-        .metadata { display:flex; flex-wrap:wrap; gap:8px 24px; margin-top:8px; color:var(--muted); font-size:.8rem; }
-        .metadata strong { font-weight:500; font-variant-numeric:tabular-nums; }
-        footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:var(--muted); font-size:.8rem; padding:20px 2px; }
-        @media(max-width:760px) {
-            main { padding:24px 16px; } header { align-items:flex-start; flex-direction:column; gap:18px; }
-            .header_actions { width:100%; justify-content:space-between; }
-            .dashboard { grid-template-columns:1fr; gap:14px; } .dashboard > .card { grid-column:auto; grid-row:auto; }
-            .drive_pad button { min-height:84px; font-size:.95rem; }
-            .compact_summary { gap:10px; }
-            .card { padding:20px; } .vive_layout { gap:20px; flex-wrap:wrap; }
-            .form_row { flex-direction:column; } .form_row button { width:100%; }
-        }
-    </style>
+    <link rel="stylesheet" href="controller.css">
 </head>
 <body>
 <main>
@@ -146,6 +45,34 @@
                         <option value="5">Autonomous · Turn to beacon</option>
                     </select>
                     <button id="send" class="primary" type="submit">Send data</button>
+                </div>
+                <!-- Manual input options. Input selection does not start movement until controls are released. -->
+                <div id="manual_control_options" class="manual_control_options" role="group" aria-label="Manual control input">
+                    <button type="button" id="screen_control" class="control_option" aria-label="On-screen controls" aria-pressed="true" title="On-screen controls">
+                        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                            <rect x="12" y="2" width="8" height="8" rx="1.5"/>
+                            <rect x="2" y="12" width="8" height="8" rx="1.5"/>
+                            <rect x="12" y="12" width="8" height="8" rx="1.5"/>
+                            <rect x="22" y="12" width="8" height="8" rx="1.5"/>
+                            <rect x="12" y="22" width="8" height="8" rx="1.5"/>
+                        </svg>
+                    </button>
+                    <button type="button" id="xbox_control" class="control_option" aria-pressed="false" aria-label="Xbox controller" title="Xbox controller">
+                        <svg viewBox="0 0 40 32" aria-hidden="true" focusable="false">
+                            <path d="M12 7 H28 C33 7 35 13 37 24 C38 30 33 31 29 26 L25 22 H15 L11 26 C7 31 2 30 3 24 C5 13 7 7 12 7 Z" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <path d="M11 12 V20 M7 16 H15" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <circle cx="28" cy="12" r="1.5"/><circle cx="32" cy="16" r="1.5"/>
+                            <circle cx="24" cy="16" r="1.5"/><circle cx="28" cy="20" r="1.5"/>
+                            <circle cx="16" cy="23" r="2"/><circle cx="22" cy="23" r="2"/>
+                        </svg>
+                    </button>
+                </div>
+                <div id="gamepad_panel" hidden>
+                    <p id="gamepad_status" role="status">Waiting for controller.</p>
+                    <label><input id="gamepad_demo" type="checkbox" checked> Demo only — do not send robot commands</label>
+                    <p class="hint">RT: forward · LT: reverse · LB/RB: turn at 10 RPM. Bumpers override triggers; both bumpers stop.</p>
+                    <p id="gamepad_inputs" class="hint">No inputs detected.</p>
+                    <p id="gamepad_last_input" class="hint">Last input: none</p>
                 </div>
                 <div class="speed_control">
                     <label for="drive_speed" class="label">Target speed <output id="speed_value">20 RPM</output></label>
@@ -211,192 +138,7 @@
 
     </section>
 </main>
-    <script>
-        const ROBOT_ADDRESS = "http://192.168.1.131:8080";
-        const element = id => document.getElementById(id);
-
-        let driveDirection = 'stop';
-        function driveRPM() {
-            // Target wheel speed from the slider; the PI controller holds it.
-            const rpm = Number(element('drive_speed').value);
-            const signs = { forward: [1, 1], back: [-1, -1], left: [-1, 1], right: [1, -1], stop: [0, 0] };
-            return signs[driveDirection].map(sign => sign * rpm);
-        }
-        function updateDrivePreview() {
-            element('speed_value').textContent = `${element('drive_speed').value} RPM`;
-            const [left, right] = driveRPM();
-            element('drive_preview').textContent = `Left ${left} RPM · Right ${right} RPM`;
-            document.querySelectorAll('[data-direction]').forEach(button => {
-                button.setAttribute('aria-pressed', String(button.dataset.direction === driveDirection));
-            });
-        }
-        element('drive_speed').addEventListener('input', updateDrivePreview);
-        let holdTimer = null;
-        let heldButton = null;
-        let heldInput = null;
-        let pendingCommand = null;
-        let sendingCommand = false;
-
-        // Serialize POSTs and keep only the latest intent: release replaces any
-        // queued movement with stop, without an accumulating request backlog.
-        async function sendDriveCommand() {
-            const [leftRPM, rightRPM] = driveRPM();
-            pendingCommand = {
-                requested_state_idx: Number(element('requested_state').value),
-                leftRPM, rightRPM,
-                timestamp: Math.floor(performance.now()) >>> 0
-            };
-            if (sendingCommand) return;
-            sendingCommand = true;
-            try {
-                while (pendingCommand) {
-                    const command = pendingCommand;
-                    pendingCommand = null;
-                    await requestState({
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(command)
-                    });
-                    element('connection').textContent = 'Request succeeded';
-                    element('connection').dataset.status = 'good';
-                    element('request_error').hidden = true;
-                }
-            } catch (error) {
-                endHold(false);
-                pendingCommand = null;
-                element('request_error').hidden = false;
-                element('message').textContent = `Request failed: ${error.message}. Hold again to retry. The robot stops when commands time out.`;
-                element('connection').textContent = 'Request failed';
-                element('connection').dataset.status = 'bad';
-            } finally {
-                sendingCommand = false;
-            }
-        }
-
-        function endHold(sendStop = true) {
-            const wasHolding = heldButton !== null;
-            clearInterval(holdTimer);
-            holdTimer = null;
-            heldButton = null;
-            heldInput = null;
-            driveDirection = 'stop';
-            updateDrivePreview();
-            if (sendStop && wasHolding) sendDriveCommand();
-        }
-
-        function beginHold(button, input) {
-            if (heldButton) return;
-            heldButton = button;
-            heldInput = input;
-            driveDirection = button.dataset.direction;
-            element('requested_state').value = '0';
-            updateDrivePreview();
-            sendDriveCommand();
-            if (driveDirection !== 'stop') holdTimer = setInterval(sendDriveCommand, 150);
-        }
-
-        document.querySelectorAll('[data-direction]').forEach(button => {
-            button.addEventListener('pointerdown', event => {
-                if (event.button !== 0 || heldButton) return;
-                event.preventDefault();
-                button.focus();
-                button.setPointerCapture(event.pointerId);
-                beginHold(button, event.pointerId);
-            });
-            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-                button.addEventListener(type, event => {
-                    if (heldButton === button && heldInput === event.pointerId) endHold();
-                });
-            }
-            button.addEventListener('keydown', event => {
-                if (![' ', 'Enter'].includes(event.key)) return;
-                event.preventDefault();
-                if (!event.repeat) beginHold(button, event.key);
-            });
-            button.addEventListener('keyup', event => {
-                if (heldButton === button && heldInput === event.key) {
-                    event.preventDefault();
-                    endHold();
-                }
-            });
-            button.addEventListener('blur', () => {
-                if (heldButton === button) endHold();
-            });
-            button.addEventListener('contextmenu', event => event.preventDefault());
-        });
-        window.addEventListener('blur', () => endHold());
-        window.addEventListener('pagehide', () => endHold());
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) endHold();
-        });
-        element('requested_state').addEventListener('change', () => endHold());
-
-        // GET and POST use the same endpoint; the HTTP method selects the handler.
-        async function requestState(options = {}) {
-            const response = await fetch(`${ROBOT_ADDRESS}/state`, {
-                ...options,
-                cache: 'no-store',
-                signal: AbortSignal.timeout(5000)
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-            return data;
-        }
-
-        async function refreshState() {
-            const response = await requestState();
-            const state = response.state;
-            element('current_idx').textContent = state.current_state_idx;
-            element('current_name').textContent = state.current_state_name;
-            element('last_idx').textContent = state.last_state_idx;
-            element('last_name').textContent = state.last_state_name;
-            element('stamina').textContent = response.tophat.stamina ?? '—';
-            element('received_packets').textContent = response.tophat.received_packets ?? '—';
-            const mobile = response.tophat.is_mobile;
-            element('mobility').textContent = mobile ? 'Mobile' : 'Immobilized';
-            element('mobility').dataset.status = mobile ? 'good' : 'bad';
-            for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
-                element(field).textContent = response.beacon[field] ?? '—';
-            }
-            for (const field of ['leftRequestedRPM', 'leftEncoderCount', 'leftObservedRPM', 'rightRequestedRPM', 'rightEncoderCount', 'rightObservedRPM']) {
-                element(field).textContent = response.motor[field] ?? '—';
-            }
-            const front = response.vive.vive_front_position_x_y;
-            const back = response.vive.vive_back_position_x_y;
-            element('front_position').textContent = `(${front[0] ?? '—'}, ${front[1] ?? '—'})`;
-            element('back_position').textContent = `(${back[0] ?? '—'}, ${back[1] ?? '—'})`;
-            element('heading').textContent = response.vive.heading ?? '—';
-            element('last_refresh').textContent = new Date().toLocaleTimeString();
-        }
-
-        // Manual telemetry refresh; drive commands use their own serialized queue.
-        async function performAction(action, successMessage) {
-            element('refresh').disabled = true;
-            element('send').disabled = true;
-            element('request_error').hidden = true;
-            element('connection').textContent = 'Requesting';
-            element('connection').dataset.status = 'waiting';
-            try {
-                await action();
-
-                element('connection').textContent = 'Request succeeded';
-                element('connection').dataset.status = 'good';
-            } catch (error) {
-                element('request_error').hidden = false;
-                element('message').textContent = `Request failed: ${error.message}. Check Wi-Fi. Any displayed readings are from the last successful refresh.`;
-                element('connection').textContent = 'Request failed';
-                element('connection').dataset.status = 'bad';
-            } finally {
-                element('refresh').disabled = false;
-                element('send').disabled = false;
-            }
-        }
-
-        element('refresh').addEventListener('click', () => performAction(refreshState, 'Data refreshed.'));
-        element('state_form').addEventListener('submit', event => {
-            event.preventDefault();
-            sendDriveCommand();
-        });
-    </script>
+    <script src="gamepad.js"></script>
+    <script src="controller.js"></script>
 </body>
 </html>
