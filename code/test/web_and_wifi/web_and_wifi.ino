@@ -1,8 +1,8 @@
 /** @file web_and_wifi.ino
  * Standalone access point and JSON API test.
  */
-#include "../../src/robot/src/web_and_wifi/wifi_info.h"
-#include "../../src/robot/src/web_and_wifi/webserver.h"
+#include "../../src/robot/src/sensors/web_and_wifi/wifi_info.h"
+#include "../../src/robot/src/sensors/web_and_wifi/webserver.h"
 
 void setup()
 {

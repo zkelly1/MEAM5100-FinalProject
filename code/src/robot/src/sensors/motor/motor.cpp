@@ -1,6 +1,5 @@
 #include "motor.h"
-#include "../web_and_wifi/webserver.h"
-#include "../../robot.h"
+#include "../../../robot.h"
 #include <math.h>
 
 // Shared control state. Adapted from the Lab 4.2 motor and feedback code.
@@ -156,17 +155,17 @@ static float limitRPM(float rpm)
 }
 
 // Accept a fresh command and refresh the command timeout.
-void updateMotorRPM(const WebReading &webInput)
+void updateMotorRPM(const MotorInput &motorInput)
 {
     // If there is no fresh command, keep the existing targets.
     // updateMotorControl() will stop them if the last command expires.
-    if (!webInput.valid) {
+    if (!motorInput.valid) {
         return;
     }
 
     // Otherwise, clamp and update motor targets
-    leftMotorInfo.motorTargetRPM = limitRPM(webInput.leftRPM);
-    rightMotorInfo.motorTargetRPM = limitRPM(webInput.rightRPM);
+    leftMotorInfo.motorTargetRPM = limitRPM(motorInput.leftRPM);
+    rightMotorInfo.motorTargetRPM = limitRPM(motorInput.rightRPM);
 
     // Save the accepted targets for the webpage. The control update later
     // replaces these with zero if stamina or the command timeout stops the motors.

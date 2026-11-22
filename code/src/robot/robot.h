@@ -1,14 +1,14 @@
 #pragma once
 
 #include <stdint.h>
-#include "src/distance_sensors/distance_sensors.h"
-#include "src/whisker/whisker.h"
-#include "src/motor/motor.h"
+#include "src/sensors/distance_sensors/distance_sensors.h"
+#include "src/sensors/whisker/whisker.h"
+#include "src/sensors/motor/motor.h"
 
-#include "src/vive_detection/vive_detection.h"
-#include "src/tophat/tophat.h"
-#include "src/beacon_detection/beacon_detection.h"
-#include "src/web_and_wifi/wifi_info.h"
+#include "src/sensors/vive_detection/vive_detection.h"
+#include "src/sensors/tophat/tophat.h"
+#include "src/sensors/beacon_detection/beacon_detection.h"
+#include "src/sensors/web_and_wifi/wifi_info.h"
 
 
 // Hardware configuration: true enables setup and reads, false skips setup

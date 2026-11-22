@@ -4,6 +4,8 @@ const ROBOT_ADDRESS = "http://192.168.1.131:8080";
 const STATE_MANUAL_CONTROL = 0;
 const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
+const GAMEPAD_MAX_RPM = 20;
+const AUTO_REFRESH_INTERVAL_MS = 250;
 
 function element(id)
 {
@@ -14,10 +16,15 @@ function element(id)
 function updateManualControlOptions()
 {
     const requestedState = Number(element('requested_state').value);
-    element('manual_control_options').hidden = requestedState !== STATE_MANUAL_CONTROL;
+    const manual = requestedState === STATE_MANUAL_CONTROL;
+    element('manual_control_options').hidden = !manual;
+    element('screen_speed').hidden = !manual || controlSource !== 'screen';
+    element('screen_hint').hidden = !manual || controlSource !== 'screen';
+    document.querySelector('.drive_pad').hidden = !manual || controlSource !== 'screen';
+    element('gamepad_panel').hidden = !manual || controlSource !== 'gamepad';
 }
 
-// Controller input is opt-in and starts in a read-only demo.
+// Switching to controller input requires neutral triggers and bumpers first.
 let controlSource = 'screen';
 let gamepadRPM = [0, 0];
 let gamepadArmed = false;
@@ -34,16 +41,14 @@ function driveRPM()
     const signs = { forward: [1, 1], back: [-1, -1], left: [-1, 1], right: [1, -1], stop: [0, 0] };
     return signs[driveDirection].map(sign => sign * rpm);
 }
-function updateDrivePreview()
+function updateDriveControls()
 {
     element('speed_value').textContent = `${element('drive_speed').value} RPM`;
-    const [left, right] = driveRPM();
-    element('drive_preview').textContent = `Left ${left.toFixed(1)} RPM · Right ${right.toFixed(1)} RPM`;
     document.querySelectorAll('[data-direction]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.direction === driveDirection));
     });
 }
-element('drive_speed').addEventListener('input', updateDrivePreview);
+element('drive_speed').addEventListener('input', updateDriveControls);
 let holdTimer = null;
 let heldButton = null;
 let heldInput = null;
@@ -54,8 +59,11 @@ let sendingCommand = false;
 // queued movement with stop, without an accumulating request backlog.
 async function sendDriveCommand()
 {
-    if (controlSource === 'gamepad' && element('gamepad_demo').checked) return;
     const [leftRPM, rightRPM] = driveRPM();
+    // Show the local command immediately, including a queued release/stop.
+    // These values are not an acknowledgement from the robot.
+    updateMotorGauge('leftRequestedRPM', leftRPM);
+    updateMotorGauge('rightRequestedRPM', rightRPM);
     pendingCommand = {
         requested_state_idx: Number(element('requested_state').value),
         leftRPM, rightRPM,
@@ -72,17 +80,19 @@ async function sendDriveCommand()
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(command)
             });
-            element('connection').textContent = 'Request succeeded';
+            element('connection').textContent = 'Request Succeeded';
             element('connection').dataset.status = 'good';
             element('request_error').hidden = true;
         }
     } catch (error) {
         endHold(false);
         stopGamepad(false);
+        updateMotorGauge('leftRequestedRPM', 0);
+        updateMotorGauge('rightRequestedRPM', 0);
         pendingCommand = null;
         element('request_error').hidden = false;
         element('message').textContent = `Request failed: ${error.message}. Hold again to retry. The robot stops when commands time out.`;
-        element('connection').textContent = 'Request failed';
+        element('connection').textContent = 'Request Failed';
         element('connection').dataset.status = 'bad';
     } finally {
         sendingCommand = false;
@@ -97,7 +107,7 @@ function endHold(sendStop = true)
     heldButton = null;
     heldInput = null;
     driveDirection = 'stop';
-    updateDrivePreview();
+    updateDriveControls();
     if (sendStop && wasHolding) sendDriveCommand();
 }
 
@@ -109,7 +119,7 @@ function beginHold(button, input)
     driveDirection = button.dataset.direction;
     element('requested_state').value = String(STATE_MANUAL_CONTROL);
     updateManualControlOptions();
-    updateDrivePreview();
+    updateDriveControls();
     sendDriveCommand();
     if (driveDirection !== 'stop') holdTimer = setInterval(sendDriveCommand, DRIVE_COMMAND_INTERVAL_MS);
 }
@@ -167,14 +177,39 @@ async function requestState(options = {})
     return data;
 }
 
+function updateMotorGauge(field, value)
+{
+    const gauge = element(`${field}_gauge`);
+    const valid = typeof value === 'number' && Number.isFinite(value);
+    const rpm = valid ? value : 0;
+    const position = 50 - Math.max(-20, Math.min(20, rpm)) / 20 * 50;
+    gauge.style.setProperty('--position', `${position}%`);
+    gauge.style.setProperty('--fill-top', `${Math.min(position, 50)}%`);
+    gauge.style.setProperty('--fill-height', `${Math.abs(position - 50)}%`);
+    gauge.dataset.empty = String(!valid);
+    gauge.setAttribute('role', valid ? 'meter' : 'group');
+    element(field).textContent = valid ? rpm.toFixed(1) : '—';
+    if (valid) gauge.setAttribute('aria-valuenow', Math.max(-20, Math.min(20, rpm)));
+    else gauge.removeAttribute('aria-valuenow');
+    gauge.setAttribute('aria-valuetext', valid ? `${rpm.toFixed(1)} RPM` : 'No Reading');
+}
+
+function formatStateName(name)
+{
+    if (!name) return '—';
+    return String(name).replace(/^STATE_/, '').replaceAll('_', ' ').toLowerCase()
+        .replace(/\b[a-z]/g, letter => letter.toUpperCase())
+        .replace(/\bTo\b/g, 'to');
+}
+
 async function refreshState()
 {
     const response = await requestState();
     const state = response.state;
     element('current_idx').textContent = state.current_state_idx;
-    element('current_name').textContent = state.current_state_name;
+    element('current_name').textContent = formatStateName(state.current_state_name);
     element('last_idx').textContent = state.last_state_idx;
-    element('last_name').textContent = state.last_state_name;
+    element('last_name').textContent = formatStateName(state.last_state_name);
     element('stamina').textContent = response.tophat.stamina ?? '—';
     element('received_packets').textContent = response.tophat.received_packets ?? '—';
     const mobile = response.tophat.is_mobile;
@@ -183,8 +218,11 @@ async function refreshState()
     for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
         element(field).textContent = response.beacon[field] ?? '—';
     }
-    for (const field of ['leftRequestedRPM', 'leftEncoderCount', 'leftObservedRPM', 'rightRequestedRPM', 'rightEncoderCount', 'rightObservedRPM']) {
+    for (const field of ['leftEncoderCount', 'rightEncoderCount']) {
         element(field).textContent = response.motor[field] ?? '—';
+    }
+    for (const field of ['leftObservedRPM', 'rightObservedRPM']) {
+        updateMotorGauge(field, response.motor[field]);
     }
     const front = response.vive.vive_front_position_x_y;
     const back = response.vive.vive_back_position_x_y;
@@ -194,38 +232,58 @@ async function refreshState()
     element('last_refresh').textContent = new Date().toLocaleTimeString();
 }
 
-// Manual telemetry refresh; drive commands use their own serialized queue.
-async function performAction(action)
+// Manual and automatic GETs share one in-flight guard. Drive POSTs stay independent.
+let refreshingTelemetry = false;
+let autoRefreshTimer = null;
+async function refreshTelemetry(automatic = false)
 {
+    if (refreshingTelemetry || (automatic && document.hidden)) return;
+    refreshingTelemetry = true;
     element('refresh').disabled = true;
-    element('send').disabled = true;
-    element('request_error').hidden = true;
-    element('connection').textContent = 'Requesting';
-    element('connection').dataset.status = 'waiting';
+    if (!automatic) {
+        element('connection').textContent = 'Refreshing';
+        element('connection').dataset.status = 'waiting';
+    }
     try {
-        await action();
+        await refreshState();
 
-        element('connection').textContent = 'Request succeeded';
+        element('request_error').hidden = true;
+        element('connection').textContent = 'Request Succeeded';
         element('connection').dataset.status = 'good';
     } catch (error) {
         element('request_error').hidden = false;
         element('message').textContent = `Request failed: ${error.message}. Check Wi-Fi. Any displayed readings are from the last successful refresh.`;
-        element('connection').textContent = 'Request failed';
+        element('connection').textContent = 'Request Failed';
         element('connection').dataset.status = 'bad';
     } finally {
+        refreshingTelemetry = false;
         element('refresh').disabled = false;
-        element('send').disabled = false;
     }
 }
 
-element('refresh').addEventListener('click', () => performAction(refreshState));
+function toggleAutoRefresh()
+{
+    const enabled = autoRefreshTimer === null;
+    if (enabled) {
+        autoRefreshTimer = setInterval(() => refreshTelemetry(true), AUTO_REFRESH_INTERVAL_MS);
+        refreshTelemetry(true);
+    } else {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+    }
+    element('auto_refresh').setAttribute('aria-pressed', String(enabled));
+    element('auto_refresh').textContent = `Auto Refresh: ${enabled ? 'On' : 'Off'}`;
+}
+
+element('refresh').addEventListener('click', () => refreshTelemetry());
+element('auto_refresh').addEventListener('click', toggleAutoRefresh);
 element('state_form').addEventListener('submit', event => {
     event.preventDefault();
     sendDriveCommand();
 });
 
 
-// Stop before changing input source or enabling live output. Require neutral input
+// Stop before changing input source. Require neutral input
 // after focus loss, disconnection, request failure, or a mode change.
 function stopGamepad(sendStop = true)
 {
@@ -233,7 +291,7 @@ function stopGamepad(sendStop = true)
     gamepadRPM = [0, 0];
     gamepadWasMoving = false;
     gamepadArmed = false;
-    updateDrivePreview();
+    updateDriveControls();
     if (sendStop && wasMoving) sendDriveCommand();
 }
 
@@ -249,32 +307,22 @@ function selectControlSource(source)
     controlSource = source;
     element('screen_control').setAttribute('aria-pressed', String(source === 'screen'));
     element('xbox_control').setAttribute('aria-pressed', String(source === 'gamepad'));
-    element('gamepad_panel').hidden = source !== 'gamepad';
-    document.querySelector('.drive_pad').hidden = source !== 'screen';
-    updateDrivePreview();
+    updateManualControlOptions();
+    updateDriveControls();
 }
 
 element('screen_control').addEventListener('click', () => selectControlSource('screen'));
 element('xbox_control').addEventListener('click', () => selectControlSource('gamepad'));
-// Stop while the previous demo/live setting still applies.
-element('gamepad_demo').addEventListener('click', () => {
-    const demo = element('gamepad_demo').checked;
-    element('gamepad_demo').checked = !demo;
-    stopGamepad();
-    element('gamepad_demo').checked = demo;
-});
-
 function pollGamepad(now)
 {
     requestAnimationFrame(pollGamepad);
     if (controlSource !== 'gamepad') return;
     let controllers;
     try {
-        if (!navigator.getGamepads) throw new Error('Gamepad API unavailable. Open this page in Safari or Chrome.');
+        if (!navigator.getGamepads) throw new Error('Gamepad input unavailable in this browser.');
         controllers = Array.from(navigator.getGamepads());
     } catch (error) {
         stopGamepad();
-        element('gamepad_status').textContent = error.message;
         return;
     }
     const controller = controllers.find(pad => pad && pad.connected && pad.mapping === 'standard');
@@ -283,26 +331,16 @@ function pollGamepad(now)
     if (!controller || !active || controller.buttons.length < 8) {
         stopGamepad();
         gamepadIndex = null;
-        element('gamepad_status').textContent = !active ? 'Paused — focus this page in manual mode.'
-            : controllers.some(Boolean) ? 'Controller detected without a standard mapping. Live output is disabled.'
-            : 'No controller exposed by this browser. Press a button; if still undetected, check the macOS connection or try Safari/Chrome. USB device detection alone does not confirm gamepad support.';
         return;
     }
     if (gamepadIndex !== controller.index) {
         stopGamepad();
         gamepadIndex = controller.index;
     }
-    const inputs = controller.buttons.map((button, index) => ({index, value: button.value, pressed: button.pressed}));
-    const pressed = inputs.filter(button => button.pressed || button.value > 0.01);
-    const raw = pressed.map(button => `button ${button.index}: ${button.value.toFixed(3)}`).join(' · ');
-    element('gamepad_inputs').textContent = raw || 'All buttons released.';
-    if (raw) element('gamepad_last_input').textContent = `Last input: ${raw}`;
-    const neutral = [4, 5, 6, 7].every(index => !inputs[index].pressed && inputs[index].value <= 0.01);
+    const neutral = [4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE);
     if (!gamepadArmed && neutral) gamepadArmed = true;
-    element('gamepad_status').textContent = `${controller.id} · ${controller.mapping} · `
-        + (gamepadArmed ? (element('gamepad_demo').checked ? 'Demo only' : 'Live output') : 'Release triggers and bumpers to start.');
-    gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, Number(element('drive_speed').value)) : [0, 0];
-    updateDrivePreview();
+    gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, GAMEPAD_MAX_RPM) : [0, 0];
+    updateDriveControls();
     const moving = gamepadRPM.some(rpm => rpm !== 0);
     // Repeat motion within the firmware watchdog window; send release immediately.
     if ((moving && now - gamepadLastSend >= DRIVE_COMMAND_INTERVAL_MS) || (!moving && gamepadWasMoving)) {
@@ -312,3 +350,6 @@ function pollGamepad(now)
     gamepadWasMoving = moving;
 }
 requestAnimationFrame(pollGamepad);
+for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM', 'rightObservedRPM']) {
+    updateMotorGauge(field, field.includes('Requested') ? 0 : null);
+}

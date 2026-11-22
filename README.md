@@ -44,7 +44,7 @@ state and sensor readings. ArduinoJson parses incoming commands and builds the
 responses on the ESP32.
 
 The Wi-Fi network settings are configured in
-[`wifi_info.cpp`](code/src/robot/src/web_and_wifi/wifi_info.cpp). Connect the
+[`wifi_info.cpp`](code/src/robot/src/sensors/web_and_wifi/wifi_info.cpp). Connect the
 computer to that network. With Python 3 installed, run this from the repository
 root to serve the webpage:
 
@@ -77,20 +77,23 @@ sending a command does not automatically refresh the displayed sensor values.
 
 ## Code Organization
 
-The main sketch brings the sensor readings together, decides whether to change
-state, and runs the selected behavior. Each hardware module keeps its setup and
-reading functions in its own folder.
+The main sketch brings the sensor readings together, applies requested state
+changes, and calls the selected behavior in `src/states`. Each state receives
+const references to the readings and supplies its own `MotorInput`. Each hardware
+module keeps its setup and reading functions in its own folder under `src/sensors`.
+Unfinished autonomous states send a stop command until their behavior is implemented.
 
 | File or folder | What it contains |
 | --- | --- |
 | [`code/src/robot/robot.ino`](code/src/robot/robot.ino) | Device setup, the main loop, state transitions, and the behavior switch. |
+| [`src/states`](code/src/robot/src/states) | One source/header pair per state, including manual control and turn-to-beacon behavior. |
 | [`robot.h`](code/src/robot/robot.h) / [`robot.cpp`](code/src/robot/robot.cpp) | Hardware flags, state IDs and names, current and previous state, and mobility status. |
-| [`src/motor`](code/src/robot/src/motor) | Motor pins, encoder interrupts, requested RPM, PI feedback, and output timing. |
-| [`src/web_and_wifi`](code/src/robot/src/web_and_wifi) | Access-point settings and the JSON command and telemetry endpoints. |
-| [`src/beacon_detection`](code/src/robot/src/beacon_detection) | Pulse counting, frequency measurements, and beacon classification. |
-| [`src/vive_detection`](code/src/robot/src/vive_detection) | Front and back receiver readings, position filtering, and heading calculation. |
-| [`src/tophat`](code/src/robot/src/tophat) | I²C communication for Wi-Fi usage and stamina. |
-| [`src/distance_sensors`](code/src/robot/src/distance_sensors) / [`src/whisker`](code/src/robot/src/whisker) | Reserved distance-sensor and whisker-arm wiring. |
+| [`src/sensors/motor`](code/src/robot/src/sensors/motor) | Motor pins, encoder interrupts, requested RPM, PI feedback, and output timing. |
+| [`src/sensors/web_and_wifi`](code/src/robot/src/sensors/web_and_wifi) | Access-point settings and the JSON command and telemetry endpoints. |
+| [`src/sensors/beacon_detection`](code/src/robot/src/sensors/beacon_detection) | Pulse counting, frequency measurements, and beacon classification. |
+| [`src/sensors/vive_detection`](code/src/robot/src/sensors/vive_detection) | Front and back receiver readings, position filtering, and heading calculation. |
+| [`src/sensors/tophat`](code/src/robot/src/sensors/tophat) | I²C communication for Wi-Fi usage and stamina. |
+| [`src/sensors/distance_sensors`](code/src/robot/src/sensors/distance_sensors) / [`src/sensors/whisker`](code/src/robot/src/sensors/whisker) | Reserved distance-sensor and whisker-arm wiring. |
 | [`code/src/desktop_controller`](code/src/desktop_controller) | The browser interface, including its HTML, styling, and JavaScript. |
 | [`code/test/web_and_wifi`](code/test/web_and_wifi) | A standalone API test sketch with default sensor readings and no motor output. |
 | [`code/sim`](code/sim) | The Webots field model, dimensions, and generation script. |

@@ -54,7 +54,12 @@ const float Kp = 1.0;
 // Ki corrects accumulated speed error (% duty per RPM-second).
 const float Ki = 1.0;
 
-struct WebReading;
+// A state supplies motor targets independently of the web request.
+struct MotorInput {
+    float leftRPM = 0.0f;
+    float rightRPM = 0.0f;
+    bool valid = false;
+};
 
 // Readings returned to the controller.
 struct MotorReading {
@@ -75,8 +80,8 @@ struct MotorReading {
 // Initialize the driver and encoder interrupts when the motors are connected.
 void setupMotor();
 
-// Accept a fresh command; invalid web readings immediately return.
-void updateMotorRPM(const WebReading &webInput);
+// Accept a fresh motor command; invalid inputs leave the targets unchanged.
+void updateMotorRPM(const MotorInput &motorInput);
 
 // Run every loop, even without a new command, to service feedback and timeouts.
 void updateMotorControl();

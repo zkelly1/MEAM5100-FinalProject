@@ -1,0 +1,16 @@
+#include "autonomous_goal.h"
+#include "../../robot.h"
+#include "../sensors/web_and_wifi/webserver.h"
+
+void autonomous_goal(const WebReading &webInput,
+                     const PositionReading &position,
+                     const StaminaReading &stamina,
+                     const BeaconReading &beacon,
+                     const MotorReading &motor)
+{
+    // TODO: Score cubes in the low and high goals.
+    // Keep the motors stopped until this behavior is implemented.
+    MotorInput motorInput{};
+    motorInput.valid = true;
+    updateMotorRPM(motorInput);
+}

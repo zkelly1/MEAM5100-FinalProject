@@ -1,0 +1,17 @@
+#include "autonomous_wall_follow.h"
+#include "../../robot.h"
+#include "../sensors/web_and_wifi/webserver.h"
+
+void autonomous_wall_follow(const WebReading &webInput,
+                     const PositionReading &position,
+                     const StaminaReading &stamina,
+                     const BeaconReading &beacon,
+                     const MotorReading &motor)
+{
+    // TODO: Complete a wall-following circuit.
+    // Keep the motors stopped until this behavior is implemented.
+    MotorInput motorInput{};
+    motorInput.valid = true;
+    updateMotorRPM(motorInput);
+    Serial.println(STATE_STRS[CURRENT_STATE_IDX]);
+}
