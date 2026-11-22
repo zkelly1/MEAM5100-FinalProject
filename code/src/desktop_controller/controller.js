@@ -284,7 +284,7 @@ function pollGamepad(now)
         stopGamepad();
         gamepadIndex = null;
         element('gamepad_status').textContent = !active ? 'Paused — focus this page in manual mode.'
-            : controllers.some(Boolean) ? 'Controller detected without a standard mapping. Live output is disabled; use the diagnostic page to inspect raw inputs.'
+            : controllers.some(Boolean) ? 'Controller detected without a standard mapping. Live output is disabled.'
             : 'No controller exposed by this browser. Press a button; if still undetected, check the macOS connection or try Safari/Chrome. USB device detection alone does not confirm gamepad support.';
         return;
     }
