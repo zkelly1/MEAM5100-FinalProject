@@ -6,6 +6,9 @@ const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
 const GAMEPAD_MAX_RPM = 20;
 const AUTO_REFRESH_INTERVAL_MS = 250;
+let demoOnly = false;
+let requestGeneration = 0;
+const activeRequests = new Set();
 const WHISKER_DEFAULT_ANGLE = 90;
 let requestedWhiskerAngle = WHISKER_DEFAULT_ANGLE;
 let lastSentWhiskerAngle = WHISKER_DEFAULT_ANGLE;
@@ -70,6 +73,11 @@ async function sendDriveCommand()
     // These values are not an acknowledgement from the robot.
     updateMotorGauge('leftRequestedRPM', leftRPM);
     updateMotorGauge('rightRequestedRPM', rightRPM);
+    if (demoOnly) {
+        pendingCommand = null;
+        lastSentWhiskerAngle = requestedWhiskerAngle;
+        return;
+    }
     pendingCommand = {
         requested_state_idx: Number(element('requested_state').value),
         leftRPM, rightRPM,
@@ -79,6 +87,7 @@ async function sendDriveCommand()
     lastSentWhiskerAngle = requestedWhiskerAngle;
     if (sendingCommand) return;
     sendingCommand = true;
+    const generation = requestGeneration;
     try {
         while (pendingCommand) {
             const command = pendingCommand;
@@ -93,6 +102,7 @@ async function sendDriveCommand()
             element('request_error').hidden = true;
         }
     } catch (error) {
+        if (generation !== requestGeneration) return;
         endHold(false);
         stopGamepad(false);
         updateMotorGauge('leftRequestedRPM', 0);
@@ -104,6 +114,7 @@ async function sendDriveCommand()
         element('connection').dataset.status = 'bad';
     } finally {
         sendingCommand = false;
+        if (pendingCommand && !demoOnly) sendDriveCommand();
     }
 }
 
@@ -175,14 +186,25 @@ updateManualControlOptions();
 // GET and POST use the same endpoint; the HTTP method selects the handler.
 async function requestState(options = {})
 {
-    const response = await fetch(`${ROBOT_ADDRESS}/state`, {
-        ...options,
-        cache: 'no-store',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-    return data;
+    // Keep the network boundary closed in demo mode, including direct refreshes.
+    if (demoOnly) throw new Error('Demo Only is enabled');
+    const generation = requestGeneration;
+    const controller = new AbortController();
+    activeRequests.add(controller);
+    try {
+        const response = await fetch(`${ROBOT_ADDRESS}/state`, {
+            ...options,
+            cache: 'no-store',
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+        });
+        const data = await response.json();
+        // Ignore responses from before a mode change, even if they finished parsing.
+        if (generation !== requestGeneration) throw new Error('Input mode changed');
+        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+        return data;
+    } finally {
+        activeRequests.delete(controller);
+    }
 }
 
 function updateMotorGauge(field, value)
@@ -325,7 +347,8 @@ let refreshingTelemetry = false;
 let autoRefreshTimer = null;
 async function refreshTelemetry(automatic = false)
 {
-    if (refreshingTelemetry || (automatic && document.hidden)) return;
+    if (demoOnly || refreshingTelemetry || (automatic && document.hidden)) return;
+    const generation = requestGeneration;
     refreshingTelemetry = true;
     element('refresh').disabled = true;
     if (!automatic) {
@@ -339,18 +362,20 @@ async function refreshTelemetry(automatic = false)
         element('connection').textContent = 'Request Succeeded';
         element('connection').dataset.status = 'good';
     } catch (error) {
+        if (generation !== requestGeneration) return;
         element('request_error').hidden = false;
         element('message').textContent = `Request failed: ${error.message}. Check Wi-Fi. Any displayed readings are from the last successful refresh.`;
         element('connection').textContent = 'Request Failed';
         element('connection').dataset.status = 'bad';
     } finally {
         refreshingTelemetry = false;
-        element('refresh').disabled = false;
+        element('refresh').disabled = demoOnly;
     }
 }
 
 function toggleAutoRefresh()
 {
+    if (demoOnly) return;
     const enabled = autoRefreshTimer === null;
     if (enabled) {
         autoRefreshTimer = setInterval(() => refreshTelemetry(true), AUTO_REFRESH_INTERVAL_MS);
@@ -363,6 +388,42 @@ function toggleAutoRefresh()
     element('auto_refresh').textContent = `Auto Refresh: ${enabled ? 'On' : 'Off'}`;
 }
 
+function toggleDemoOnly()
+{
+    const enabled = !demoOnly;
+    // Stop local holds while networking is blocked in either direction.
+    demoOnly = true;
+    ++requestGeneration;
+    pendingCommand = null;
+    for (const controller of activeRequests) controller.abort();
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+    stopAllInputs();
+    setRequestedWhiskerAngle(WHISKER_DEFAULT_ANGLE);
+    lastSentWhiskerAngle = WHISKER_DEFAULT_ANGLE;
+    for (const field of ['leftRequestedRPM', 'rightRequestedRPM']) updateMotorGauge(field, 0);
+    for (const field of ['leftObservedRPM', 'rightObservedRPM']) updateMotorGauge(field, null);
+    updateObservedWhisker(null);
+    for (const field of ['current_idx', 'current_name', 'last_idx', 'last_name', 'stamina',
+        'received_packets', 'raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz',
+        'leftEncoderCount', 'rightEncoderCount', 'heading', 'last_refresh']) element(field).textContent = '—';
+    element('front_position').textContent = '(—, —)';
+    element('back_position').textContent = '(—, —)';
+    element('mobility').textContent = 'Unknown Mobility';
+    element('mobility').dataset.status = '';
+    demoOnly = enabled;
+    element('demo_only').setAttribute('aria-pressed', String(enabled));
+    element('demo_only').textContent = `Demo Only: ${enabled ? 'On' : 'Off'}`;
+    element('refresh').disabled = enabled || refreshingTelemetry;
+    element('auto_refresh').disabled = enabled;
+    element('auto_refresh').setAttribute('aria-pressed', 'false');
+    element('auto_refresh').textContent = 'Auto Refresh: Off';
+    element('connection').textContent = enabled ? 'Demo Only' : 'Awaiting Data';
+    element('connection').dataset.status = '';
+    element('request_error').hidden = true;
+}
+
+element('demo_only').addEventListener('click', toggleDemoOnly);
 element('refresh').addEventListener('click', () => refreshTelemetry());
 element('auto_refresh').addEventListener('click', toggleAutoRefresh);
 element('state_form').addEventListener('submit', event => {

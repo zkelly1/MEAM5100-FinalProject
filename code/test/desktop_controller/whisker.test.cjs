@@ -24,17 +24,22 @@ let telemetry = {
     whisker: { requestedAngleDegrees: 35 }
 };
 const posts = [];
+let requestCount = 0;
+let finishRequest = null;
+let delayResponse = false;
 let pad = null;
 const context = vm.createContext({
     document: { getElementById: node, querySelector: node, querySelectorAll: () => [],
         addEventListener() {}, hidden: false, hasFocus: () => true },
     window: { addEventListener() {} },
     navigator: { getGamepads: () => [pad] },
-    performance: { now: () => 123 }, AbortSignal,
+    performance: { now: () => 123 }, AbortSignal, AbortController,
     setInterval: () => 1, clearInterval() {}, requestAnimationFrame() {},
     DOMPoint: class { constructor(x, y) { this.x = x; this.y = y; } matrixTransform() { return this; } },
     fetch: async (_, options) => {
+        ++requestCount;
         if (options.method === 'POST') posts.push(JSON.parse(options.body));
+        if (delayResponse) await new Promise(resolve => { finishRequest = resolve; });
         return { ok: true, json: async () => options.method === 'POST' ? { ok: true } : telemetry };
     }
 });
@@ -79,5 +84,44 @@ for (const file of ['gamepad.js', 'controller.js']) {
     run('pollGamepad(800)');
     assert.equal(node('requested_angle').textContent, '90°');
     assert.equal(node('servo_control').hidden, true);
+
+    // Demo inputs still animate, but no GET or POST may reach fetch.
+    run('toggleDemoOnly()');
+    const beforeDemo = requestCount;
+    assert.equal(node('refresh').disabled, true);
+    assert.equal(node('auto_refresh').disabled, true);
+    run("selectControlSource('screen'); driveDirection = 'forward'; setRequestedWhiskerAngle(45)");
+    await run('sendDriveCommand()');
+    assert.equal(node('leftRequestedRPM').textContent, '20.0');
+    assert.equal(node('requested_angle').textContent, '45°');
+    await run('refreshTelemetry()');
+    run('toggleAutoRefresh()');
+    await assert.rejects(run('requestState()'), /Demo Only/);
+    assert.equal(requestCount, beforeDemo);
+    assert.equal(run('autoRefreshTimer'), null);
+    assert.equal(node('observed_angle').textContent, '90° · Default');
+    run('toggleDemoOnly()');
+    assert.equal(requestCount, beforeDemo); // Leaving demo sends no stored input.
+    assert.equal(node('leftRequestedRPM').textContent, '0.0');
+    assert.equal(node('refresh').disabled, false);
+    await run('sendDriveCommand()');
+    assert.equal(posts.at(-1).leftRPM, 0);
+    assert.equal(posts.at(-1).whisker.angleDegrees, 90);
+
+    // Late telemetry cannot overwrite the demo display, even if fetch ignores abort.
+    delayResponse = true;
+    const refresh = run('refreshTelemetry()');
+    run('toggleDemoOnly()');
+    assert.equal(run('Array.from(activeRequests)[0].signal.aborted'), true);
+    finishRequest();
+    await refresh;
+    assert.equal(node('connection').textContent, 'Demo Only');
+    assert.equal(node('last_refresh').textContent, '—');
+    assert.equal(node('refresh').disabled, true);
+    delayResponse = false;
+    run('toggleDemoOnly()');
+    await run('refreshTelemetry()');
+    assert.equal(node('connection').textContent, 'Request Succeeded');
+    console.log('Demo network isolation, input preview, mode reset and late-response checks passed.');
     console.log('Whisker telemetry, fallback, pointer, keyboard, POST and gamepad integration passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

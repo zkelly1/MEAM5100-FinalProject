@@ -25,6 +25,10 @@ h1 { font-size:1.8rem; letter-spacing:-.04em; margin:0; }
 h2 { font-size:1.05rem; letter-spacing:-.02em; margin:0; }
 h3,p { margin:0; }
 .header_actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.header_title { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+#demo_only { font-size:.8rem; white-space:nowrap; }
+#demo_only[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:white; }
+#refresh:disabled,#auto_refresh:disabled { cursor:not-allowed; }
 .metadata { font-size:.8rem; color:var(--muted); }
 .metadata strong { font-weight:500; margin-left:5px; }
 button,select { font:inherit; }

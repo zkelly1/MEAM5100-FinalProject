@@ -53,16 +53,16 @@ int main()
     request(STATE_MANUAL_CONTROL, 100, -100);
     expectRPM(20, -20);
     request(STATE_AUTONOMOUS_TURN_TO_BEACON, 20, 20);
-    expectRPM(0, 10);
+    expectRPM(-10, 10);
     assert(PREVIOUS_STATE_IDX == STATE_MANUAL_CONTROL);
     testMillis += 800;
     loop(); // Autonomous behavior refreshes its own motor input.
-    expectRPM(0, 10);
+    expectRPM(-10, 10);
 
     nextBeacon.valid = false;
     nextBeacon.clamped_25hz = BEACON_25_FREQUENCY_HZ;
     loop();
-    expectRPM(0, 10); // An invalid sensor reading cannot end the turn.
+    expectRPM(-10, 10); // An invalid sensor reading cannot end the turn.
     nextBeacon.valid = true;
     loop(); // Beacon found without any new POST: stop on this same loop.
     expectRPM(0, 0);
@@ -125,7 +125,7 @@ int main()
     }
     nextStamina.points = 10;
     loop();
-    expectRPM(0, 10); // Autonomous behavior can continue when stamina recovers.
+    expectRPM(-10, 10); // Autonomous behavior can continue when stamina recovers.
     nextStamina.points = 0;
     loop();
     expectRPM(0, 0);
@@ -135,7 +135,7 @@ int main()
     request(STATE_MANUAL_CONTROL, 7, 8);
     expectRPM(7, 8);
     request(STATE_AUTONOMOUS_TURN_TO_BEACON);
-    expectRPM(0, 10);
+    expectRPM(-10, 10);
 
     std::cout << "State dispatch, immutable web input, beacon stops, motor limits, watchdog and stamina checks passed.\n";
 }

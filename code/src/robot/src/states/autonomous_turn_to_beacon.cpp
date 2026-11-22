@@ -20,6 +20,7 @@ void autonomous_turn_to_beacon(const WebReading &webInput,
         PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
         CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
     } else {
+        motorInput.leftRPM = -10.0f;
         motorInput.rightRPM = 10.0f;
     }
 
