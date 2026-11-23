@@ -27,6 +27,35 @@ currently enabled; Vive and Top Hat support must be enabled in
 
 ## Operating the Robot
 
+### Windows development tools
+
+The complete project uses these tools:
+
+* Arduino IDE with Espressif's **esp32 3.3.12** board package and
+  **ArduinoJson 7.4.3** for firmware. Add
+  `https://espressif.github.io/arduino-esp32/package_esp32_index.json` to
+  Additional Boards Manager URLs. Select **ESP32S3 Dev Module** for a generic
+  ESP32-S3 build; confirm the actual board and USB port before uploading.
+* Python 3 for the controller HTTP server and field generator. Both use only
+  the standard library; no pip packages are required.
+* Node.js for the desktop controller checks (no npm packages required):
+  `node code/test/desktop_controller/gamepad.test.cjs` and
+  `node code/test/desktop_controller/whisker.test.cjs`.
+* A C++17-capable `g++` for the [host tests](code/test/states/README.md).
+* **Webots R2025a** for `code/sim/world/worlds/sportsball.wbt`.
+* MiKTeX with XeLaTeX for the report, which uses Windows fonts. From
+  `submission`, run `xelatex -interaction=nonstopmode -halt-on-error report.tex`.
+  MiKTeX can install missing LaTeX packages on demand.
+
+The archived magnetometer lecture example additionally uses **Adafruit LIS3MDL**
+and its Adafruit Unified Sensor and BusIO dependencies. The robot's Vive and
+course HTML libraries are already included in this repository.
+
+Restart your terminal after installing tools or changing PATH. On Windows,
+`python` can be used wherever the instructions below show `python3`.
+
+### Firmware and controller
+
 Open [`robot.ino`](code/src/robot/robot.ino) in the Arduino IDE. Install the
 **esp32 board package by Espressif Systems** through Boards Manager and
 **ArduinoJson** through Library Manager, then select the ESP32-S3 board and its

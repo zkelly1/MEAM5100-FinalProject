@@ -14,10 +14,10 @@
 // Hardware configuration: true enables setup and reads, false skips setup
 // and makes the read function return its default invalud / dummy reading.
 constexpr bool ROBOT_MOTOR_IS_CONNECTED = true;
-constexpr bool ROBOT_VIVE_IS_CONNECTED = false;
-constexpr bool ROBOT_TOPHAT_IS_CONNECTED = false;
+constexpr bool ROBOT_VIVE_IS_CONNECTED = true;
+constexpr bool ROBOT_TOPHAT_IS_CONNECTED = true;
 constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = true;
-constexpr bool ROBOT_WHISKER_IS_CONNECTED = false;
+constexpr bool ROBOT_WHISKER_IS_CONNECTED = true;
 
 // States: Enums for quick reference 
 constexpr uint8_t STATE_COUNT = 6;

@@ -10,7 +10,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent
-CONFIG = json.loads((ROOT / 'config/field.json').read_text())
+CONFIG = json.loads((ROOT / 'config/field.json').read_text(encoding='utf-8'))
 D, A = CONFIG['measured'], CONFIG['assumed']
 INCH = 0.0254
 L, W = D['field_length'], D['field_width']
@@ -208,7 +208,7 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.35 }}
     for i, (p, degrees) in enumerate(zip(A['cube_centers_xy'], A['cube_yaw_degrees'])):
         box(f'cube_{i+1:02}', (*p, D['cube_size']/2+.015), (D['cube_size'],)*3, 'cube', material='foam', mass=D['cube_mass_kg'], yaw=math.radians(degrees))
     output = ROOT / 'worlds/sportsball.wbt'
-    output.write_text('\n'.join(parts))
+    output.write_text('\n'.join(parts), encoding='utf-8')
     return output
 
 
@@ -275,7 +275,7 @@ def build_plan():
     text(ox,751,'Obstacle and cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.','small','start')
     text(ox,777,'Source: SportsBall rules v3, page 7 and G1–G16. Written dimensions take precedence over the illustrative scale.','small','start')
     svg.append('</svg>')
-    (ROOT/'previews/field_plan.svg').write_text('\n'.join(svg))
+    (ROOT/'previews/field_plan.svg').write_text('\n'.join(svg), encoding='utf-8')
 
 
 def validate():
