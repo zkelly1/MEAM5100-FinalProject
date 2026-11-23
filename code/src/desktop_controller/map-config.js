@@ -1,0 +1,13 @@
+// All geometry is in inches. Field origin: lower-left; +X along its 144-inch side.
+// WORK IN PROGRESS: placeholder dimensions and raw-coordinate bounds, not calibration.
+window.ROBOT_MAP_CONFIG = {
+    // [a,b,c,d,e,f]: fieldX=a*viveX+b*viveY+c; fieldY=d*viveX+e*viveY+f.
+    // Solve from at least three non-collinear paired Vive / field measurements.
+    viveToField: [144/7000, 0, -144/7, 0, 60/7000, -60/7],
+    // Body coordinates: +X forward, +Y left. Origin is midpoint of Vive receivers.
+    bodyLength: 12,
+    bodyWidth: 10,
+    bodyCenter: [0, 0], // [forward, left] relative to receiver midpoint
+    whiskerPivot: [4, 0], // [forward, left] relative to receiver midpoint
+    whiskerLength: 8
+};

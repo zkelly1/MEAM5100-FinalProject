@@ -258,7 +258,7 @@ function updateObservedWhisker(angle)
 {
     const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
     drawWhiskerArm('observed_arm', valid ? angle : WHISKER_DEFAULT_ANGLE);
-    element('observed_angle').textContent = valid ? `${angle.toFixed(0)}°` : `${WHISKER_DEFAULT_ANGLE}° · Default`;
+    element('observed_angle').textContent = valid ? `${angle.toFixed(0)}°` : `${WHISKER_DEFAULT_ANGLE}°`;
 }
 
 function rotateWhiskerFromPointer(event)
@@ -320,6 +320,7 @@ function formatStateName(name)
 async function refreshState()
 {
     const response = await requestState();
+    window.robotMap?.update(response);
     updateObservedWhisker(response.whisker?.requestedAngleDegrees);
     const state = response.state;
     element('current_idx').textContent = state.current_state_idx;
@@ -396,6 +397,7 @@ function toggleAutoRefresh()
 
 function toggleDemoOnly()
 {
+    window.robotMap?.reset();
     const enabled = !demoOnly;
     // Stop local holds while networking is blocked in either direction.
     demoOnly = true;

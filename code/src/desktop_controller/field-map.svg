@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="95 110 1152 480">
+<!-- Geometry from code/sim/world/previews/field_plan.svg; sample object placements. -->
+<rect x="95" y="110" width="1152" height="480" fill="#ceaa72" stroke="#714f2f" stroke-width="1"/>
+<rect x="227.0" y="110.0" width="300.0" height="156.0" fill="#b98a4f" stroke="#714f2f" stroke-width="1"/>
+<rect x="815.0" y="110.0" width="300.0" height="156.0" fill="#b98a4f" stroke="#714f2f" stroke-width="1"/>
+<rect x="527.0" y="110.0" width="288.0" height="156.0" fill="#d8b87c" stroke="#714f2f" stroke-width="1"/>
+<line x1="227.0" y1="264.0" x2="527.0" y2="264.0" stroke="#76512d" stroke-width="3" stroke-dasharray=""/>
+<line x1="227.0" y1="112.0" x2="527.0" y2="112.0" stroke="#76512d" stroke-width="3" stroke-dasharray=""/>
+<line x1="815.0" y1="264.0" x2="1115.0" y2="264.0" stroke="#76512d" stroke-width="3" stroke-dasharray=""/>
+<line x1="815.0" y1="112.0" x2="1115.0" y2="112.0" stroke="#76512d" stroke-width="3" stroke-dasharray=""/>
+<line x1="527.0" y1="112.0" x2="815.0" y2="112.0" stroke="#76512d" stroke-width="3" stroke-dasharray=""/>
+<line x1="571.0" y1="264.0" x2="771.0" y2="264.0" stroke="#76512d" stroke-width="3" stroke-dasharray=""/>
+<rect x="95.0" y="110" width="6.0" height="480" fill="#bd2738" stroke="#714f2f" stroke-width="1"/>
+<rect x="95.0" y="330.0" width="6.0" height="40" fill="#bd2738" stroke="white" stroke-width="2"/>
+<rect x="101.0" y="310" width="80" height="200" fill="none" stroke="#bd2738" stroke-width="2"/>
+<rect x="1241.0" y="110" width="6.0" height="480" fill="#2456a5" stroke="#714f2f" stroke-width="1"/>
+<rect x="1241.0" y="330.0" width="6.0" height="40" fill="#2456a5" stroke="white" stroke-width="2"/>
+<rect x="1161.0" y="310" width="80" height="200" fill="none" stroke="#2456a5" stroke-width="2"/>
+<rect x="101.0" y="584.0" width="1140.0" height="6.0" fill="#76512d" stroke="#714f2f" stroke-width="1"/>
+<rect x="101.0" y="110.0" width="1140.0" height="6.0" fill="#76512d" stroke="#714f2f" stroke-width="1"/>
+<rect x="527.0" y="266.0" width="44.0" height="42.0" fill="#bd2738" stroke="#714f2f" stroke-width="1"/>
+<rect x="771.0" y="266.0" width="44.0" height="42.0" fill="#2456a5" stroke="#714f2f" stroke-width="1"/>
+<line x1="671.0" y1="584.0" x2="671.0" y2="266.0" stroke="#827256" stroke-width="1" stroke-dasharray="6 4"/>
+<circle cx="207" cy="430" r="12.0" fill="rgb(194,61,26)" stroke="#714f2f"/>
+<rect x="387.0" y="458.0" width="24" height="24" fill="rgb(15,122,115)" stroke="#714f2f" stroke-width="1"/>
+<rect x="931.0" y="458.0" width="24" height="24" fill="rgb(102,166,184)" stroke="#714f2f" stroke-width="1"/>
+<circle cx="1135" cy="430" r="12.0" fill="rgb(107,191,189)" stroke="#714f2f"/>
+<circle cx="671" cy="454" r="24.0" fill="#713d20" stroke="#41200b"/>
+<rect x="567" y="406" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(0 575 414)"/>
+<rect x="551" y="486" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-35 559 494)"/>
+<rect x="591" y="534" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(25 599 542)"/>
+<rect x="647" y="542" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-15 655 550)"/>
+<rect x="711" y="526" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(0 719 534)"/>
+<rect x="759" y="502" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-20 767 510)"/>
+<rect x="751" y="414" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-35 759 422)"/>
+<rect x="711" y="358" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(15 719 366)"/>
+<rect x="655" y="334" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-30 663 342)"/>
+<rect x="599" y="350" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(0 607 358)"/>
+<rect x="615" y="422" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-10 623 430)"/>
+<rect x="695" y="486" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(20 703 494)"/>
+</svg>

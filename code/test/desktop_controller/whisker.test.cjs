@@ -49,7 +49,7 @@ for (const file of ['gamepad.js', 'controller.js']) {
 }
 
 (async () => {
-    assert.equal(node('observed_angle').textContent, '90° · Default');
+    assert.equal(node('observed_angle').textContent, '90°');
     run('setRequestedWhiskerAngle(135)');
     await run('sendDriveCommand()');
     assert.equal(posts.at(-1).whisker.angleDegrees, 135);
@@ -59,7 +59,7 @@ for (const file of ['gamepad.js', 'controller.js']) {
     assert.equal(node('requested_angle').textContent, '135°');
     telemetry.whisker.requestedAngleDegrees = null;
     await run('refreshState()');
-    assert.equal(node('observed_angle').textContent, '90° · Default');
+    assert.equal(node('observed_angle').textContent, '90°');
     run('rotateWhiskerFromPointer({clientX: 180, clientY: 100})');
     assert.equal(node('requested_angle').textContent, '180°');
     run('rotateWhiskerFromPointer({clientX: 20, clientY: 100})');
@@ -99,7 +99,7 @@ for (const file of ['gamepad.js', 'controller.js']) {
     await assert.rejects(run('requestState()'), /Demo Only/);
     assert.equal(requestCount, beforeDemo);
     assert.equal(run('autoRefreshTimer'), null);
-    assert.equal(node('observed_angle').textContent, '90° · Default');
+    assert.equal(node('observed_angle').textContent, '90°');
     run('toggleDemoOnly()');
     assert.equal(requestCount, beforeDemo); // Leaving demo sends no stored input.
     assert.equal(node('leftRequestedRPM').textContent, '0.0');

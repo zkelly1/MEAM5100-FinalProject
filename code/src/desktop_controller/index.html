@@ -33,17 +33,48 @@
     <div class="dashboard">
         <section class="card robot_card" aria-labelledby="robot_title">
         <div class="card_header"><h2 id="robot_title">Robot</h2><span class="view_label">Top View</span></div>
+        <section class="map_card" aria-labelledby="map_title">
+            <div class="card_header"><h2 id="map_title">Field Map</h2><span class="view_label">Top View</span></div>
+            <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="SportsBall field and robot position" preserveAspectRatio="xMidYMid meet">
+                <g transform="translate(0 60) scale(1 -1)">
+                    <image href="field-map.svg" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
+                    <g id="map_goal_red" class="map_goal red" data-detected="false">
+                        <rect x=".75" y="10" width="10" height="25"/>
+                        <rect x="0" y="27.5" width=".75" height="5"/>
+                        <rect x="54" y="35.25" width="5.5" height="5.25"/>
+                    </g>
+                    <g id="map_goal_blue" class="map_goal blue" data-detected="false">
+                        <rect x="133.25" y="10" width="10" height="25"/>
+                        <rect x="143.25" y="27.5" width=".75" height="5"/>
+                        <rect x="84.5" y="35.25" width="5.5" height="5.25"/>
+                    </g>
+                    <g id="map_robot" visibility="hidden">
+                        <rect id="map_body" fill="#e0f0eb" stroke="#235b55" stroke-width=".5"/>
+                        <path id="map_front" fill="none" stroke="#235b55" stroke-width=".6"/>
+                        <line id="map_whisker" stroke="#16c9a5" stroke-width=".7" stroke-linecap="round"/>
+                    </g>
+                </g>
+            </svg>
+            <p class="hint">144 × 60 in · Equal X/Y scale</p>
+            <p id="map_beacon_status" class="hint" role="status">Goals: no beacon detected.</p>
+            <p class="hint">Repo field plan · Obstacles, cubes and beacon use sample placements.</p>
+            <p class="hint">Work in progress — placeholder robot dimensions and Vive calibration. Sample pose shown until telemetry arrives.</p>
+            <p id="map_status" class="hint" role="status">Field calibration and robot dimensions required.</p>
+            <p class="hint">Whisker shows the angle reported by the robot (commanded, not measured).</p>
+        </section>
         <div class="robot_stage">
             <section class="motor motor_left" aria-label="Left Motor">
         <h3>Left Motor <span>RPM</span></h3>
-        <div class="gauge_scale" aria-hidden="true"><span>+20</span><span>0</span><span>−20</span></div>
-        <div class="gauges"><div class="rpm_gauge requested" id="leftRequestedRPM_gauge" role="meter" aria-label="Left Motor Requested RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
-                <span class="gauge_label" title="Outgoing Requested RPM">Req.</span>
-                <div class="gauge_track"><div class="gauge_fill"></div><div class="gauge_marker"><output id="leftRequestedRPM">—</output></div></div>
-            </div><div class="rpm_gauge observed" id="leftObservedRPM_gauge" role="meter" aria-label="Left Motor Observed RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
-                <span class="gauge_label" title="Observed RPM">Obs.</span>
-                <div class="gauge_track"><div class="gauge_fill"></div><div class="gauge_marker"><output id="leftObservedRPM">—</output></div></div>
-            </div></div>
+        <div class="rpm_track" role="group" aria-label="Left Motor RPM Comparison">
+            <div class="rpm_scale" aria-hidden="true"><span>+20</span><span>0</span><span>−20</span></div>
+            <div class="rpm_series observed" id="leftObservedRPM_gauge" role="group" aria-label="Left Motor Observed RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
+                <div class="rpm_fill"></div><div class="rpm_marker"></div>
+            </div>
+            <div class="rpm_series requested" id="leftRequestedRPM_gauge" role="meter" aria-label="Left Motor Requested RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
+                <div class="rpm_fill"></div><div class="rpm_marker"></div>
+            </div>
+        </div>
+        <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="leftRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="leftObservedRPM">—</output></span></div>
         <p class="encoder">Encoder <span id="leftEncoderCount">—</span></p>
     </section>
             <div class="robot_body" role="group" aria-label="Robot with front and back Vive receivers">
@@ -56,7 +87,7 @@
                         <line id="requested_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
                         <circle class="servo_pivot" cx="100" cy="100" r="6"/>
                     </svg>
-                    <div class="arm_legend"><span class="requested_angle">Requested <output id="requested_angle">90°</output></span><span class="observed_angle">Observed <output id="observed_angle">90° · Default</output></span></div>
+                    <div class="arm_legend"><span class="requested_angle" title="Requested Whisker Angle">Req. <output id="requested_angle">90°</output></span><span class="observed_angle" title="Observed Whisker Angle">Obs. <output id="observed_angle">90°</output></span></div>
                 </div>
                 <div class="orientation"><span class="label">Heading</span><p><span id="heading">—</span><span class="unit">°</span></p></div>
                 <div class="robot_axis" aria-hidden="true"></div>
@@ -65,14 +96,16 @@
             </div>
             <section class="motor motor_right" aria-label="Right Motor">
         <h3>Right Motor <span>RPM</span></h3>
-        <div class="gauge_scale" aria-hidden="true"><span>+20</span><span>0</span><span>−20</span></div>
-        <div class="gauges"><div class="rpm_gauge requested" id="rightRequestedRPM_gauge" role="meter" aria-label="Right Motor Requested RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
-                <span class="gauge_label" title="Outgoing Requested RPM">Req.</span>
-                <div class="gauge_track"><div class="gauge_fill"></div><div class="gauge_marker"><output id="rightRequestedRPM">—</output></div></div>
-            </div><div class="rpm_gauge observed" id="rightObservedRPM_gauge" role="meter" aria-label="Right Motor Observed RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
-                <span class="gauge_label" title="Observed RPM">Obs.</span>
-                <div class="gauge_track"><div class="gauge_fill"></div><div class="gauge_marker"><output id="rightObservedRPM">—</output></div></div>
-            </div></div>
+        <div class="rpm_track" role="group" aria-label="Right Motor RPM Comparison">
+            <div class="rpm_scale" aria-hidden="true"><span>+20</span><span>0</span><span>−20</span></div>
+            <div class="rpm_series observed" id="rightObservedRPM_gauge" role="group" aria-label="Right Motor Observed RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
+                <div class="rpm_fill"></div><div class="rpm_marker"></div>
+            </div>
+            <div class="rpm_series requested" id="rightRequestedRPM_gauge" role="meter" aria-label="Right Motor Requested RPM" aria-valuemin="-20" aria-valuemax="20" aria-valuetext="No Reading">
+                <div class="rpm_fill"></div><div class="rpm_marker"></div>
+            </div>
+        </div>
+        <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="rightRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="rightObservedRPM">—</output></span></div>
         <p class="encoder">Encoder <span id="rightEncoderCount">—</span></p>
     </section>
         </div>
@@ -176,6 +209,8 @@
     </section>
 </main>
     <script src="gamepad.js"></script>
+    <script src="map-config.js"></script>
+    <script src="minimap.js"></script>
     <script src="controller.js"></script>
 </body>
 </html>
