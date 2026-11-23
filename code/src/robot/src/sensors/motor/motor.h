@@ -30,12 +30,19 @@ const int LEDC_RESOLUTION_BITS = 10;
 const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 
 // Speed and duty limits for normal PI control.
-const int MAX_WHEEL_SPEED_RPM = 20;
-const int MAX_MOTOR_DUTY_PERCENT = 60;
+const int MAX_WHEEL_SPEED_RPM = 60;
+const int MAX_MOTOR_DUTY_PERCENT = 100;
+
+// Baseline overcomes motor friction; PI trims it to match the requested speed.
+constexpr int MIN_MOTOR_DUTY_PERCENT = 15;
+constexpr float MOTOR_DUTY_PER_RPM = 0.5f;
+constexpr float MOTOR_INTEGRAL_LIMIT_PERCENT = 15.0f;
+constexpr int MOTOR_DUTY_STEP_PERCENT = 4; // Per control update; stops bypass this.
+constexpr float MOTOR_SPEED_FILTER_ALPHA = 0.3f;
 
 // Apply a brief startup pulse before returning to the normal PI duty.
-constexpr uint32_t MOTOR_STARTUP_BOOST_MS = 100;
-constexpr int MOTOR_STARTUP_BOOST_DUTY_PERCENT = 100;
+constexpr uint32_t MOTOR_STARTUP_BOOST_MS = 80;
+constexpr int MOTOR_STARTUP_BOOST_DUTY_PERCENT = 35;
 
 // Time between encoder measurements and PI updates, in milliseconds.
 constexpr uint32_t MOTOR_UPDATE_INTERVAL_MS = 50;
@@ -49,10 +56,10 @@ const int LEFT_MOTOR_POLARITY = 1;
 const int RIGHT_MOTOR_POLARITY = 1;
 
 // PI gains. Kp responds to the current speed error (% duty per RPM).
-const float Kp = 1.0;
+const float Kp = 0.5;
 
 // Ki corrects accumulated speed error (% duty per RPM-second).
-const float Ki = 1.0;
+const float Ki = 1.5;
 
 // A state supplies motor targets independently of the web request.
 struct MotorInput {

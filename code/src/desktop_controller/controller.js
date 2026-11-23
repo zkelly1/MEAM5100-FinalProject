@@ -4,7 +4,7 @@ const ROBOT_ADDRESS = "http://192.168.1.131:8080";
 const STATE_MANUAL_CONTROL = 0;
 const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
-const GAMEPAD_MAX_RPM = 20;
+const GAMEPAD_MAX_RPM = 60;
 const AUTO_REFRESH_INTERVAL_MS = 250;
 let demoOnly = false;
 let requestGeneration = 0;
@@ -46,7 +46,7 @@ let gamepadWasMoving = false;
 
 let mouseRPM = [0, 0];
 let mouseSpeed = 0;
-let keyboardSpeed = 20;
+let keyboardSpeed = GAMEPAD_MAX_RPM;
 let joystickPointer = null;
 function driveRPM()
 {
@@ -218,14 +218,14 @@ function updateMotorGauge(field, value)
     const gauge = element(`${field}_gauge`);
     const valid = typeof value === 'number' && Number.isFinite(value);
     const rpm = valid ? value : 0;
-    const position = 50 - Math.max(-20, Math.min(20, rpm)) / 20 * 50;
+    const position = 50 - Math.max(-GAMEPAD_MAX_RPM, Math.min(GAMEPAD_MAX_RPM, rpm)) / GAMEPAD_MAX_RPM * 50;
     gauge.style.setProperty('--position', `${position}%`);
     gauge.style.setProperty('--fill-top', `${Math.min(position, 50)}%`);
     gauge.style.setProperty('--fill-height', `${Math.abs(position - 50)}%`);
     gauge.dataset.empty = String(!valid);
     gauge.setAttribute('role', valid ? 'meter' : 'group');
     element(field).textContent = valid ? rpm.toFixed(1) : '—';
-    if (valid) gauge.setAttribute('aria-valuenow', Math.max(-20, Math.min(20, rpm)));
+    if (valid) gauge.setAttribute('aria-valuenow', Math.max(-GAMEPAD_MAX_RPM, Math.min(GAMEPAD_MAX_RPM, rpm)));
     else gauge.removeAttribute('aria-valuenow');
     gauge.setAttribute('aria-valuetext', valid ? `${rpm.toFixed(1)} RPM` : 'No Reading');
 }
@@ -516,7 +516,7 @@ function stopKeyboard(sendStop = true)
 function updateKeyboardInput()
 {
     const throttle = Number(keyboardKeys.has('ShiftLeft')) - Number(keyboardKeys.has('ControlLeft'));
-    keyboardSpeed = Math.max(0, Math.min(20, keyboardSpeed + throttle));
+    keyboardSpeed = Math.max(0, Math.min(GAMEPAD_MAX_RPM, keyboardSpeed + throttle));
     const angle = Number(keyboardKeys.has('ArrowRight')) + Number(keyboardKeys.has('ArrowUp'))
         - Number(keyboardKeys.has('ArrowLeft')) - Number(keyboardKeys.has('ArrowDown'));
     if (angle) setRequestedWhiskerAngle(requestedWhiskerAngle + Math.sign(angle) * 3);

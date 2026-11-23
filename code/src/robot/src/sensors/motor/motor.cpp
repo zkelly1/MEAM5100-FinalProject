@@ -193,27 +193,14 @@ static float calculateMotorDuty(MotorInfo &motor, float elapsedSeconds)
     // Multiplying by seconds makes this account for the actual update interval.
     motor.motorIntegral += error * elapsedSeconds;
 
-    // Limit the saved error so the integral term alone cannot exceed maximum
-    // duty. Keep it nonnegative because direction is handled separately.
-    float maxIntegral = MAX_MOTOR_DUTY_PERCENT / Ki;
-    if (motor.motorIntegral < 0) {
-        motor.motorIntegral = 0;
-    }
-    if (motor.motorIntegral > maxIntegral) {
-        motor.motorIntegral = maxIntegral;
-    }
-
-    // Combine the immediate correction (Kp) with the accumulated correction (Ki).
-    // The result is a duty percentage, not an RPM value.
-    float requestedDuty = Kp * error + Ki * motor.motorIntegral;
-
-    // Keep the requested duty within the normal output limits.
-    if (requestedDuty < 0) {
-        return 0;
-    }
-    if (requestedDuty > MAX_MOTOR_DUTY_PERCENT) {
-        return MAX_MOTOR_DUTY_PERCENT;
-    }
+    // Allow positive and negative corrections around the target-based baseline.
+    const float maxIntegral = MOTOR_INTEGRAL_LIMIT_PERCENT / Ki;
+    motor.motorIntegral = constrain(motor.motorIntegral, -maxIntegral, maxIntegral);
+    const float baseline = MIN_MOTOR_DUTY_PERCENT
+        + MOTOR_DUTY_PER_RPM * fabsf(motor.motorTargetRPM);
+    float requestedDuty = baseline + Kp * error + Ki * motor.motorIntegral;
+    requestedDuty = constrain(requestedDuty,
+        float(MIN_MOTOR_DUTY_PERCENT), float(MAX_MOTOR_DUTY_PERCENT));
 
     return requestedDuty;
 }
@@ -229,8 +216,10 @@ static void updateWheelFeedback(MotorInfo &motor, float elapsedSeconds)
 
     // Subtract the previous count to get pulses since the last measurement.
     // Divide by edges per wheel turn and elapsed seconds, then convert to RPM.
-    motor.motorMeasuredRPM = (currentEdges - motor.previousMotorEdges) * SECONDS_PER_MINUTE
+    const float measuredRPM = (currentEdges - motor.previousMotorEdges) * SECONDS_PER_MINUTE
         / (motor.encoderEdgesPerWheelTurn * elapsedSeconds);
+    motor.motorMeasuredRPM += MOTOR_SPEED_FILTER_ALPHA
+        * (measuredRPM - motor.motorMeasuredRPM);
     motor.previousMotorEdges = currentEdges;
 
     // If the target is zero, clear the PI output and saved error.
@@ -252,7 +241,19 @@ static void updateWheelFeedback(MotorInfo &motor, float elapsedSeconds)
 
     // Use the measured speed to calculate the next duty percentage.
     // motorDuty is an integer, so this keeps the existing whole-percent output.
-    motor.motorDuty = calculateMotorDuty(motor, elapsedSeconds);
+    // Do not integrate the intentional startup overspeed into the PI correction.
+    if (!motor.motorRunStarted
+        || millis() - motor.motorStartTime < MOTOR_STARTUP_BOOST_MS) {
+        motor.motorIntegral = 0;
+        motor.motorDuty = MOTOR_STARTUP_BOOST_DUTY_PERCENT;
+        return;
+    }
+    const int requestedDuty = lroundf(calculateMotorDuty(motor, elapsedSeconds));
+    motor.motorDuty = constrain(requestedDuty,
+        motor.motorPreviousDuty - MOTOR_DUTY_STEP_PERCENT,
+        motor.motorPreviousDuty + MOTOR_DUTY_STEP_PERCENT);
+    motor.motorDuty = constrain(motor.motorDuty,
+        MIN_MOTOR_DUTY_PERCENT, MAX_MOTOR_DUTY_PERCENT);
 }
 
 // Apply the wheel output, including stop, reversal delay, and startup boost.
