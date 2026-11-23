@@ -38,10 +38,6 @@ The complete project uses these tools:
   ESP32-S3 build; confirm the actual board and USB port before uploading.
 * Python 3 for the controller HTTP server and field generator. Both use only
   the standard library; no pip packages are required.
-* Node.js for the desktop controller checks (no npm packages required):
-  `node code/test/desktop_controller/gamepad.test.cjs` and
-  `node code/test/desktop_controller/whisker.test.cjs`.
-* A C++17-capable `g++` for the [host tests](code/test/states/README.md).
 * **Webots R2025a** for `code/sim/world/worlds/sportsball.wbt`.
 * MiKTeX with XeLaTeX for the report, which uses Windows fonts. From
   `submission`, run `xelatex -interaction=nonstopmode -halt-on-error report.tex`.
@@ -125,8 +121,30 @@ Each state sets both motor RPMs to zero when a valid stamina reading is zero.
 | [`src/sensors/tophat`](code/src/robot/src/sensors/tophat) | I²C communication for Wi-Fi usage and stamina. |
 | [`src/sensors/distance_sensors`](code/src/robot/src/sensors/distance_sensors) / [`src/sensors/whisker`](code/src/robot/src/sensors/whisker) | Reserved distance-sensor and whisker-arm wiring. |
 | [`code/src/desktop_controller`](code/src/desktop_controller) | The browser interface, including its HTML, styling, and JavaScript. |
-| [`code/test/web_and_wifi`](code/test/web_and_wifi) | A standalone API test sketch with default sensor readings and no motor output. |
+| [`code/test/whisker_servo_test`](code/test/whisker_servo_test) | Standalone servo test. Send an angle from 0–180 in Serial Monitor. |
+| [`code/test/tophat_test`](code/test/tophat_test) | Standalone Top Hat test. Send a packet count from 0–255 in Serial Monitor. |
 | [`code/sim`](code/sim) | The Webots field model, dimensions, and generation script. |
 | [`admin`](admin) | Course materials and project documents. |
 | [`media`](media) | Project images and videos. |
 | [`submission`](submission) | Report source and PDF. |
+
+## Hardware Test Sketches
+
+Open either test sketch in Arduino IDE and select **ESP32S3 Dev Module**.
+Each sketch reuses its robot driver and runs only that peripheral. Keep the
+sketch inside this repository so its relative driver includes resolve.
+Use Serial Monitor at **115200 baud**, with **Newline** or **Both NL & CR**.
+Both tests write once and print one reading only after a serial command.
+
+The servo test starts at 90 degrees on GPIO 48. Send an angle such as `45`
+to change it. The output reports the commanded angle and pulse width, not
+measured position; the servo has no position feedback.
+
+The Top Hat test uses SDA GPIO 8, SCL GPIO 17, address `0x28`, and a 40 kHz
+bus. Send a packet count such as `5`; the test writes that count once, then reads
+stamina once. Output distinguishes a failed I²C write from a missing stamina
+byte. This test uses the driver’s individual transactions for each command without
+changing the robot’s normal 500 ms polling interval.
+
+Uploading either test replaces the robot firmware. Upload `robot.ino` again
+when you finish testing.
