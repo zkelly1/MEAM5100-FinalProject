@@ -2,9 +2,9 @@
 
 #include <stdint.h>
 
-// Team 12 circuit document: dedicated Top Hat I2C bus.
-constexpr uint8_t TOPHAT_SDA_PIN = 8;
-constexpr uint8_t TOPHAT_SCL_PIN = 17;
+// Dedicated Top Hat I2C bus, matching the robot's current wiring.
+constexpr uint8_t TOPHAT_SDA_PIN = 17;
+constexpr uint8_t TOPHAT_SCL_PIN = 8;
 constexpr uint8_t TOPHAT_I2C_ADDRESS = 0x28;
 constexpr uint32_t TOPHAT_I2C_CLOCK_HZ = 40000;
 
