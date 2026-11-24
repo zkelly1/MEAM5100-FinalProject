@@ -4,6 +4,8 @@ window.ROBOT_MAP_CONFIG = {
     // [a,b,c,d,e,f]: fieldX=a*viveX+b*viveY+c; fieldY=d*viveX+e*viveY+f.
     // Solve from at least three non-collinear paired Vive / field measurements.
     viveToField: [144/7000, 0, -144/7, 0, 60/7000, -60/7],
+    // Keep this in sync with autonomous_navigate.h. IDs are y * width + x.
+    navigationGrid: { width: 71, height: 71, origin: [1000, 1000], unitsPerCell: 100, blockedCells: [[30, 30], [30, 31], [30, 32]] },
     // Body coordinates: +X forward, +Y left. Origin is midpoint of Vive receivers.
     bodyLength: 12,
     bodyWidth: 10,

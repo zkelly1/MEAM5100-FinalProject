@@ -63,10 +63,37 @@ flags before uploading.
 The robot and the computer communicate over Wi-Fi. The robot creates its own
 Wi-Fi access point and runs a web server using HTTP over TCP. The webpage acts
 as the client, and the server and client exchange JSON messages with each other.
-The client sends a `POST` to `/state` containing the requested state, left and right
-wheel RPM, and a timestamp. A `GET` to the same endpoint returns the robot's
-state and sensor readings. ArduinoJson parses incoming commands and builds the
-responses on the ESP32.
+The client sends a `POST` to `/state` with commands grouped by subsystem:
+
+```json
+{
+  "state": { "requested_state_idx": 0 },
+  "motor": { "leftRPM": 0, "rightRPM": 0 },
+  "whisker": { "angleDegrees": 90 },
+  "vive": { "goal": null },
+  "metadata": { "timestamp": 123 }
+}
+```
+
+For autonomous navigation (state `1`), `vive.goal` must be supplied as an
+`[x, y]` integer pair within the bounds in `vive_detection.h` (currently
+1000–8000 inclusive). The controller exposes goal fields when navigation is
+selected, and both the browser and device validate them. The start comes from
+the robot's front Vive sensor when a new goal is accepted. The device converts
+raw Vive coordinates into coarser planning cells. A null goal is allowed for
+other states. Old packets with top-level state, motor, or timestamp fields are
+no longer accepted.
+
+A `GET` to the same endpoint returns the robot's readings, also grouped by
+subsystem. ArduinoJson parses commands and generates responses on the ESP32.
+
+The response also includes a `navigator` object with `mode_idx`, `mode_name`,
+`path`, `startPosXY`, `startCellXY`, `goalPosXY`, and `goalCellXY`. Modes are
+`AutoNAV_OFF` (0), `Planning` (1), and `FollowingPath` (2). Position pairs use raw
+Vive units; cell pairs use planning-grid coordinates. `path` contains integer
+cell IDs in start-to-goal order, or `[NAV_NO_PATH]` (serialized as `-2147483647`
+on the ESP32) when no route exists. Before a goal is accepted, navigation is off,
+the path is empty, and the coordinate pairs are `[0, 0]`.
 
 The Wi-Fi network settings are configured in
 [`wifi_info.cpp`](code/src/robot/src/sensors/web_and_wifi/wifi_info.cpp). Connect the
@@ -89,7 +116,7 @@ the state change to the robot. Choosing an entry alone does not submit it.
 | State | Behavior |
 | --- | --- |
 | **Manual control (0)** | Drive from the webpage. Set the speed slider and hold a direction button to move; release it to stop. Selecting a direction also switches to manual control. |
-| **Autonomous · Navigate (1)** | Planned navigation to Vive locations. The state is defined, but its behavior is not implemented yet. |
+| **Autonomous · Navigate (1)** | Plans a grid path from the front Vive sensor to the supplied goal. Planning only: motors remain stopped, and there are no automatic state transitions. |
 | **Autonomous · Wall follow (2)** | Planned wall-following circuit using distance sensors. The state is defined, but its behavior is not implemented yet. |
 | **Autonomous · Goal (3)** | Planned autonomous cube scoring. The state is defined, but its behavior is not implemented yet. |
 | **Autonomous · Find beacon (4)** | Planned beacon search. The state is defined, but its behavior is not implemented yet. |

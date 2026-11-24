@@ -2,6 +2,10 @@
 const ROBOT_ADDRESS = "http://192.168.1.131:8080";
 // Keep state IDs aligned with robot.h and timing aligned with the motor watchdog.
 const STATE_MANUAL_CONTROL = 0;
+const STATE_AUTONOMOUS_NAVIGATE = 1;
+// Keep these raw-coordinate bounds aligned with vive_detection.h.
+const VIVE_MIN_COORD = 1000;
+const VIVE_MAX_COORD = 8000;
 const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
 const GAMEPAD_MAX_RPM = 60;
@@ -25,6 +29,21 @@ function updateManualControlOptions()
 {
     const requestedState = Number(element('requested_state').value);
     const manual = requestedState === STATE_MANUAL_CONTROL;
+    const navigating = requestedState === STATE_AUTONOMOUS_NAVIGATE;
+    element('navigation_options').hidden = !navigating;
+    const mapSlot = element(navigating ? 'navigation_map_slot' : 'manual_map_slot');
+    const mapCard = element('map_card');
+    if (mapCard.parentElement !== mapSlot) mapSlot.appendChild(mapCard);
+    element('manual_map_slot').hidden = navigating;
+    element('manual_map_slot').parentElement.classList.toggle('navigation_selected', navigating);
+    element('controller_dashboard').classList.toggle('navigation_selected', navigating);
+    mapCard.dataset.selectable = String(navigating);
+    for (const id of ['goal_x', 'goal_y']) {
+        element(id).disabled = !navigating;
+        element(id).required = navigating;
+        element(id).min = VIVE_MIN_COORD;
+        element(id).max = VIVE_MAX_COORD;
+    }
     element('manual_control_options').hidden = !manual;
     element('screen_speed').hidden = !manual || controlSource === 'gamepad';
     element('screen_hint').hidden = !manual || controlSource !== 'screen';
@@ -71,10 +90,35 @@ let holdTimer = null;
 let pendingCommand = null;
 let sendingCommand = false;
 
+// Coordinates are absent until the user supplies a navigation request.
+function readNavigationCommand(requestedState)
+{
+    const vive = { goal: null };
+    if (requestedState !== STATE_AUTONOMOUS_NAVIGATE) return vive;
+    const values = ['x', 'y'].map(axis => element(`goal_${axis}`).value.trim());
+    const coordinates = values.map(Number);
+    if (values.some(value => value === '') || coordinates.some(value =>
+        !Number.isInteger(value) || value < VIVE_MIN_COORD || value > VIVE_MAX_COORD)) {
+        throw new Error(`Navigation goal needs X and Y integers from ${VIVE_MIN_COORD} to ${VIVE_MAX_COORD}.`);
+    }
+    vive.goal = coordinates;
+    return vive;
+}
+
 // Serialize POSTs and keep only the latest intent: release replaces any
 // queued movement with stop, without an accumulating request backlog.
 async function sendDriveCommand()
 {
+    const requestedState = Number(element('requested_state').value);
+    let vive;
+    try {
+        vive = readNavigationCommand(requestedState);
+    } catch (error) {
+        pendingCommand = null;
+        element('request_error').hidden = false;
+        element('message').textContent = error.message;
+        return;
+    }
     const [leftRPM, rightRPM] = driveRPM();
     // Show the local command immediately, including a queued release/stop.
     // These values are not an acknowledgement from the robot.
@@ -86,10 +130,11 @@ async function sendDriveCommand()
         return;
     }
     pendingCommand = {
-        requested_state_idx: Number(element('requested_state').value),
-        leftRPM, rightRPM,
+        state: { requested_state_idx: requestedState },
+        motor: { leftRPM, rightRPM },
         whisker: { angleDegrees: requestedWhiskerAngle },
-        timestamp: Math.floor(performance.now()) >>> 0
+        vive,
+        metadata: { timestamp: Math.floor(performance.now()) >>> 0 }
     };
     lastSentWhiskerAngle = requestedWhiskerAngle;
     if (sendingCommand) return;
@@ -317,6 +362,46 @@ function formatStateName(name)
         .replace(/\bTo\b/g, 'to');
 }
 
+// Show the navigator's reported mode, independently of the selected form state.
+function updateNavigatorStatus(navigator)
+{
+    const labels = { AutoNAV_OFF: 'Off', Planning: 'Planning', FollowingPath: 'Following Path' };
+    const name = navigator?.mode_name;
+    const noPath = navigator?.path?.[0] === -2147483647;
+    element('navigator_mode').textContent = noPath ? 'No Path' : labels[name] ?? 'Awaiting Data';
+    element('navigator_mode').dataset.status = noPath ? 'bad' : name === 'Planning' ? 'waiting'
+        : name === 'FollowingPath' ? 'good' : '';
+}
+
+// Editing the goal updates the marker only; Apply State sends the command.
+function updateGoalMarker()
+{
+    try {
+        const vive = readNavigationCommand(STATE_AUTONOMOUS_NAVIGATE);
+        window.robotMap?.setGoal(vive.goal);
+    } catch (error) {
+        window.robotMap?.setGoal(null);
+        const anyInput = element('goal_x').value !== '' || element('goal_y').value !== '';
+        if (anyInput) element('map_goal_status').textContent = error.message;
+    }
+}
+
+for (const id of ['goal_x', 'goal_y']) {
+    element(id).addEventListener('input', updateGoalMarker);
+}
+element('field_map').addEventListener('goal-selected', event => {
+    if (Number(element('requested_state').value) !== STATE_AUTONOMOUS_NAVIGATE) return;
+    const [x, y] = event.detail;
+    if (![x, y].every(value => Number.isInteger(value) && value >= VIVE_MIN_COORD && value <= VIVE_MAX_COORD)) {
+        element('map_goal_status').textContent = 'That map location is outside the configured Vive bounds.';
+        return;
+    }
+    element('goal_x').value = x;
+    element('goal_y').value = y;
+    updateGoalMarker();
+});
+updateGoalMarker();
+
 async function refreshState()
 {
     const response = await requestState();
@@ -327,6 +412,7 @@ async function refreshState()
     element('current_name').textContent = formatStateName(state.current_state_name);
     element('last_idx').textContent = state.last_state_idx;
     element('last_name').textContent = formatStateName(state.last_state_name);
+    updateNavigatorStatus(response.navigator);
     element('stamina').textContent = response.tophat.stamina ?? '—';
     element('received_packets').textContent = response.tophat.received_packets ?? '—';
     const mobile = response.tophat.is_mobile;
@@ -334,9 +420,6 @@ async function refreshState()
     element('mobility').dataset.status = mobile == null ? '' : mobile ? 'good' : 'bad';
     for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
         element(field).textContent = response.beacon[field] ?? '—';
-    }
-    for (const field of ['leftEncoderCount', 'rightEncoderCount']) {
-        element(field).textContent = response.motor[field] ?? '—';
     }
     for (const field of ['leftObservedRPM', 'rightObservedRPM']) {
         updateMotorGauge(field, response.motor[field]);
@@ -414,12 +497,14 @@ function toggleDemoOnly()
     updateObservedWhisker(null);
     for (const field of ['current_idx', 'current_name', 'last_idx', 'last_name', 'stamina',
         'received_packets', 'raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz',
-        'leftEncoderCount', 'rightEncoderCount', 'heading', 'last_refresh']) element(field).textContent = '—';
+        'heading', 'last_refresh']) element(field).textContent = '—';
+    updateNavigatorStatus(null);
     element('front_position').textContent = '(—, —)';
     element('back_position').textContent = '(—, —)';
     element('mobility').textContent = 'Unknown Mobility';
     element('mobility').dataset.status = '';
     demoOnly = enabled;
+    updateManualControlOptions();
     element('demo_only').setAttribute('aria-pressed', String(enabled));
     element('demo_only').textContent = `Demo Only: ${enabled ? 'On' : 'Off'}`;
     element('refresh').disabled = enabled || refreshingTelemetry;
@@ -431,11 +516,40 @@ function toggleDemoOnly()
     element('request_error').hidden = true;
 }
 
+// Demo planning uses the selected goal but never sends a command to the robot.
+function previewNavigation()
+{
+    try {
+        const { goal } = readNavigationCommand(STATE_AUTONOMOUS_NAVIGATE);
+        const result = window.planDemoPath(goal);
+        const navigator = { mode_idx: 2, mode_name: 'FollowingPath', path: result.path };
+        window.robotMap.update({
+            preview: true,
+            navigator,
+            vive: {
+                vive_front_position_x_y: [result.start[0] + 200, result.start[1]],
+                vive_back_position_x_y: [result.start[0] - 200, result.start[1]],
+                heading: 0
+            },
+            whisker: { requestedAngleDegrees: 90 }
+        });
+        updateNavigatorStatus(navigator);
+        element('request_error').hidden = true;
+    } catch (error) {
+        element('request_error').hidden = false;
+        element('message').textContent = error.message;
+    }
+}
+
 element('demo_only').addEventListener('click', toggleDemoOnly);
 element('refresh').addEventListener('click', () => refreshTelemetry());
 element('auto_refresh').addEventListener('click', toggleAutoRefresh);
 element('state_form').addEventListener('submit', event => {
     event.preventDefault();
+    if (demoOnly && Number(element('requested_state').value) === STATE_AUTONOMOUS_NAVIGATE) {
+        previewNavigation();
+        return;
+    }
     sendDriveCommand();
 });
 

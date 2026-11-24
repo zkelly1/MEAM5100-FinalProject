@@ -4,6 +4,10 @@
  */
 #pragma once
 
+#include <utility>
+
+struct NavigatorReading;
+
 #include "wifi_info.h"
 #include "../motor/motor.h"
 #include "../whisker/whisker.h"
@@ -13,6 +17,8 @@
 
 struct WebReading {
     bool valid = false;
+    // An unused goal keeps its default coordinates; navigation goals are validated on receipt.
+    std::pair<int, int> goalPosXY{};
     float leftRPM = 0.0f;
     float rightRPM = 0.0f;
     uint8_t requestedStateIdx = 0;
@@ -24,8 +30,9 @@ struct WebReading {
 void setupServer();
 
 // Give the HTTP server time to process a request, then return any new command.
-WebReading readFromController(const PositionReading &position,
+WebReading communicateWithController(const PositionReading &position,
                               const StaminaReading &stamina,
                               const BeaconReading &beacon,
                               const MotorReading &motor,
-                              const WhiskerReading &whisker);
+                              const WhiskerReading &whisker,
+                              const NavigatorReading &navigator);
