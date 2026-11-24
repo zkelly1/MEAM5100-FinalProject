@@ -55,6 +55,7 @@ function updateManualControlOptions()
 
 // Switching to controller input requires neutral triggers and bumpers first.
 let controlSource = 'screen';
+let controlSourceSelectedByUser = false;
 const keyboardKeys = new Set();
 let keyboardTimer = null;
 let gamepadRPM = [0, 0];
@@ -574,8 +575,9 @@ function stopAllInputs()
     endServoDrag();
 }
 
-function selectControlSource(source)
+function selectControlSource(source, selectedByUser = true)
 {
+    if (selectedByUser) controlSourceSelectedByUser = true;
     stopAllInputs();
     controlSource = source;
     element('screen_control').setAttribute('aria-pressed', String(source === 'screen'));
@@ -679,16 +681,19 @@ window.addEventListener('keyup', keyboardUp, true);
 function pollGamepad(now)
 {
     requestAnimationFrame(pollGamepad);
-    if (controlSource !== 'gamepad') return;
     let controllers;
     try {
         if (!navigator.getGamepads) throw new Error('Gamepad input unavailable in this browser.');
         controllers = Array.from(navigator.getGamepads());
     } catch (error) {
-        stopGamepad();
+        if (controlSource === 'gamepad') stopGamepad();
         return;
     }
-    const controller = controllers.find(pad => pad && pad.connected && pad.mapping === 'standard');
+    const controller = controllers.find(pad => pad && pad.connected && pad.mapping === 'standard' && pad.buttons.length >= 8);
+    if (controller && !controlSourceSelectedByUser && controlSource !== 'gamepad') {
+        selectControlSource('gamepad', false);
+    }
+    if (controlSource !== 'gamepad') return;
     const active = !document.hidden && document.hasFocus()
         && Number(element('requested_state').value) === STATE_MANUAL_CONTROL;
     if (!controller || !active || controller.buttons.length < 8) {
@@ -700,11 +705,11 @@ function pollGamepad(now)
         stopGamepad();
         gamepadIndex = controller.index;
     }
-    const neutral = [4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE)
+    const neutral = [GAMEPAD_X, GAMEPAD_Y, 4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE)
         && Math.hypot(controller.axes[0] ?? 0, controller.axes[1] ?? 0) < GAMEPAD_STICK_DEADZONE;
     if (!gamepadArmed && neutral) gamepadArmed = true;
     gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, GAMEPAD_MAX_RPM) : [0, 0];
-    if (gamepadArmed) setRequestedWhiskerAngle(mapGamepadWhisker(controller.axes, requestedWhiskerAngle));
+    if (gamepadArmed) setRequestedWhiskerAngle(mapGamepadWhisker(controller.axes, requestedWhiskerAngle, controller.buttons));
     updateDriveControls();
     const moving = gamepadRPM.some(rpm => rpm !== 0);
     // Repeat motion within the firmware watchdog window; send release immediately.
