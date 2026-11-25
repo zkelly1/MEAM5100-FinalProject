@@ -1,4 +1,6 @@
 #include "autonomous_navigate.h"
+#include <Arduino.h>
+#include "../../robot.h"
 #include "../sensors/web_and_wifi/webserver.h"
 #include "../sensors/motor/motor.h"
 #include "../sensors/tophat/tophat.h"
@@ -48,6 +50,7 @@ static std::pair<int, int> searchGoalCell;
 static std::vector<int> path;
 
 // Helper declarations
+void resetNav();
 static void A_star();
 static void construct_path(const std::pair<int, int> &start, const std::pair<int, int> &goal);
 static int cellId(const std::pair<int, int> &cell);
@@ -66,15 +69,11 @@ void autonomous_navigate(const WebReading &webInput,
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // Start a new search by ensuring all previous search related 
+    // Start a new search by ensuring all previous search related
     // functionality is cleared and start / goal are established
     if (webInput.valid && searchGoalXY != webInput.goalPosXY) {
-        // Clear out any searching we have so far. 
-        ancestors.clear();
-        gScore.clear();
-        frontier = std::priority_queue<std::pair<float, int>>{};
-        path.clear();
-        navigationStatus = NavigationStatus::Planning;
+        // Clear out any searching we have so far.
+        resetNav();
 
         // Use the front sensor as the start so we can drive it toward the target.
         // TODO: Decide what to do if the front sensor is not valid.
@@ -91,35 +90,53 @@ void autonomous_navigate(const WebReading &webInput,
     }
 
 
-    // If we are planning the path, we need to continue 
+    // If we are planning the path, we need to continue
     // expanding A* while not moving, otherwise, just follow it
     switch (navigationStatus) {
         case NavigationStatus::AutoNAV_OFF: {
             break;
         }
 
-        // Simply handle the planning case by going 
-        // to the next iteration over A*
+        // In the planning state, let's explore a bunch on the frontier in the
+        // meantime
         case NavigationStatus::Planning: {
-            A_star();
+            const uint32_t started = micros();
+            while (navigationStatus == NavigationStatus::Planning && static_cast<uint32_t>(micros() - started) < perIterationPlanningTimeUS) {
+                A_star();
+            }
             break;
         }
 
         // The path is ready, we have to follow it
         case NavigationStatus::FollowingPath: {
 
-            // If no path was found, there is nothing to follow.
+            // If no path was found, there is nothing to follow, that means we're done
             if (path.empty() || path.front() == NAV_NO_PATH) {
+                // Clear out all the memory we used for path finding
+                resetNav();
+
+
+                // Swap states (back to manual control for now)
+                PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+                CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+
                 break;
             }
 
             // A one-cell path means the start and goal are in the same cell.
             if (path.size() == 1) {
+                // Clean up the memory we used for path finding
+                resetNav();
+
+                // Swap states (back to manual control for now)
+                PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+                CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
                 break;
             }
 
             // Use the front sensor, just as we did when choosing the start.
-            // Wait for a valid reading before choosing the next cell.
+            // Wait for a valid reading before getting the current position
+            // and figuring out how to move to the next position
             if (!position.front.valid) {
                 break;
             }
@@ -127,6 +144,13 @@ void autonomous_navigate(const WebReading &webInput,
 
             // If the front sensor has reached the goal cell, we are done.
             if (currentCell == searchGoalCell) {
+                // Clean up the memory we used for path finding
+                resetNav();
+
+                // Swap states back to manual control
+                PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+                CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+
                 break;
             }
 
@@ -143,10 +167,21 @@ void autonomous_navigate(const WebReading &webInput,
     }
     updateMotorRPM(motorInput);
 
-    return; 
+    return;
 }
 
-// Expand at most one frontier entry each time through the main loop.
+// Clear the previous search before initialization or after navigation ends.
+void resetNav()
+{
+    searchGoalXY = {0, 0};
+    ancestors.clear();
+    gScore.clear();
+    frontier = std::priority_queue<std::pair<float, int>>{};
+    path.clear();
+    navigationStatus = NavigationStatus::Planning;
+}
+
+// Expand at most one frontier entry per call.
 static void A_star()
 {
     // No cells remain to explore, so report failure instead of a usable path.
@@ -178,7 +213,7 @@ static void A_star()
     // Check the cells directly to the right, left, above, and below us.
     static const std::pair<int, int> directions[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (const std::pair<int, int> &direction : directions) {
-        
+
         // Construct the neighbor from the DY, DX
         const std::pair<int, int> neighbor{
             current.first + direction.first,
@@ -242,7 +277,7 @@ NavigatorReading readNavigator()
     return reading;
 }
 
-// Convert raw Vive coordinates to grid cells. 
+// Convert raw Vive coordinates to grid cells.
 std::pair<int, int> viveToCell(const std::pair<int, int> &coordinates)
 {
     return {
@@ -269,7 +304,7 @@ static bool isTraversable(const std::pair<int, int> &cell)
     // find() does not insert an entry when the cell is clear.
     bool isObstacle = blockedCells.find(cellId(cell)) != blockedCells.end();
 
-    return !isObstacle; 
+    return !isObstacle;
 }
 
 // Euclidean grid distance; movement costs must be at least the distance traveled.

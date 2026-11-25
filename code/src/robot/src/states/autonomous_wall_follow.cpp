@@ -22,5 +22,4 @@ void autonomous_wall_follow(const WebReading &webInput,
     }
 
     updateMotorRPM(motorInput);
-    Serial.println(STATE_STRS[CURRENT_STATE_IDX]);
 }

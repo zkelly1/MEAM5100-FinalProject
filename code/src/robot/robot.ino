@@ -56,12 +56,31 @@ void loop()
     if (webInput.valid && CURRENT_STATE_IDX != webInput.requestedStateIdx) {
         PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
         CURRENT_STATE_IDX = webInput.requestedStateIdx;
+
+        // If we are entering an the autonomous beacon finding state, let's clear it 
+        // to prepare for this search 
+        if(CURRENT_STATE_IDX == STATE_AUTONOMOUS_FIND_BEACON) {
+            resetBeaconSearch(); 
+        }
+
+        if(CURRENT_STATE_IDX == STATE_AUTONOMOUS_TURN_TO_BEACON) {
+            resetBeaconSweep();
+        }
+
+        // If we are entering the navigation state, let's clear it to prepare for this 
+        // search 
+        if(CURRENT_STATE_IDX == STATE_AUTONOMOUS_NAVIGATE) {
+            resetNav(); 
+        }
+
     }
 
     // TODO: Instead of going back to manual control, let's make it go back 
     // to previous state, so we can use other states as substates of others
     // e.g. for find the beacon, turn to face the beacon for a little bit, 
     // then move to a different map position, rotate, etc
+
+    // Reset sweep progress on entry, including after an interrupted scan.
 
     // Run the behavior for the current state.
     switch (CURRENT_STATE_IDX) {

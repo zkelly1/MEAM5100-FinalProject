@@ -29,6 +29,4 @@ void manual_control(const WebReading &webInput,
     whiskerInput.angleDegrees = webInput.whiskerAngleDegrees;
     whiskerInput.valid = webInput.valid;
     updateWhisker(whiskerInput);
-
-    Serial.println(STATE_STRS[CURRENT_STATE_IDX]);
 }

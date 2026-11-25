@@ -78,11 +78,11 @@
             <section class="motor motor_left" aria-label="Left Motor">
         <h3>Left Motor <span>RPM</span></h3>
         <div class="rpm_track" role="group" aria-label="Left Motor RPM Comparison">
-            <div class="rpm_scale" aria-hidden="true"><span>+60</span><span>0</span><span>−60</span></div>
-            <div class="rpm_series observed" id="leftObservedRPM_gauge" role="group" aria-label="Left Motor Observed RPM" aria-valuemin="-60" aria-valuemax="60" aria-valuetext="No Reading">
+            <div class="rpm_scale" aria-hidden="true"><span>+100</span><span>0</span><span>−100</span></div>
+            <div class="rpm_series observed" id="leftObservedRPM_gauge" role="group" aria-label="Left Motor Observed RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
-            <div class="rpm_series requested" id="leftRequestedRPM_gauge" role="meter" aria-label="Left Motor Requested RPM" aria-valuemin="-60" aria-valuemax="60" aria-valuetext="No Reading">
+            <div class="rpm_series requested" id="leftRequestedRPM_gauge" role="meter" aria-label="Left Motor Requested RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
         </div>
@@ -108,11 +108,11 @@
             <section class="motor motor_right" aria-label="Right Motor">
         <h3>Right Motor <span>RPM</span></h3>
         <div class="rpm_track" role="group" aria-label="Right Motor RPM Comparison">
-            <div class="rpm_scale" aria-hidden="true"><span>+60</span><span>0</span><span>−60</span></div>
-            <div class="rpm_series observed" id="rightObservedRPM_gauge" role="group" aria-label="Right Motor Observed RPM" aria-valuemin="-60" aria-valuemax="60" aria-valuetext="No Reading">
+            <div class="rpm_scale" aria-hidden="true"><span>+100</span><span>0</span><span>−100</span></div>
+            <div class="rpm_series observed" id="rightObservedRPM_gauge" role="group" aria-label="Right Motor Observed RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
-            <div class="rpm_series requested" id="rightRequestedRPM_gauge" role="meter" aria-label="Right Motor Requested RPM" aria-valuemin="-60" aria-valuemax="60" aria-valuetext="No Reading">
+            <div class="rpm_series requested" id="rightRequestedRPM_gauge" role="meter" aria-label="Right Motor Requested RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
         </div>
@@ -206,8 +206,8 @@
                     </svg>
                 </div>
                 <div id="screen_speed" class="speed_control">
-                    <label for="drive_speed" class="label">Target Speed <output id="speed_value">60 RPM</output></label>
-                    <meter id="drive_speed" min="0" max="60" value="0" aria-label="Target Speed in RPM"></meter>
+                    <label for="drive_speed" class="label">Target Speed <output id="speed_value">100 RPM</output></label>
+                    <meter id="drive_speed" min="0" max="100" value="0" aria-label="Target Speed in RPM"></meter>
                 </div>
                 <div id="servo_control" class="servo_control">
                     <div class="label">Whisker <output id="servo_control_value">90°</output></div>

@@ -30,7 +30,7 @@ const int LEDC_RESOLUTION_BITS = 10;
 const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 
 // Speed and duty limits for normal PI control.
-const int MAX_WHEEL_SPEED_RPM = 60;
+const int MAX_WHEEL_SPEED_RPM = 100;
 const int MAX_MOTOR_DUTY_PERCENT = 100;
 
 // Baseline overcomes motor friction; PI trims it to match the requested speed.

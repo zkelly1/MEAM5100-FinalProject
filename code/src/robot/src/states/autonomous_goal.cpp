@@ -9,6 +9,15 @@ void autonomous_goal(const WebReading &webInput,
                      const MotorReading &motor,
                      const WhiskerReading &whisker)
 {
+    
+    
+    // Approach: 1. Autonomously find cube
+    //           2. Auto Navigate to the goal state
+    
+    
+    
+    
+    
     // TODO: Score cubes in the low and high goals.
     // Keep the motors stopped until this behavior is implemented.
     MotorInput motorInput{};

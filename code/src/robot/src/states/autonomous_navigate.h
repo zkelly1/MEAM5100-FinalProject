@@ -1,6 +1,7 @@
 #pragma once
 
 #include <climits>
+#include <cstdint>
 #include <utility>
 #include <unordered_map>
 #include <vector>
@@ -13,6 +14,9 @@ constexpr int NAV_VIVE_UNITS_PER_CELL = 100;
 // Include the maximum valid Vive coordinate in the final cell.
 constexpr int NAV_GRID_WIDTH = (VIVE_MAX_COORD - VIVE_MIN_COORD) / NAV_VIVE_UNITS_PER_CELL + 1;
 constexpr int NAV_GRID_HEIGHT = NAV_GRID_WIDTH;
+
+// Planning budget per main-loop iteration, in microseconds.
+constexpr uint32_t perIterationPlanningTimeUS = 1000;
 
 // A failed search returns this as the only path entry. Valid cell IDs are nonnegative.
 constexpr int NAV_NO_PATH = -INT_MAX;
@@ -58,5 +62,6 @@ void autonomous_navigate(const WebReading &webInput,
                      const WhiskerReading &whisker);
 
 // Navigation helpers
+void resetNav();
 NavigatorReading readNavigator();
 std::pair<int, int> viveToCell(const std::pair<int, int> &coordinates);
