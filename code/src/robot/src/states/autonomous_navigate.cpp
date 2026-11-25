@@ -26,10 +26,13 @@ const std::unordered_map<int, bool> blockedCells = {
     {32 * NAV_GRID_WIDTH + 30, true}
 };
 
-// Integer IDs have a standard hash; std::pair<int, int> needs a custom hash.
-// For in-bounds cells, y * width + x uniquely identifies each coordinate pair.
-static std::unordered_map<int, int> ancestors;
-static std::unordered_map<int, float> gScore;
+// Fixed grids indexed by cell ID avoid per-entry heap allocations.
+constexpr int NAV_CELL_COUNT = NAV_GRID_WIDTH * NAV_GRID_HEIGHT;
+constexpr uint16_t NAV_UNVISITED = UINT16_MAX;
+
+static_assert(NAV_CELL_COUNT < UINT16_MAX, "Number of Cell IDs and path costs must fit in uint16_t");
+static uint16_t ancestors[NAV_CELL_COUNT];
+static uint16_t gScore[NAV_CELL_COUNT];
 
 // Each entry stores {-fScore, cellId}. std::pair compares priority first,
 // so the default max-heap pops the lowest f-score without a custom class.
@@ -84,7 +87,7 @@ void autonomous_navigate(const WebReading &webInput,
         searchStartCell = viveToCell(searchStartXY);
         searchGoalCell = viveToCell(searchGoalXY);
         if (isTraversable(searchStartCell) && isTraversable(searchGoalCell)) {
-            gScore.emplace(cellId(searchStartCell), 0.0f);
+            gScore[cellId(searchStartCell)] = 0;
             frontier.push({-heuristic(searchStartCell, searchGoalCell), cellId(searchStartCell)});
         }
     }
@@ -174,8 +177,8 @@ void autonomous_navigate(const WebReading &webInput,
 void resetNav()
 {
     searchGoalXY = {0, 0};
-    ancestors.clear();
-    gScore.clear();
+    std::fill_n(ancestors, NAV_CELL_COUNT, NAV_UNVISITED);
+    std::fill_n(gScore, NAV_CELL_COUNT, NAV_UNVISITED);
     frontier = std::priority_queue<std::pair<float, int>>{};
     path.clear();
     navigationStatus = NavigationStatus::Planning;
@@ -196,7 +199,7 @@ static void A_star()
     frontier.pop();
     const int currentId = entry.second;
     const std::pair<int, int> current{currentId % NAV_GRID_WIDTH, currentId / NAV_GRID_WIDTH};
-    const float currentG = gScore.at(currentId);
+    const uint16_t currentG = gScore[currentId];
 
     // A cheaper route may have replaced this entry since it was queued.
     if (entry.first != -(currentG + heuristic(current, searchGoalCell))) {
@@ -226,12 +229,12 @@ static void A_star()
         }
 
         // Moving to an adjacent cell adds one to the cost of reaching it.
-        const float tentativeG = currentG + 1.0f;
+        const uint16_t tentativeG = currentG + 1;
         const int neighborId = cellId(neighbor);
-        const auto previous = gScore.find(neighborId);
+        const uint16_t previous = gScore[neighborId];
 
         // If we already know an equally good or cheaper route, keep that route.
-        if (previous != gScore.end() && tentativeG >= previous->second) {
+        if (tentativeG >= previous) {
             continue;
         }
 
@@ -255,7 +258,7 @@ static void construct_path(const std::pair<int, int> &start, const std::pair<int
 
     // Each parent tells us which cell we came from along the best route.
     while (currID != startID) {
-        currID = ancestors.at(currID);
+        currID = ancestors[currID];
         path.push_back(currID);
     }
 
