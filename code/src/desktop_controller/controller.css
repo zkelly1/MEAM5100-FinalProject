@@ -96,7 +96,7 @@ button.primary:hover { background:#06675f; }
 .requested .rpm_marker { height:4px; }
 .rpm_series[data-empty="true"] { visibility:hidden; }
 .rpm_legend { margin-top:14px; }
-.encoder { margin-top:20px; font-size:.75rem; text-align:center; color:var(--muted); }.encoder span { color:var(--ink); font-variant-numeric:tabular-nums; }
+
 .control_card form { margin:0; }
 .form_row { display:flex; flex-direction:column; gap:10px; }
 select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; padding:11px 30px 11px 12px; background:#fff; color:var(--ink); }
@@ -143,7 +143,7 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .overview_bar { margin-bottom:12px; }.overview_section { padding:12px; }.overview_section:first-child { grid-template-columns:1fr; gap:6px; }.state_line { flex-wrap:nowrap; }.state_name { font-size:.8rem; }
     .overview_heading { flex-wrap:wrap; gap:5px; }.overview_heading .badge { font-size:.65rem; }.status_metrics { font-size:.75rem; }.beacon_table { font-size:.75rem; }
     .robot_stage { gap:14px; grid-template-columns:minmax(90px,1fr) minmax(110px,1.25fr) minmax(90px,1fr); padding:16px 0; }.robot_body { min-height:330px; padding:30px 4px; }.receiver_position { font-size:.7rem; }.receiver .label { font-size:.8rem; }
-    .rpm_track { height:210px; width:48px; }.motor h3 { font-size:.75rem; }.encoder { font-size:.65rem; }
+    .rpm_track { height:210px; width:48px; }.motor h3 { font-size:.75rem; }
 }
 @media(max-width:370px) { .robot_stage { grid-template-columns:minmax(75px,1fr) minmax(90px,1.2fr) minmax(75px,1fr); gap:10px; }.form_row { flex-direction:column; } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; } }
@@ -171,8 +171,8 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .dashboard { grid-template-columns:minmax(0,1fr); }
     .control_card { width:100%; }
 }
-/* Keep the map and robot together as one compact workspace. */
-.map_card { width:280px; max-width:100%; padding:14px; border:1px solid var(--line); border-radius:10px; background:#f8fbfa; align-self:start; }
+/* The goal picker fills the navigation controls beneath the coordinate inputs. */
+.map_card { width:100%; margin-top:14px; max-width:100%; padding:14px; border:1px solid var(--line); border-radius:10px; background:#f8fbfa; align-self:start; }
 .map_card .card_header { margin-bottom:8px; }
 .map_card h2 { font-size:.8rem; }
 .map_card .view_label { display:none; }
@@ -180,21 +180,14 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 .map_card .hint { font-size:.75rem; line-height:1.5; margin-top:6px; }
 .control_card select { font-size:.875rem; }
 @media(min-width:1101px) {
-    /* Match the wider dashboard share with uniform growth of the entire card.
-       A fixed scale preserves spacing and height without resize feedback. */
-    .robot_card { zoom:1.1; display:grid; grid-template-columns:280px minmax(0,1fr); column-gap:24px; }
-    .robot_card > .card_header { grid-column:1 / -1; }
-    .robot_card > .map_card { grid-column:1; }
-    .robot_card > .robot_stage { grid-column:2; gap:20px; grid-template-columns:minmax(80px,1fr) minmax(125px,220px) minmax(80px,1fr); padding:8px 0 20px; }
+    .robot_card { zoom:1.1; }
     .robot_body { padding:32px 16px; }
     .robot_body .servo_display { max-width:180px; margin:14px 0; }
     .robot_body .robot_axis { height:24px; margin:10px 0; }
 }
-@media(min-width:1101px) and (max-width:1300px) {
-    .robot_card { display:flex; }
-    .robot_card > .map_card { width:280px; }
-    .robot_card > .robot_stage { width:100%; gap:20px; }
-}
+#field_map { touch-action:manipulation; }
+.map_card[data-selectable="true"] #field_map { cursor:crosshair; }
+#map_goal_status { color:var(--ink); font-weight:500; }
 
 /* Steady beacon indication: muted by default, saturated only on confirmed detection. */
 .map_goal { stroke-width:.6; }
@@ -202,3 +195,39 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 .map_goal.blue { fill:#a4bcd6; stroke:#708dab; }
 .map_goal.red[data-detected="true"] { fill:#ff3b4e; stroke:#b51b30; }
 .map_goal.blue[data-detected="true"] { fill:#268cff; stroke:#145ac4; }
+
+/* Navigation inputs use the same raw Vive coordinates as telemetry. */
+#navigation_options { grid-column:1 / -1; min-width:0; margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:8px; }
+#navigation_options legend { font-size:.875rem; }
+.navigation_coordinates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.navigation_coordinates label { display:grid; gap:6px; font-size:.875rem; }
+.navigation_coordinates input { width:100%; min-width:0; padding:8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+
+/* Reuse the same map beside the robot outside autonomous navigation. */
+#manual_map_slot { width:280px; max-width:100%; align-self:start; }
+#manual_map_slot .map_card { margin-top:0; }
+@media(min-width:1301px) {
+    .robot_card:not(.navigation_selected) { display:grid; grid-template-columns:280px minmax(0,1fr); column-gap:24px; }
+    .robot_card:not(.navigation_selected) > .card_header { grid-column:1 / -1; }
+    .robot_card:not(.navigation_selected) > .robot_stage { grid-column:2; gap:20px; grid-template-columns:minmax(80px,1fr) minmax(125px,220px) minmax(80px,1fr); padding:8px 0 20px; }
+}
+
+/* Navigation gives the map more room while keeping the robot visible alongside it. */
+@media(min-width:1101px) {
+    .dashboard.navigation_selected { grid-template-columns:minmax(380px,1fr) minmax(460px,1.45fr); }
+    .robot_card.navigation_selected { zoom:1; }
+    .robot_card.navigation_selected .robot_stage { grid-template-columns:minmax(70px,1fr) minmax(110px,1.4fr) minmax(70px,1fr); gap:12px; }
+    .robot_card.navigation_selected .robot_body { padding-left:4px; padding-right:4px; }
+}
+#map_path_status { color:#086773; }
+#preview_path { margin-top:8px; font-size:.75rem; }
+
+/* Keep navigation status beside the current and previous robot states. */
+.overview_section:first-child { display:block; }
+.state_columns { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.navigator_state { flex-wrap:wrap; align-content:flex-start; }
+#navigation_map_slot .map_card { max-width:660px; margin-left:auto; margin-right:auto; }
+@media(max-width:450px) {
+    .state_columns { gap:8px; }
+    .navigator_state { max-width:140px; }
+}

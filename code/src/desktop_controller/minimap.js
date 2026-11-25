@@ -16,11 +16,105 @@
             red && blue ? 'Goals: red 25 Hz + blue 662 Hz detected.' :
             red ? 'Red goals · 25 Hz detected' : blue ? 'Blue goals · 662 Hz detected' : 'Goals: no beacon detected.';
     };
+    // Use the same calibration in both directions so clicks and typed goals agree.
+    const calibrationValid = () => {
+        const m = config.viveToField;
+        return Array.isArray(m) && m.length === 6 && m.every(finite)
+            && Math.abs(m[0] * m[4] - m[1] * m[3]) >= 1e-12;
+    };
+    const project = p => {
+        const m = config.viveToField;
+        return [m[0] * p[0] + m[1] * p[1] + m[2], m[3] * p[0] + m[4] * p[1] + m[5]];
+    };
+    const fieldToVive = (x, y) => {
+        const m = config.viveToField;
+        const determinant = m[0] * m[4] - m[1] * m[3];
+        return [
+            Math.round(((x - m[2]) * m[4] - m[1] * (y - m[5])) / determinant),
+            Math.round((m[0] * (y - m[5]) - (x - m[2]) * m[3]) / determinant)
+        ];
+    };
+    const goalStatus = document.getElementById('map_goal_status');
+    const marker = document.getElementById('map_selected_goal');
+    const map = document.getElementById('field_map');
+    const field = document.getElementById('map_coordinates');
+    map.addEventListener('click', event => {
+        if (document.getElementById('map_card').dataset.selectable !== 'true') return;
+        if (!calibrationValid()) {
+            goalStatus.textContent = 'Map calibration is unavailable. Enter the goal coordinates manually.';
+            return;
+        }
+        // The field group includes the SVG scaling and the upward-pointing Y axis.
+        const matrix = field.getScreenCTM();
+        if (!matrix) return;
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        if (point.x < 0 || point.x > 144 || point.y < 0 || point.y > 60) return;
+        map.dispatchEvent(new CustomEvent('goal-selected', { detail: fieldToVive(point.x, point.y) }));
+    });
+
+    // Decode each planner cell into Vive coordinates before applying field calibration.
+    // Use the cell's lower bound, matching the planner's floor-based conversion.
+    const showPath = (navigator, preview = false) => {
+        attrs('map_route', { visibility: 'hidden' });
+        attrs('map_path', { points: '' });
+        const label = document.getElementById('map_path_status');
+        const path = navigator?.path;
+        label.textContent = 'No planned path received.';
+        if (!navigator || navigator.mode_name === 'AutoNAV_OFF') return;
+        if (path?.[0] === -2147483647) {
+            label.textContent = 'No path found.';
+            return;
+        }
+        if (!Array.isArray(path) || !path.length) {
+            label.textContent = navigator.mode_name === 'Planning' ? 'Planning — waiting for a path.' : 'No planned path received.';
+            return;
+        }
+        const grid = config.navigationGrid;
+        if (!calibrationValid() || !grid || !pair(grid.origin) ||
+            !Number.isInteger(grid.width) || grid.width <= 0 ||
+            !Number.isInteger(grid.height) || grid.height <= 0 ||
+            !finite(grid.unitsPerCell) || grid.unitsPerCell <= 0 ||
+            !path.every(id => Number.isInteger(id) && id >= 0 && id < grid.width * grid.height)) {
+            label.textContent = 'Cannot display path: check grid configuration and received cell IDs.';
+            return;
+        }
+        const points = path.map(id => project([
+            grid.origin[0] + (id % grid.width) * grid.unitsPerCell,
+            grid.origin[1] + Math.floor(id / grid.width) * grid.unitsPerCell
+        ]));
+        attrs('map_path', { points: points.map(p => p.join(',')).join(' ') });
+        attrs('map_path_start', { cx: points[0][0], cy: points[0][1] });
+        const last = points[points.length - 1];
+        attrs('map_path_goal', { cx: last[0], cy: last[1] });
+        attrs('map_route', { visibility: 'visible' });
+        label.textContent = `${preview ? 'Sample path · Demo only' : 'Received planned path'} · ${path.length} cells · Teal: route, filled: start, ring: destination.`;
+    };
+
     window.robotMap = {
+        setGoal(coordinates) {
+            marker.setAttribute('visibility', 'hidden');
+            if (!pair(coordinates)) {
+                goalStatus.textContent = 'Click the map or enter coordinates to choose a goal.';
+                return;
+            }
+            if (!calibrationValid()) {
+                goalStatus.textContent = 'Map calibration is unavailable. The entered goal is still available to send.';
+                return;
+            }
+            const [x, y] = project(coordinates);
+            if (x < -1e-8 || x > 144 + 1e-8 || y < -1e-8 || y > 60 + 1e-8) {
+                goalStatus.textContent = 'The entered goal is outside the displayed field.';
+                return;
+            }
+            marker.setAttribute('transform', `translate(${x} ${y})`);
+            marker.setAttribute('visibility', 'visible');
+            goalStatus.textContent = `Selected goal: X ${coordinates[0]} · Y ${coordinates[1]}`;
+        },
         reset() {
             clearTimeout(staleTimer);
             clearTimeout(beaconTimer);
             showBeacons(null);
+            showPath(null);
             robot.setAttribute('visibility','hidden');
             status.textContent = 'Waiting for calibrated Vive telemetry.';
         },
@@ -28,6 +122,7 @@
             clearTimeout(staleTimer);
             clearTimeout(beaconTimer);
             showBeacons(response.beacon);
+            showPath(response.navigator, response.preview);
             if (!response.preview) beaconTimer = setTimeout(() => showBeacons(null), 5000);
             robot.setAttribute('visibility','hidden');
             const m = config.viveToField;
@@ -45,7 +140,6 @@
                 status.textContent = 'No valid Vive pose.';
                 return;
             }
-            const project = p => [m[0]*p[0]+m[1]*p[1]+m[2],m[3]*p[0]+m[4]*p[1]+m[5]];
             const f=project(front), b=project(back);
             const x=(f[0]+b[0])/2, y=(f[1]+b[1])/2;
             if (Math.hypot(f[0]-b[0],f[1]-b[1]) < .001) { status.textContent='Heading unavailable.'; return; }

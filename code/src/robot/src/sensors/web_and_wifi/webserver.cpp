@@ -1,6 +1,8 @@
 #include "webserver.h"
 #include "../../../robot.h"
+#include "../../states/autonomous_navigate.h"
 #include "../tophat/tophat.h"
+#include "../vive_detection/vive_detection.h"
 
 #include <ArduinoJson.h>
 #include <WebServer.h>
@@ -15,6 +17,7 @@ struct StateSnapshot {
     BeaconReading beacon;
     MotorReading motor;
     WhiskerReading whisker;
+    NavigatorReading navigator;
 };
 static StateSnapshot stateSnapshot;
 
@@ -23,6 +26,7 @@ static void sendState();
 static void receiveState();
 static void sendJson(int statusCode, const JsonDocument &document);
 static void sendError(int statusCode, const char *message);
+static bool readViveEndpoint(JsonVariantConst value, std::pair<int, int> &point);
 
 // Setup: register the GET and POST endpoints, then start the server.
 void setupServer()
@@ -51,11 +55,12 @@ void setupServer()
     server.begin();
 }
 
-WebReading readFromController(const PositionReading &position,
+WebReading communicateWithController(const PositionReading &position,
                               const StaminaReading &stamina,
                               const BeaconReading &beacon,
                               const MotorReading &motor,
-                              const WhiskerReading &whisker)
+                              const WhiskerReading &whisker,
+                              const NavigatorReading &navigator)
 {
     // Copy the current state to the snapshot so we can return it 
     // if the user sends a GET
@@ -64,6 +69,7 @@ WebReading readFromController(const PositionReading &position,
     stateSnapshot.beacon = beacon;
     stateSnapshot.motor = motor;
     stateSnapshot.whisker = whisker;
+    stateSnapshot.navigator = navigator;
 
     // Update the snapshot before a GET handler can use it.
     
@@ -154,6 +160,22 @@ static void sendState()
         response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
+    // Navigator: mode, planned cell IDs, and raw/grid coordinates for this search.
+    response["navigator"]["mode_idx"] = static_cast<uint8_t>(stateSnapshot.navigator.mode);
+    response["navigator"]["mode_name"] = stateSnapshot.navigator.modeName;
+    JsonArray navigatorPath = response["navigator"]["path"].to<JsonArray>();
+    for (const int id : stateSnapshot.navigator.path) {
+        navigatorPath.add(id);
+    }
+    response["navigator"]["startPosXY"][0] = stateSnapshot.navigator.startPosXY.first;
+    response["navigator"]["startPosXY"][1] = stateSnapshot.navigator.startPosXY.second;
+    response["navigator"]["startCellXY"][0] = stateSnapshot.navigator.startCellXY.first;
+    response["navigator"]["startCellXY"][1] = stateSnapshot.navigator.startCellXY.second;
+    response["navigator"]["goalPosXY"][0] = stateSnapshot.navigator.goalPosXY.first;
+    response["navigator"]["goalPosXY"][1] = stateSnapshot.navigator.goalPosXY.second;
+    response["navigator"]["goalCellXY"][0] = stateSnapshot.navigator.goalCellXY.first;
+    response["navigator"]["goalCellXY"][1] = stateSnapshot.navigator.goalCellXY.second;
+
     // Metadata: milliseconds since the ESP32 started.
     response["metadata"]["timestamp"] = timestamp;
 
@@ -161,8 +183,7 @@ static void sendState()
     sendJson(200, response);
 }
 
-// POST /state expects requested_state_idx, timestamp, leftRPM, rightRPM,
-// and whisker.angleDegrees.
+// POST /state groups commands under state, motor, whisker, vive, and metadata.
 static void receiveState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data:
@@ -180,38 +201,83 @@ static void receiveState()
     }
 
 
-    // Let's make sure the state and timestamp are valid integers.
-    if (!command["requested_state_idx"].is<uint8_t>() ||
-        !command["timestamp"].is<uint32_t>()) {
-        sendError(400, "Expected requested_state_idx and timestamp integers");
+    // isUnbound() means a key is missing, which is different from an explicit null.
+    // Check the object and required keys before checking their values.
+
+    // State: require a known state index.
+    if (command["state"].isUnbound()) {
+        sendError(400, "Missing required key: state");
+        return;
+    }
+    if (!command["state"].is<JsonObject>()) {
+        sendError(400, "state must be a JSON object");
+        return;
+    }
+    if (command["state"]["requested_state_idx"].isUnbound()) {
+        sendError(400, "Missing required key: state.requested_state_idx");
+        return;
+    }
+
+    if (!command["state"]["requested_state_idx"].is<uint8_t>()) {
+        sendError(400, "Expected state.requested_state_idx integer");
         return;
     }
 
     // Then, check that the requested state is one we actually have.
-    const uint8_t requestedStateIdx = command["requested_state_idx"];
+    const uint8_t requestedStateIdx = command["state"]["requested_state_idx"];
     if (requestedStateIdx >= STATE_COUNT) {
         sendError(400, "Unknown robot state");
         return;
     }
 
 
-    // Both motor speeds should be numbers.
-    if (!command["leftRPM"].is<float>() || !command["rightRPM"].is<float>()) {
-        sendError(400, "Expected numeric leftRPM and rightRPM");
+    // Motor: both requested wheel speeds must be finite numbers.
+    if (command["motor"].isUnbound()) {
+        sendError(400, "Missing required key: motor");
+        return;
+    }
+    if (!command["motor"].is<JsonObject>()) {
+        sendError(400, "motor must be a JSON object");
+        return;
+    }
+    if (command["motor"]["leftRPM"].isUnbound()) {
+        sendError(400, "Missing required key: motor.leftRPM");
+        return;
+    }
+    if (command["motor"]["rightRPM"].isUnbound()) {
+        sendError(400, "Missing required key: motor.rightRPM");
+        return;
+    }
+
+    if (!command["motor"]["leftRPM"].is<float>() || !command["motor"]["rightRPM"].is<float>()) {
+        sendError(400, "Expected numeric motor.leftRPM and motor.rightRPM");
         return;
     }
 
     // Grab the speeds and check that neither is infinite or NaN.
-    const float leftRPM = command["leftRPM"].as<float>();
-    const float rightRPM = command["rightRPM"].as<float>();
+    const float leftRPM = command["motor"]["leftRPM"].as<float>();
+    const float rightRPM = command["motor"]["rightRPM"].as<float>();
     if (!isfinite(leftRPM) || !isfinite(rightRPM)) {
         sendError(400, "Motor RPM values must be finite");
         return;
     }
 
 
-    // We should also have a whisker angle in degrees.
-    // Missing values, null, and strings are not valid angles.
+    // Whisker: require an angle within the servo range.
+    if (command["whisker"].isUnbound()) {
+        sendError(400, "Missing required key: whisker");
+        return;
+    }
+    if (!command["whisker"].is<JsonObject>()) {
+        sendError(400, "whisker must be a JSON object");
+        return;
+    }
+    if (command["whisker"]["angleDegrees"].isUnbound()) {
+        sendError(400, "Missing required key: whisker.angleDegrees");
+        return;
+    }
+
+    // Null and strings are not valid angles.
     if (!command["whisker"]["angleDegrees"].is<float>()) {
         sendError(400, "Expected numeric whisker.angleDegrees");
         return;
@@ -227,12 +293,61 @@ static void receiveState()
     }
 
 
+    // Vive: require the goal key, even when its value is null.
+    if (command["vive"].isUnbound()) {
+        sendError(400, "Missing required key: vive");
+        return;
+    }
+    if (!command["vive"].is<JsonObject>()) {
+        sendError(400, "vive must be a JSON object");
+        return;
+    }
+    if (command["vive"]["goal"].isUnbound()) {
+        sendError(400, "Missing required key: vive.goal");
+        return;
+    }
+
+    // A null goal is allowed in other states, but not during navigation.
+    const bool hasGoal = !command["vive"]["goal"].isNull();
+    if (requestedStateIdx == STATE_AUTONOMOUS_NAVIGATE && !hasGoal) {
+        sendError(400, "vive.goal cannot be null for autonomous navigation");
+        return;
+    }
+
+    // Read the supplied goal into its coordinate pair.
+    std::pair<int, int> goalPosXY{};
+    if (hasGoal && !readViveEndpoint(command["vive"]["goal"], goalPosXY)) {
+        sendError(400, "vive.goal must be [x, y]: exactly two integers within the configured Vive bounds");
+        return;
+    }
+
+
+    // Metadata: timestamp is milliseconds since the controller started.
+    if (command["metadata"].isUnbound()) {
+        sendError(400, "Missing required key: metadata");
+        return;
+    }
+    if (!command["metadata"].is<JsonObject>()) {
+        sendError(400, "metadata must be a JSON object");
+        return;
+    }
+    if (command["metadata"]["timestamp"].isUnbound()) {
+        sendError(400, "Missing required key: metadata.timestamp");
+        return;
+    }
+
+    if (!command["metadata"]["timestamp"].is<uint32_t>()) {
+        sendError(400, "Expected metadata.timestamp integer");
+        return;
+    }
+
     // If everything checks out, update the next command.
     // We wait until here so a bad request cannot partially change it.
     nextCommand.leftRPM = leftRPM;
     nextCommand.rightRPM = rightRPM;
     nextCommand.requestedStateIdx = requestedStateIdx;
-    nextCommand.timestamp = command["timestamp"];
+    nextCommand.timestamp = command["metadata"]["timestamp"];
+    nextCommand.goalPosXY = goalPosXY;
     nextCommand.whiskerAngleDegrees = whiskerAngleDegrees;
     nextCommand.valid = true;
 
@@ -257,4 +372,35 @@ static void sendError(int statusCode, const char *message)
     response["ok"] = false;
     response["error"] = message;
     sendJson(statusCode, response);
+}
+
+// Read a raw Vive endpoint. Leave the output pair unchanged if validation fails.
+static bool readViveEndpoint(JsonVariantConst value, std::pair<int, int> &point)
+{
+    // The endpoint must be an array with exactly two coordinates.
+    if (!value.is<JsonArrayConst>()) {
+        return false;
+    }
+    
+    const JsonArrayConst coordinates = value.as<JsonArrayConst>();
+    if (coordinates.size() != 2) {
+        return false;
+    }
+
+    // Reject null, strings, and fractional coordinates before converting to int.
+    if (!coordinates[0].is<int>() || !coordinates[1].is<int>()) {
+        return false;
+    }
+    const int x = coordinates[0].as<int>();
+    const int y = coordinates[1].as<int>();
+
+    // Both coordinates must be within the same bounds used by the Vive readings.
+    if (x < VIVE_MIN_COORD || x > VIVE_MAX_COORD ||
+        y < VIVE_MIN_COORD || y > VIVE_MAX_COORD) {
+        return false;
+    }
+
+    // Only populate the pair once both coordinates have passed every check.
+    point = {x, y};
+    return true;
 }

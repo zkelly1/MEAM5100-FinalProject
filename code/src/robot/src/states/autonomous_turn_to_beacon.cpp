@@ -12,13 +12,17 @@ void autonomous_turn_to_beacon(const WebReading &webInput,
     const bool beaconFound = beacon.valid &&
         (beacon.clamped_25hz == BEACON_25_FREQUENCY_HZ ||
          beacon.clamped_662hz == BEACON_662_FREQUENCY_HZ);
-
+    
+    // Motor input here iniitalizes values to 0 (stop)
     MotorInput motorInput{};
     motorInput.valid = true;
+
+    // If we found the beacon, we just stop
     if (beaconFound) {
-        // Stop before returning to manual control, even without a new web request.
         PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
         CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+
+    // Otherwise, turn left
     } else {
         motorInput.leftRPM = -10.0f;
         motorInput.rightRPM = 10.0f;

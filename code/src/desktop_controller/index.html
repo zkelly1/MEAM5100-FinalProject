@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot Controller</title>
-    <link rel="stylesheet" href="controller.css">
+    <link rel="stylesheet" href="controller.css?v=demo-navigation">
 </head>
 <body>
 <main>
@@ -15,8 +15,9 @@
     <div class="overview_bar" aria-label="Robot Status">
         <section class="overview_section" aria-labelledby="state_title">
             <h2 id="state_title">State</h2>
-            <div class="state_line"><span class="status_label">Current</span><span id="current_idx" class="index" aria-label="Current State Index">—</span><span id="current_name" class="state_name">—</span></div>
+            <div class="state_columns"><div><div class="state_line"><span class="status_label">Current</span><span id="current_idx" class="index" aria-label="Current State Index">—</span><span id="current_name" class="state_name">—</span></div>
             <div class="state_line previous"><span class="status_label">Previous</span><span id="last_idx" class="index" aria-label="Previous State Index">—</span><span id="last_name" class="state_name">—</span></div>
+            </div><div class="state_line navigator_state"><span class="status_label">Auto Nav</span><span id="navigator_mode" class="badge" role="status">Awaiting Data</span></div></div>
         </section>
         <section class="overview_section" aria-labelledby="tophat_title">
             <div class="overview_heading"><h2 id="tophat_title">Top Hat</h2><span id="mobility" class="badge">Unknown Mobility</span></div>
@@ -30,13 +31,15 @@
             </table>
         </section>
     </div>
-    <div class="dashboard">
+    <div id="controller_dashboard" class="dashboard">
         <section class="card robot_card" aria-labelledby="robot_title">
         <div class="card_header"><h2 id="robot_title">Robot</h2><span class="view_label">Top View</span></div>
-        <section class="map_card" aria-labelledby="map_title">
+
+        <div id="manual_map_slot">
+        <section id="map_card" class="map_card" aria-labelledby="map_title">
             <div class="card_header"><h2 id="map_title">Field Map</h2><span class="view_label">Top View</span></div>
-            <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="SportsBall field and robot position" preserveAspectRatio="xMidYMid meet">
-                <g transform="translate(0 60) scale(1 -1)">
+            <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="Field map: click to select a navigation goal, or enter Goal X and Goal Y" aria-describedby="map_goal_status" preserveAspectRatio="xMidYMid meet">
+                <g id="map_coordinates" transform="translate(0 60) scale(1 -1)">
                     <image href="field-map.svg" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
                     <g id="map_goal_red" class="map_goal red" data-detected="false">
                         <rect x=".75" y="10" width="10" height="25"/>
@@ -48,20 +51,29 @@
                         <rect x="143.25" y="27.5" width=".75" height="5"/>
                         <rect x="84.5" y="35.25" width="5.5" height="5.25"/>
                     </g>
+                    <g id="map_route" visibility="hidden" pointer-events="none">
+                        <polyline id="map_path" fill="none" stroke="#087e8b" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+                        <circle id="map_path_start" r="1.8" fill="#087e8b" stroke="white" stroke-width=".6" />
+                        <circle id="map_path_goal" r="2" fill="white" stroke="#087e8b" stroke-width=".9" />
+                    </g>
                     <g id="map_robot" visibility="hidden">
                         <rect id="map_body" fill="#e0f0eb" stroke="#235b55" stroke-width=".5"/>
                         <path id="map_front" fill="none" stroke="#235b55" stroke-width=".6"/>
                         <line id="map_whisker" stroke="#16c9a5" stroke-width=".7" stroke-linecap="round"/>
                     </g>
+                    <g id="map_selected_goal" visibility="hidden" pointer-events="none">
+                        <circle r="3" fill="#b83280" stroke="white" stroke-width="1"/>
+                        <path d="M-5 0 H5 M0 -5 V5" fill="none" stroke="#b83280" stroke-width=".8"/>
+                        <circle r=".8" fill="white"/>
+                    </g>
                 </g>
             </svg>
-            <p class="hint">144 × 60 in · Equal X/Y scale</p>
-            <p id="map_beacon_status" class="hint" role="status">Goals: no beacon detected.</p>
-            <p class="hint">Repo field plan · Obstacles, cubes and beacon use sample placements.</p>
-            <p class="hint">Work in progress — placeholder robot dimensions and Vive calibration. Sample pose shown until telemetry arrives.</p>
-            <p id="map_status" class="hint" role="status">Field calibration and robot dimensions required.</p>
-            <p class="hint">Whisker shows the angle reported by the robot (commanded, not measured).</p>
+            <span id="map_goal_status" hidden></span>
+            <span id="map_beacon_status" hidden></span>
+            <span id="map_path_status" hidden></span>
+            <span id="map_status" hidden></span>
         </section>
+        </div>
         <div class="robot_stage">
             <section class="motor motor_left" aria-label="Left Motor">
         <h3>Left Motor <span>RPM</span></h3>
@@ -75,7 +87,6 @@
             </div>
         </div>
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="leftRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="leftObservedRPM">—</output></span></div>
-        <p class="encoder">Encoder <span id="leftEncoderCount">—</span></p>
     </section>
             <div class="robot_body" role="group" aria-label="Robot with front and back Vive receivers">
                 <span class="front_label">Front</span>
@@ -106,7 +117,6 @@
             </div>
         </div>
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="rightRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="rightObservedRPM">—</output></span></div>
-        <p class="encoder">Encoder <span id="rightEncoderCount">—</span></p>
     </section>
         </div>
     </section>
@@ -124,6 +134,15 @@
                     </select>
                     <button id="send" class="primary" type="submit">Apply State</button>
                 </div>
+                <fieldset id="navigation_options" hidden>
+                    <legend>Navigation · Vive Coordinates</legend>
+                    <p class="hint">Enter the goal in raw Vive units (1000–8000) or select a location on the map.</p>
+                    <div class="navigation_coordinates">
+                        <label for="goal_x">Goal X<input id="goal_x" type="number" step="1" disabled></label>
+                        <label for="goal_y">Goal Y<input id="goal_y" type="number" step="1" disabled></label>
+                    </div>
+                    <div id="navigation_map_slot"></div>
+                </fieldset>
                 <!-- Manual input options. Input selection does not start movement until controls are released. -->
                 <div id="manual_control_options" class="manual_control_options" role="group" aria-label="Manual Control input">
                     <button type="button" id="screen_control" class="control_option" aria-label="Mouse Controls" aria-pressed="true" title="Mouse Controls">
@@ -163,8 +182,9 @@
                         <dt>Turn</dt><dd><kbd>LB</kbd> Left <span><kbd>RB</kbd> Right</span></dd>
                         <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
                         <dt>Whisker</dt><dd>Left Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
+                        <dt>Arm Endpoints</dt><dd>X · Fully Extend (180°)<span>Y · Fully Retract (0°)</span></dd>
                     </dl>
-                    <p class="hint">Release Triggers and Bumpers to Stop. Release the Left Stick to Leave the Arm at Its Last Angle.</p>
+                    <p class="hint">Release Triggers and Bumpers to Stop. Release the Left Stick and X/Y to Leave the Arm at Its Last Angle. Center the Stick and Release These Buttons to Enable Controller Input.</p>
                 </div>
 
                 <div id="screen_hint">
@@ -209,8 +229,9 @@
     </section>
 </main>
     <script src="gamepad.js"></script>
-    <script src="map-config.js"></script>
-    <script src="minimap.js"></script>
-    <script src="controller.js"></script>
+    <script src="map-config.js?v=demo-navigation"></script>
+    <script src="minimap.js?v=demo-navigation"></script>
+    <script src="demo-navigation.js?v=demo-navigation"></script>
+    <script src="controller.js?v=navigator-label"></script>
 </body>
 </html>

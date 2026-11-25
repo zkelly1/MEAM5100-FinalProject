@@ -1,5 +1,7 @@
 // W3C standard gamepad indices. Raw indices remain visible in the demo for
 // verification on the connected controller before enabling robot output.
+const GAMEPAD_X = 2;
+const GAMEPAD_Y = 3;
 const GAMEPAD_LEFT_BUMPER = 4;
 const GAMEPAD_RIGHT_BUMPER = 5;
 const GAMEPAD_LEFT_TRIGGER = 6;
@@ -21,8 +23,14 @@ function mapJoystickRPM(x, y, maximumRPM)
 
 // The upper half of the left stick maps left, up, right to 0, 90, 180 degrees.
 // Centering the stick or moving below this arc keeps the last requested angle.
-function mapGamepadWhisker(axes, previousAngle)
+function mapGamepadWhisker(axes, previousAngle, buttons = [])
 {
+    // Endpoint buttons override the stick. Conflicting buttons hold position.
+    const extend = buttons[GAMEPAD_X]?.pressed;
+    const retract = buttons[GAMEPAD_Y]?.pressed;
+    if (extend && retract) return previousAngle;
+    if (extend) return 180;
+    if (retract) return 0;
     const [x, y] = axes;
     if (!Number.isFinite(x) || !Number.isFinite(y)
         || Math.hypot(x, y) < GAMEPAD_STICK_DEADZONE || y > 0) return previousAngle;
