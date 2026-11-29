@@ -9,6 +9,8 @@
 #include "src/states/autonomous_find_beacon.h"
 #include "src/states/autonomous_turn_to_beacon.h"
 
+
+
 void setup()
 {
     // Begin serial communication
@@ -86,7 +88,6 @@ void loop()
     const NavigatorReading navigator = readNavigator();
 
 
-
     // Read the latest web request without changing it during state execution.
     const WebReading webInput = communicateWithController(position, stamina, beacon, motor, arms, navigator, distance);
 
@@ -103,6 +104,8 @@ void loop()
     // Reset sweep progress on entry, including after an interrupted scan.
 
     // Run the behavior for the current state.
+    // States without a returned status use UNKNOWN instead of the previous status.
+    ROBOT_STATUS = "UNKNOWN";
     switch (CURRENT_STATE) {
 
         /* We will accomplish the following with manual control:
@@ -123,7 +126,8 @@ void loop()
             // TODO
         */
         case RobotState::AutonomousNavigate: {
-            autonomous_navigate(webInput, position, stamina, beacon, motor, arms);
+            const NavigationStatus status = autonomous_navigate(webInput, position, stamina, beacon, motor, arms);
+            ROBOT_STATUS = NAVIGATION_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -151,7 +155,8 @@ void loop()
             // TODO
         */
         case RobotState::AutonomousFindBeacon: {
-            autonomous_find_beacon(webInput, position, stamina, beacon, motor, arms);
+            const BeaconSearchStatus status = autonomous_find_beacon(webInput, position, stamina, beacon, motor, arms);
+            ROBOT_STATUS = BEACON_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -164,7 +169,8 @@ void loop()
         case RobotState::AutonomousTurnToBeacon: {
             // Turn until we find the beacon, then stop
             // and go back to manual control
-            autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor, arms);
+            const BeaconDetectionStatus status = autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor, arms);
+            ROBOT_STATUS = BEACON_DETECTION_STATUS_STRS[static_cast<uint8_t>(status)];
 
             break;
         }

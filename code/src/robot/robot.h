@@ -39,6 +39,9 @@ extern const char *const STATE_STRS[STATE_COUNT];
 extern RobotState CURRENT_STATE;
 extern RobotState PREVIOUS_STATE;
 
+// Status text returned by the current state's behavior.
+extern const char *ROBOT_STATUS;
+
 // Reserved wiring from Team 12 circuit document; drivers not implemented yet.
 constexpr uint8_t BATTERY_SENSE_PIN = 3;
 constexpr uint8_t CORRAL_SENSOR_PIN = 18;

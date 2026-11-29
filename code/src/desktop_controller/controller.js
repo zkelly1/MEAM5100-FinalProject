@@ -363,15 +363,10 @@ function formatStateName(name)
         .replace(/\bTo\b/g, 'to');
 }
 
-// Show the navigator's reported mode, independently of the selected form state.
-function updateNavigatorStatus(navigator)
+// Show the robot's reported status, independently of the selected form state.
+function updateRobotStatus(status)
 {
-    const labels = { AutoNAV_OFF: 'Off', Planning: 'Planning', FollowingPath: 'Following Path' };
-    const name = navigator?.mode_name;
-    const noPath = navigator?.path?.[0] === -2147483647;
-    element('navigator_mode').textContent = noPath ? 'No Path' : labels[name] ?? 'Awaiting Data';
-    element('navigator_mode').dataset.status = noPath ? 'bad' : name === 'Planning' ? 'waiting'
-        : name === 'FollowingPath' ? 'good' : '';
+    element('robot_status').textContent = typeof status === 'string' ? status : 'Awaiting Data';
 }
 
 // Editing the goal updates the marker only; Apply State sends the command.
@@ -425,7 +420,7 @@ async function refreshState()
     element('current_name').textContent = formatStateName(state.current_state_name);
     element('previous_idx').textContent = state.previous_state_idx;
     element('previous_name').textContent = formatStateName(state.previous_state_name);
-    updateNavigatorStatus(response.navigator);
+    updateRobotStatus(response.state.status);
     element('stamina').textContent = response.tophat.stamina ?? '—';
     element('received_packets').textContent = response.tophat.received_packets ?? '—';
     const mobile = response.tophat.is_mobile;
@@ -511,7 +506,7 @@ function toggleDemoOnly()
     for (const field of ['current_idx', 'current_name', 'previous_idx', 'previous_name', 'stamina',
         'received_packets', 'raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz',
         'heading', 'last_refresh']) element(field).textContent = '—';
-    updateNavigatorStatus(null);
+    updateRobotStatus(null);
     element('front_position').textContent = '(—, —)';
     element('back_position').textContent = '(—, —)';
     element('mobility').textContent = 'Unknown Mobility';
@@ -547,7 +542,7 @@ function previewNavigation()
             },
             arms: { swing: { requestedAngleDegrees: 90 }, scoop: {} }
         });
-        updateNavigatorStatus(navigator);
+        updateRobotStatus(navigator.mode_name);
         element('request_error').hidden = true;
     } catch (error) {
         element('request_error').hidden = false;

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot Controller</title>
-    <link rel="stylesheet" href="controller.css?v=distance-layout-3">
+    <link rel="stylesheet" href="controller.css?v=robot-status">
 </head>
 <body>
 <main>
@@ -17,7 +17,7 @@
             <h2 id="state_title">State</h2>
             <div class="state_columns"><div><div class="state_line"><span class="status_label">Current</span><span id="current_idx" class="index" aria-label="Current State Index">—</span><span id="current_name" class="state_name">—</span></div>
             <div class="state_line previous"><span class="status_label">Previous</span><span id="previous_idx" class="index" aria-label="Previous State Index">—</span><span id="previous_name" class="state_name">—</span></div>
-            </div><div class="state_line navigator_state"><span class="status_label">Auto Nav</span><span id="navigator_mode" class="badge" role="status">Awaiting Data</span></div></div>
+            </div><div class="state_line robot_status_line"><span class="status_label">Status</span><span id="robot_status" class="badge" role="status">Awaiting Data</span></div></div>
         </section>
         <section class="overview_section" aria-labelledby="tophat_title">
             <div class="overview_heading"><h2 id="tophat_title">Top Hat</h2><span id="mobility" class="badge">Unknown Mobility</span></div>
@@ -240,6 +240,6 @@
     <script src="map-config.js?v=demo-navigation"></script>
     <script src="minimap.js?v=nested-arms"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=nested-arms"></script>
+    <script src="controller.js?v=robot-status"></script>
 </body>
 </html>

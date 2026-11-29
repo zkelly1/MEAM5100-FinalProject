@@ -100,7 +100,8 @@ static void sendState()
     // Initialize the response 
     JsonDocument response;
 
-    // State: current and previous state indices and their names.
+    // State: current and previous state indices and their names,
+    //        as well as a more detailed substate / status of that state
     response["state"]["current_state_name"] = "UNKNOWN_STATE";
     if (currentStateIdx < STATE_COUNT) {
         response["state"]["current_state_name"] = STATE_STRS[currentStateIdx];
@@ -111,6 +112,7 @@ static void sendState()
     if (previousStateIdx < STATE_COUNT) {
         response["state"]["previous_state_name"] = STATE_STRS[previousStateIdx];
     }
+    response["state"]["status"] = ROBOT_STATUS;
 
     // Beacon readings are always reported; -1 identifies an unrecognized frequency.
     response["beacon"]["raw_25hz"] = stateSnapshot.beacon.raw_25hz;

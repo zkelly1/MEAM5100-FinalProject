@@ -11,3 +11,4 @@ const char *const STATE_STRS[STATE_COUNT] = {
 
 RobotState CURRENT_STATE = RobotState::ManualControl;
 RobotState PREVIOUS_STATE = RobotState::ManualControl;
+const char *ROBOT_STATUS = "UNKNOWN";

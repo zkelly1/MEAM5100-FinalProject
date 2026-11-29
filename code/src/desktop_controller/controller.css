@@ -222,14 +222,14 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 #map_path_status { color:#086773; }
 #preview_path { margin-top:8px; font-size:.75rem; }
 
-/* Keep navigation status beside the current and previous robot states. */
+/* Keep robot status beside the current and previous robot states. */
 .overview_section:first-child { display:block; }
 .state_columns { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
-.navigator_state { flex-wrap:wrap; align-content:flex-start; }
+.robot_status_line { flex-wrap:wrap; align-content:flex-start; }
 #navigation_map_slot .map_card { max-width:660px; margin-left:auto; margin-right:auto; }
 @media(max-width:450px) {
     .state_columns { gap:8px; }
-    .navigator_state { max-width:140px; }
+    .robot_status_line { max-width:140px; }
 }
 
 /* Place each distance reading beside the side of the robot it measures. */
@@ -274,3 +274,5 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .robot_stage .rpm_scale { display:none; }
     .robot_stage .rpm_legend { flex-direction:column; gap:4px; }
 }
+
+#robot_status { overflow-wrap:anywhere; min-width:0; }
