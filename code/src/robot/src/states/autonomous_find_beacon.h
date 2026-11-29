@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -8,13 +9,17 @@ static const std::vector<std::pair<int, int>> AUTONOMOUS_FIND_BEACON_WAYPOINTS =
     {2000, 2000}, {4000, 4000}, {6000, 6000}
 };
 
-enum class BeaconSearchStatus {
+enum class BeaconSearchStatus : uint8_t {
     Navigating,
     Sweeping,
     BeaconFound,
     NoPathFound,
     NoBeaconFound
 };
+
+// Keep these names in the same order as BeaconSearchStatus.
+constexpr uint8_t BEACON_SEARCH_STATUS_COUNT = 5;
+extern const char *const BEACON_SEARCH_STATUS_STRS[BEACON_SEARCH_STATUS_COUNT];
 
 void resetBeaconSearch();
 
@@ -23,12 +28,12 @@ struct PositionReading;
 struct StaminaReading;
 struct BeaconReading;
 struct MotorReading;
-struct WhiskerReading;
+struct ArmsReading;
 
 BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker,
+                     const ArmsReading &arms,
                      bool called_as_substate = false);

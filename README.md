@@ -20,10 +20,9 @@ The robot is designed to support:
 * **Mechanisms and other inputs:** A servo arm for triggering an opponent's
   whisker, a cube lift, battery sensing, and a corral sensor.
 
-The distance sensors, servo mechanisms, battery sensing, and corral sensor still
-have reserved wiring rather than complete drivers. Motors and beacon sensing are
-currently enabled; Vive and Top Hat support must be enabled in
-[`robot.h`](code/src/robot/robot.h) when their hardware is connected.
+The distance sensors and arms servo have drivers. Battery sensing and the corral
+sensor still have reserved wiring. Set the hardware connection flags in
+[`robot.h`](code/src/robot/robot.h) to match the connected devices.
 
 ## Operating the Robot
 
@@ -69,7 +68,7 @@ The client sends a `POST` to `/state` with commands grouped by subsystem:
 {
   "state": { "requested_state_idx": 0 },
   "motor": { "leftRPM": 0, "rightRPM": 0 },
-  "whisker": { "angleDegrees": 90 },
+  "arms": { "swing": { "angleDegrees": 90 }, "scoop": {} },
   "vive": { "goal": null },
   "metadata": { "timestamp": 123 }
 }
@@ -146,9 +145,9 @@ Each state sets both motor RPMs to zero when a valid stamina reading is zero.
 | [`src/sensors/beacon_detection`](code/src/robot/src/sensors/beacon_detection) | Pulse counting, frequency measurements, and beacon classification. |
 | [`src/sensors/vive_detection`](code/src/robot/src/sensors/vive_detection) | Front and back receiver readings, position filtering, and heading calculation. |
 | [`src/sensors/tophat`](code/src/robot/src/sensors/tophat) | I²C communication for Wi-Fi usage and stamina. |
-| [`src/sensors/distance_sensors`](code/src/robot/src/sensors/distance_sensors) / [`src/sensors/whisker`](code/src/robot/src/sensors/whisker) | Reserved distance-sensor and whisker-arm wiring. |
+| [`src/sensors/distance_sensors`](code/src/robot/src/sensors/distance_sensors) / [`src/sensors/arms`](code/src/robot/src/sensors/arms) | Two VL53L0X distance sensors and the arms servo driver. |
 | [`code/src/desktop_controller`](code/src/desktop_controller) | The browser interface, including its HTML, styling, and JavaScript. |
-| [`code/test/whisker_servo_test`](code/test/whisker_servo_test) | Standalone servo test. Send an angle from 0–180 in Serial Monitor. |
+| [`code/test/arms_servo_test`](code/test/arms_servo_test) | Standalone servo test. Send an angle from 0–180 in Serial Monitor. |
 | [`code/test/tophat_test`](code/test/tophat_test) | Standalone Top Hat test. Send a packet count from 0–255 in Serial Monitor. |
 | [`code/sim`](code/sim) | The Webots field model, dimensions, and generation script. |
 | [`admin`](admin) | Course materials and project documents. |
@@ -175,3 +174,25 @@ changing the robot’s normal 500 ms polling interval.
 
 Uploading either test replaces the robot firmware. Upload `robot.ino` again
 when you finish testing.
+
+### Time-of-flight distance sensors
+
+Install **Adafruit VL53L0X** and its dependencies through Arduino Library Manager.
+The two sensors share `Wire1`: SDA GPIO 1 and SCL GPIO 39. Connect their XSHUT
+lines to GPIO 40 (`front`) and GPIO 41 (`right`). The breakout boards must
+provide XSHUT pull-ups; setup releases each line to assign addresses 0x30 and 0x31.
+GPIO 21 remains reserved. `ROBOT_DISTANCE_IS_CONNECTED` controls setup and reads.
+
+`setupDistance()` starts continuous measurements. `readDistance()` polls every
+50 ms and returns cached data between polls. Each `TimeOfFlightReading` contains
+`distance_mm`, `valid`, and `last_update_ms`; `DistanceReading.valid` requires both
+sensors to be valid. Unready, failed, and rejected measurements return invalid
+readings with distance zero. The loop polls this driver and reports `distance.front` and `distance.right`
+in millimeters through GET /state, using null for invalid readings. State behavior
+is not yet wired to these readings.
+
+Arm telemetry is grouped under `arms.swing` and `arms.scoop`, each with
+`requestedAngleDegrees`, `pulseWidthUs`, and `last_update_ms` (null when invalid).
+Commands use `angleDegrees` inside each arm object. Swing is required; an empty
+or omitted scoop object leaves scoop unchanged. The website currently controls
+and displays only swing.

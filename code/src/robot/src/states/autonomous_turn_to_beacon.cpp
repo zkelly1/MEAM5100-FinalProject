@@ -3,6 +3,12 @@
 #include "../sensors/web_and_wifi/webserver.h"
 #include <cmath>
 
+const char *const BEACON_DETECTION_STATUS_STRS[BEACON_DETECTION_STATUS_COUNT] = {
+    "FindingBeacon",
+    "BeaconFound",
+    "NoBeaconFound"
+};
+
 static float previousHeading = UNDEFINED;
 static float sweptDegrees = 0.0f;
 static BeaconDetectionStatus detectionStatus = FindingBeacon;
@@ -19,7 +25,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker,
+                     const ArmsReading &arms,
                      const bool called_as_substate)
 {
     // Default to stopped while waiting for heading, or after finishing a scan.
@@ -92,8 +98,8 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
         // not called as a substate, then we can 
         // just switch back to manual control
         if(!called_as_substate) {
-            PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-            CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+            PREVIOUS_STATE = CURRENT_STATE;
+            CURRENT_STATE = RobotState::ManualControl;
         }
     }
 

@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <stdlib.h>
 #include <math.h>
-#include "../../src/robot/src/sensors/whisker/whisker.h"
+#include "../../src/robot/src/sensors/arms/arms.h"
 
 
 void applySerialCommand(String command)
@@ -10,23 +10,23 @@ void applySerialCommand(String command)
     char *end;
     const float angle = strtof(command.c_str(), &end);
     if (end == command.c_str() || *end != '\0' || !isfinite(angle)
-        || angle < WHISKER_MIN_ANGLE_DEGREES || angle > WHISKER_MAX_ANGLE_DEGREES) {
+        || angle < ARMS_MIN_ANGLE_DEGREES || angle > ARMS_MAX_ANGLE_DEGREES) {
         Serial.println("Please send an angle from 0 to 180.");
         return;
     }
 
     // Let's send the new angle to the servo.
-    WhiskerInput input{};
-    input.valid = true;
-    input.angleDegrees = angle;
-    updateWhisker(input);
+    ArmsInput input{};
+    input.swing.valid = true;
+    input.swing.angleDegrees = angle;
+    updateArms(input);
 
     // Let the driver's reading interval pass, then print this command once.
-    delay(WHISKER_MEASUREMENT_INTERVAL_MS);
-    const WhiskerReading reading = readWhisker();
+    delay(ARMS_MEASUREMENT_INTERVAL_MS);
+    const ArmsReading reading = readArms();
     Serial.printf("valid=%s, commanded angle=%.1f, pulse=%u us\n",
-                  reading.valid ? "true" : "false",
-                  reading.requestedAngleDegrees, reading.pulseWidthUs);
+                  reading.swing.valid ? "true" : "false",
+                  reading.swing.requestedAngleDegrees, reading.swing.pulseWidthUs);
 }
 
 // Read one number at a time without waiting for more serial data.
@@ -57,9 +57,9 @@ void readSerialCommand()
 void setup()
 {
     Serial.begin(115200);
-    setupWhisker();
+    setupArms();
     Serial.printf("Servo test: GPIO %u, %lu Hz. Send an angle from 0 to 180.\n",
-                  WHISKER_SERVO_PIN, (unsigned long)WHISKER_PWM_FREQUENCY_HZ);
+                  SWING_SERVO_PIN, (unsigned long)ARMS_PWM_FREQUENCY_HZ);
     Serial.println("Readings are commands, not measured servo positions.");
 }
 

@@ -7,7 +7,7 @@ void autonomous_goal(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker)
+                     const ArmsReading &arms)
 {
     
     

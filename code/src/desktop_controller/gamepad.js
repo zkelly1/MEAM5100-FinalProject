@@ -23,7 +23,7 @@ function mapJoystickRPM(x, y, maximumRPM)
 
 // The upper half of the left stick maps left, up, right to 0, 90, 180 degrees.
 // Centering the stick or moving below this arc keeps the last requested angle.
-function mapGamepadWhisker(axes, previousAngle, buttons = [])
+function mapGamepadArms(axes, previousAngle, buttons = [])
 {
     // Endpoint buttons override the stick. Conflicting buttons hold position.
     const extend = buttons[GAMEPAD_X]?.pressed;

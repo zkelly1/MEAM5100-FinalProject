@@ -7,7 +7,7 @@ void manual_control(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker)
+                     const ArmsReading &arms)
 {
     // Manual tasks: score cubes, drive the ramp, read a beacon, and tackle the TA bot.
     MotorInput motorInput{};
@@ -25,8 +25,7 @@ void manual_control(const WebReading &webInput,
     updateMotorRPM(motorInput);
 
     // Send the requested arm angle when we have a new web command.
-    WhiskerInput whiskerInput{};
-    whiskerInput.angleDegrees = webInput.whiskerAngleDegrees;
-    whiskerInput.valid = webInput.valid;
-    updateWhisker(whiskerInput);
+    if (webInput.valid) {
+        updateArms(webInput.arms);
+    }
 }

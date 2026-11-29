@@ -128,8 +128,8 @@
             const m = config.viveToField;
             if (!Array.isArray(m) || m.length !== 6 || !m.every(finite) ||
                 Math.abs(m[0]*m[4]-m[1]*m[3]) < 1e-12 ||
-                ![config.bodyLength,config.bodyWidth,config.whiskerLength].every(n => finite(n) && n > 0) ||
-                !pair(config.bodyCenter) || !pair(config.whiskerPivot)) {
+                ![config.bodyLength,config.bodyWidth,config.armsLength].every(n => finite(n) && n > 0) ||
+                !pair(config.bodyCenter) || !pair(config.armsPivot)) {
                 status.textContent = 'Field calibration and robot dimensions required.';
                 return;
             }
@@ -149,16 +149,16 @@
             attrs('map_body',{x:config.bodyCenter[0]-config.bodyLength/2,y:config.bodyCenter[1]-config.bodyWidth/2,width:config.bodyLength,height:config.bodyWidth,rx:1});
             const nose=config.bodyCenter[0]+config.bodyLength/2;
             attrs('map_front',{d:`M${nose-2} ${config.bodyCenter[1]+2} L${nose} ${config.bodyCenter[1]} L${nose-2} ${config.bodyCenter[1]-2}`});
-            const angle=response.whisker?.requestedAngleDegrees;
+            const angle=response.arms?.swing?.requestedAngleDegrees;
             const valid=finite(angle) && angle>=0 && angle<=180;
             // Servo 0=left, 90=forward, 180=right, matching the main robot view.
-            const theta=(90-angle)*Math.PI/180, [px,py]=config.whiskerPivot;
-            attrs('map_whisker',{x1:px,y1:py,x2:px+config.whiskerLength*Math.cos(theta),y2:py+config.whiskerLength*Math.sin(theta),visibility:valid?'visible':'hidden'});
+            const theta=(90-angle)*Math.PI/180, [px,py]=config.armsPivot;
+            attrs('map_arms',{x1:px,y1:py,x2:px+config.armsLength*Math.cos(theta),y2:py+config.armsLength*Math.sin(theta),visibility:valid?'visible':'hidden'});
             robot.setAttribute('visibility','visible');
-            status.textContent=`X ${x.toFixed(1)} in · Y ${y.toFixed(1)} in · ${heading.toFixed(1)}°${x<0||x>144||y<0||y>60?' · Outside field':''}${valid?'':' · Whisker unavailable'}`;
+            status.textContent=`X ${x.toFixed(1)} in · Y ${y.toFixed(1)} in · ${heading.toFixed(1)}°${x<0||x>144||y<0||y>60?' · Outside field':''}${valid?'':' · Arms unavailable'}`;
             if (!response.preview) staleTimer=setTimeout(()=>{ robot.setAttribute('visibility','hidden'); status.textContent='Vive pose stale — refresh telemetry.'; },5000);
         }
     };
-    window.robotMap.update({preview:true, vive:{vive_front_position_x_y:[4700,4800],vive_back_position_x_y:[4300,4200],heading:56},whisker:{requestedAngleDegrees:55}});
+    window.robotMap.update({preview:true, vive:{vive_front_position_x_y:[4700,4800],vive_back_position_x_y:[4300,4200],heading:56},arms:{swing:{requestedAngleDegrees:55},scoop:{}}});
     status.textContent="Sample pose - Placeholder geometry";
 })();

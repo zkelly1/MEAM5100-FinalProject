@@ -231,3 +231,46 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .state_columns { gap:8px; }
     .navigator_state { max-width:140px; }
 }
+
+/* Place each distance reading beside the side of the robot it measures. */
+.robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage {
+    grid-template-columns:minmax(60px,1fr) 74px minmax(130px,180px) 74px minmax(60px,1fr);
+    grid-template-rows:auto auto;
+    column-gap:16px;
+    row-gap:18px;
+    padding:12px 0 30px;
+}
+.robot_stage .motor_left { grid-column:1; grid-row:2; }
+.robot_stage .robot_body { grid-column:3; grid-row:2; }
+.robot_stage .motor_right { grid-column:5; grid-row:2; }
+.distance_sensor { display:flex; flex-direction:column; align-items:center; text-align:center; gap:3px; color:#087b85; min-width:0; }
+.distance_front { grid-column:3; grid-row:1; }
+.distance_right { grid-column:4; grid-row:2; }
+.distance_beam { width:60px; height:30px; margin-bottom:4px; overflow:visible; }
+.distance_beam path { fill:none; stroke:currentColor; stroke-width:1.4; stroke-dasharray:3 3; opacity:.5; }
+.distance_beam .distance_target { stroke-dasharray:none; opacity:1; stroke-width:2; }
+.distance_beam circle { fill:currentColor; }
+.distance_value { font:600 1.15rem ui-monospace,monospace; white-space:nowrap; }
+.distance_value > span { font:400 .65rem system-ui,sans-serif; }
+.distance_sensor[data-valid="false"] { color:#8b9b9f; }
+/* Keep the map beside the robot while leaving room for the right distance sensor. */
+@media(min-width:1301px) {
+    .robot_card:not(.navigation_selected) { grid-template-columns:220px minmax(0,1fr); column-gap:20px; }
+    .robot_card:not(.navigation_selected) #manual_map_slot { width:220px; }
+    .robot_card:not(.navigation_selected) .robot_stage {
+        grid-template-columns:minmax(50px,1fr) 28px minmax(125px,180px) 62px minmax(50px,1fr);
+        column-gap:12px;
+        align-self:start;
+    }
+}
+@media(max-width:600px) {
+    .robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage {
+        grid-template-columns:minmax(36px,1fr) 0 minmax(90px,1.4fr) 52px minmax(36px,1fr);
+        column-gap:8px;
+    }
+    .distance_value { font-size:.95rem; }
+    .distance_beam { width:48px; }
+    .robot_stage .rpm_track { width:36px; }
+    .robot_stage .rpm_scale { display:none; }
+    .robot_stage .rpm_legend { flex-direction:column; gap:4px; }
+}

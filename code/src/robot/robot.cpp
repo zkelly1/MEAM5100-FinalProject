@@ -9,5 +9,5 @@ const char *const STATE_STRS[STATE_COUNT] = {
     "STATE_AUTONOMOUS_TURN_TO_BEACON"
 };
 
-uint8_t CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
-uint8_t PREVIOUS_STATE_IDX = STATE_MANUAL_CONTROL;
+RobotState CURRENT_STATE = RobotState::ManualControl;
+RobotState PREVIOUS_STATE = RobotState::ManualControl;

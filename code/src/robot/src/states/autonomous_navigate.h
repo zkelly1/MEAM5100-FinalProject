@@ -25,7 +25,7 @@ constexpr int NAV_NO_PATH = -INT_MAX;
 // Define one shared map in the source file to avoid allocating a copy per include.
 extern const std::unordered_map<int, bool> blockedCells;
 
-enum class NavigationStatus {
+enum class NavigationStatus : uint8_t {
     AutoNAV_OFF,
     Planning,
     FollowingPath,
@@ -53,7 +53,7 @@ struct PositionReading;
 struct StaminaReading;
 struct BeaconReading;
 struct MotorReading;
-struct WhiskerReading;
+struct ArmsReading;
 
 // State function
 NavigationStatus autonomous_navigate(const WebReading &webInput,
@@ -61,7 +61,7 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker,
+                     const ArmsReading &arms,
                      bool called_as_substate = false);
 
 // Navigation helpers

@@ -16,8 +16,9 @@ struct StateSnapshot {
     StaminaReading stamina;
     BeaconReading beacon;
     MotorReading motor;
-    WhiskerReading whisker;
+    ArmsReading arms;
     NavigatorReading navigator;
+    DistanceReading distance;
 };
 static StateSnapshot stateSnapshot;
 
@@ -59,8 +60,9 @@ WebReading communicateWithController(const PositionReading &position,
                               const StaminaReading &stamina,
                               const BeaconReading &beacon,
                               const MotorReading &motor,
-                              const WhiskerReading &whisker,
-                              const NavigatorReading &navigator)
+                              const ArmsReading &arms,
+                              const NavigatorReading &navigator,
+                              const DistanceReading &distance)
 {
     // Copy the current state to the snapshot so we can return it 
     // if the user sends a GET
@@ -68,8 +70,9 @@ WebReading communicateWithController(const PositionReading &position,
     stateSnapshot.stamina = stamina;
     stateSnapshot.beacon = beacon;
     stateSnapshot.motor = motor;
-    stateSnapshot.whisker = whisker;
+    stateSnapshot.arms = arms;
     stateSnapshot.navigator = navigator;
+    stateSnapshot.distance = distance;
 
     // Update the snapshot before a GET handler can use it.
     
@@ -88,8 +91,8 @@ static void sendState()
     ++received_packets;
 
     // Copy the global state into local variables for this response.
-    const uint8_t currentStateIdx = CURRENT_STATE_IDX;
-    const uint8_t lastStateIdx = PREVIOUS_STATE_IDX;
+    const uint8_t currentStateIdx = static_cast<uint8_t>(CURRENT_STATE);
+    const uint8_t previousStateIdx = static_cast<uint8_t>(PREVIOUS_STATE);
     
     // Milliseconds since the ESP32 started
     const uint32_t timestamp = millis();
@@ -103,10 +106,10 @@ static void sendState()
         response["state"]["current_state_name"] = STATE_STRS[currentStateIdx];
     }
     response["state"]["current_state_idx"] = currentStateIdx;
-    response["state"]["last_state_idx"] = lastStateIdx;
-    response["state"]["last_state_name"] = "UNKNOWN_STATE";
-    if (lastStateIdx < STATE_COUNT) {
-        response["state"]["last_state_name"] = STATE_STRS[lastStateIdx];
+    response["state"]["previous_state_idx"] = previousStateIdx;
+    response["state"]["previous_state_name"] = "UNKNOWN_STATE";
+    if (previousStateIdx < STATE_COUNT) {
+        response["state"]["previous_state_name"] = STATE_STRS[previousStateIdx];
     }
 
     // Beacon readings are always reported; -1 identifies an unrecognized frequency.
@@ -123,14 +126,23 @@ static void sendState()
     response["motor"]["rightEncoderCount"] = stateSnapshot.motor.rightEncoderCount;
     response["motor"]["rightObservedRPM"] = stateSnapshot.motor.rightObservedRPM;
 
-    // Whisker: only send the last command if the reading is valid.
-    response["whisker"]["requestedAngleDegrees"] = nullptr;
-    response["whisker"]["pulseWidthUs"] = nullptr;
-    response["whisker"]["last_update_ms"] = nullptr;
-    if (stateSnapshot.whisker.valid) {
-        response["whisker"]["requestedAngleDegrees"] = stateSnapshot.whisker.requestedAngleDegrees;
-        response["whisker"]["pulseWidthUs"] = stateSnapshot.whisker.pulseWidthUs;
-        response["whisker"]["last_update_ms"] = stateSnapshot.whisker.last_update_ms;
+    // Arms: only send the last command if the reading is valid.
+    // The current website controls the swing arm; scoop control can be added separately.
+    response["arms"]["swing"]["requestedAngleDegrees"] = nullptr;
+    response["arms"]["swing"]["pulseWidthUs"] = nullptr;
+    response["arms"]["swing"]["last_update_ms"] = nullptr;
+    if (stateSnapshot.arms.swing.valid) {
+        response["arms"]["swing"]["requestedAngleDegrees"] = stateSnapshot.arms.swing.requestedAngleDegrees;
+        response["arms"]["swing"]["pulseWidthUs"] = stateSnapshot.arms.swing.pulseWidthUs;
+        response["arms"]["swing"]["last_update_ms"] = stateSnapshot.arms.swing.last_update_ms;
+    }
+    response["arms"]["scoop"]["requestedAngleDegrees"] = nullptr;
+    response["arms"]["scoop"]["pulseWidthUs"] = nullptr;
+    response["arms"]["scoop"]["last_update_ms"] = nullptr;
+    if (stateSnapshot.arms.scoop.valid) {
+        response["arms"]["scoop"]["requestedAngleDegrees"] = stateSnapshot.arms.scoop.requestedAngleDegrees;
+        response["arms"]["scoop"]["pulseWidthUs"] = stateSnapshot.arms.scoop.pulseWidthUs;
+        response["arms"]["scoop"]["last_update_ms"] = stateSnapshot.arms.scoop.last_update_ms;
     }
 
     // Top Hat: keep missing readings distinct from an actual zero stamina.
@@ -160,6 +172,16 @@ static void sendState()
         response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
+    // Distance: report the front and right sensors separately, in millimeters.
+    response["distance"]["front"] = nullptr;
+    if (stateSnapshot.distance.front.valid) {
+        response["distance"]["front"] = stateSnapshot.distance.front.distance_mm;
+    }
+    response["distance"]["right"] = nullptr;
+    if (stateSnapshot.distance.right.valid) {
+        response["distance"]["right"] = stateSnapshot.distance.right.distance_mm;
+    }
+
     // Navigator: mode, planned cell IDs, and raw/grid coordinates for this search.
     response["navigator"]["mode_idx"] = static_cast<uint8_t>(stateSnapshot.navigator.mode);
     response["navigator"]["mode_name"] = stateSnapshot.navigator.modeName;
@@ -183,7 +205,7 @@ static void sendState()
     sendJson(200, response);
 }
 
-// POST /state groups commands under state, motor, whisker, vive, and metadata.
+// POST /state groups commands under state, motor, arms, vive, and metadata.
 static void receiveState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data:
@@ -263,33 +285,48 @@ static void receiveState()
     }
 
 
-    // Whisker: require an angle within the servo range.
-    if (command["whisker"].isUnbound()) {
-        sendError(400, "Missing required key: whisker");
+    // Arms: require an angle within the servo range.
+    if (command["arms"].isUnbound()) {
+        sendError(400, "Missing required key: arms");
         return;
     }
-    if (!command["whisker"].is<JsonObject>()) {
-        sendError(400, "whisker must be a JSON object");
+    if (!command["arms"].is<JsonObject>()) {
+        sendError(400, "arms must be a JSON object");
         return;
     }
-    if (command["whisker"]["angleDegrees"].isUnbound()) {
-        sendError(400, "Missing required key: whisker.angleDegrees");
-        return;
-    }
+    ArmsInput armsInput{};
+    for (uint8_t i = 0; i < 2; ++i) {
+        const bool swing = i == 0;
+        const char *name = swing ? "swing" : "scoop";
+        // The swing command is required; an omitted or empty scoop leaves it unchanged.
+        JsonVariantConst arm = command["arms"][name];
+        if (!swing && arm.isUnbound()) {
+            continue;
+        }
+        if (!arm.is<JsonObjectConst>()) {
+            sendError(400, "arms.swing and arms.scoop must be JSON objects");
+            return;
+        }
+        if (!swing && arm.as<JsonObjectConst>().size() == 0) {
+            continue;
+        }
 
-    // Null and strings are not valid angles.
-    if (!command["whisker"]["angleDegrees"].is<float>()) {
-        sendError(400, "Expected numeric whisker.angleDegrees");
-        return;
-    }
+        // Null and strings are not valid angles.
+        if (!arm["angleDegrees"].is<float>()) {
+            sendError(400, "Expected numeric angleDegrees inside each arm command");
+            return;
+        }
 
-    // Let's check that the angle is finite and within our servo's range.
-    const float whiskerAngleDegrees = command["whisker"]["angleDegrees"].as<float>();
-    if (!isfinite(whiskerAngleDegrees)
-        || whiskerAngleDegrees < WHISKER_MIN_ANGLE_DEGREES
-        || whiskerAngleDegrees > WHISKER_MAX_ANGLE_DEGREES) {
-        sendError(400, "Whisker angle must be finite and within the configured range");
-        return;
+        // Let's check that the angle is finite and within our servo's range.
+        const float angleDegrees = arm["angleDegrees"].as<float>();
+        if (!isfinite(angleDegrees) || angleDegrees < ARMS_MIN_ANGLE_DEGREES ||
+            angleDegrees > ARMS_MAX_ANGLE_DEGREES) {
+            sendError(400, "Arms angle must be finite and within the configured range");
+            return;
+        }
+        ArmInput &input = swing ? armsInput.swing : armsInput.scoop;
+        input.angleDegrees = angleDegrees;
+        input.valid = true;
     }
 
 
@@ -309,7 +346,7 @@ static void receiveState()
 
     // A null goal is allowed in other states, but not during navigation.
     const bool hasGoal = !command["vive"]["goal"].isNull();
-    if (requestedStateIdx == STATE_AUTONOMOUS_NAVIGATE && !hasGoal) {
+    if (static_cast<RobotState>(requestedStateIdx) == RobotState::AutonomousNavigate && !hasGoal) {
         sendError(400, "vive.goal cannot be null for autonomous navigation");
         return;
     }
@@ -345,10 +382,10 @@ static void receiveState()
     // We wait until here so a bad request cannot partially change it.
     nextCommand.leftRPM = leftRPM;
     nextCommand.rightRPM = rightRPM;
-    nextCommand.requestedStateIdx = requestedStateIdx;
+    nextCommand.requestedStateIdx = static_cast<RobotState>(requestedStateIdx);
     nextCommand.timestamp = command["metadata"]["timestamp"];
     nextCommand.goalPosXY = goalPosXY;
-    nextCommand.whiskerAngleDegrees = whiskerAngleDegrees;
+    nextCommand.arms = armsInput;
     nextCommand.valid = true;
 
 

@@ -5,12 +5,13 @@
 #pragma once
 
 #include <utility>
+#include "../../../robot.h"
 
 struct NavigatorReading;
 
 #include "wifi_info.h"
 #include "../motor/motor.h"
-#include "../whisker/whisker.h"
+#include "../arms/arms.h"
 #include "../vive_detection/vive_detection.h"
 #include "../tophat/tophat.h"
 #include "../beacon_detection/beacon_detection.h"
@@ -21,9 +22,9 @@ struct WebReading {
     std::pair<int, int> goalPosXY{};
     float leftRPM = 0.0f;
     float rightRPM = 0.0f;
-    uint8_t requestedStateIdx = 0;
+    RobotState requestedStateIdx = RobotState::ManualControl;
     uint32_t timestamp = 0;
-    float whiskerAngleDegrees = WHISKER_START_ANGLE_DEGREES;
+    ArmsInput arms;
 };
 
 // Register the API endpoints and begin listening on WEB_PORT.
@@ -34,5 +35,6 @@ WebReading communicateWithController(const PositionReading &position,
                               const StaminaReading &stamina,
                               const BeaconReading &beacon,
                               const MotorReading &motor,
-                              const WhiskerReading &whisker,
-                              const NavigatorReading &navigator);
+                              const ArmsReading &arms,
+                              const NavigatorReading &navigator,
+                              const DistanceReading &distance);

@@ -4,6 +4,14 @@
 #include "../../robot.h"
 #include "../sensors/web_and_wifi/webserver.h"
 
+const char *const BEACON_SEARCH_STATUS_STRS[BEACON_SEARCH_STATUS_COUNT] = {
+    "Navigating",
+    "Sweeping",
+    "BeaconFound",
+    "NoPathFound",
+    "NoBeaconFound"
+};
+
 // We start at -1 here because we will always check
 // the current position we are at first before
 // going through the waypoints.
@@ -23,7 +31,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker,
+                     const ArmsReading &arms,
                      const bool called_as_substate)
 {
    
@@ -50,7 +58,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             navigationCommand.valid = true;
             navigationCommand.goalPosXY = nextNavPoint;
             const NavigationStatus navStatus = autonomous_navigate(
-                navigationCommand, position, stamina, beacon, motor, whisker, true);
+                navigationCommand, position, stamina, beacon, motor, arms, true);
 
             // If the navigation couldn't find a path to a waypoint, we need to throw an error
             if (navStatus == NavigationStatus::NoPathFound) {
@@ -73,7 +81,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             // Otherwise, we've now arrived at the location
             // let's do a rotation to see if we can find it
             const BeaconDetectionStatus beaconStatus = autonomous_turn_to_beacon(
-                webInput, position, stamina, beacon, motor, whisker, true);
+                webInput, position, stamina, beacon, motor, arms, true);
 
             // If we found the beacon, we can immediately just stop
             if (beaconStatus == BeaconFound) {
@@ -121,8 +129,8 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
         resetBeaconSearch();
         
         if (!called_as_substate) {
-            PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-            CURRENT_STATE_IDX = STATE_MANUAL_CONTROL; // maybe add an error state here?
+            PREVIOUS_STATE = CURRENT_STATE;
+            CURRENT_STATE = RobotState::ManualControl; // maybe add an error state here?
         }
     }
     

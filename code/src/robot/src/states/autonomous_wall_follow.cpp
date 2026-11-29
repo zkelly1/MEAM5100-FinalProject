@@ -7,7 +7,7 @@ void autonomous_wall_follow(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker)
+                     const ArmsReading &arms)
 {
     // TODO: Complete a wall-following circuit.
     // Keep the motors stopped until this behavior is implemented.

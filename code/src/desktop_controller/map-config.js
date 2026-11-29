@@ -10,6 +10,6 @@ window.ROBOT_MAP_CONFIG = {
     bodyLength: 12,
     bodyWidth: 10,
     bodyCenter: [0, 0], // [forward, left] relative to receiver midpoint
-    whiskerPivot: [4, 0], // [forward, left] relative to receiver midpoint
-    whiskerLength: 8
+    armsPivot: [4, 0], // [forward, left] relative to receiver midpoint
+    armsLength: 8
 };

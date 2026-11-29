@@ -68,7 +68,7 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker,
+                     const ArmsReading &arms,
                      const bool called_as_substate)
 {
     // Keep the motors stopped while we work on planning only.
@@ -134,8 +134,8 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
 
                 // Swap states (back to manual control for now)
                 if(!called_as_substate) {
-                    PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-                    CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+                    PREVIOUS_STATE = CURRENT_STATE;
+                    CURRENT_STATE = RobotState::ManualControl;
                 }
 
                 break;
@@ -159,8 +159,8 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
 
                 // Swap states back to manual control
                 if(!called_as_substate) {
-                    PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-                    CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+                    PREVIOUS_STATE = CURRENT_STATE;
+                    CURRENT_STATE = RobotState::ManualControl;
                 }
 
                 break;
