@@ -28,11 +28,13 @@ extern const std::unordered_map<int, bool> blockedCells;
 enum class NavigationStatus {
     AutoNAV_OFF,
     Planning,
-    FollowingPath
+    FollowingPath,
+    ArrivedAtDestination,
+    NoPathFound
 };
 
 // Keep these names in the same order as NavigationStatus, like the robot states.
-constexpr uint8_t NAVIGATION_STATUS_COUNT = 3;
+constexpr uint8_t NAVIGATION_STATUS_COUNT = 5;
 extern const char *const NAVIGATION_STATUS_STRS[NAVIGATION_STATUS_COUNT];
 
 struct NavigatorReading {
@@ -54,12 +56,13 @@ struct MotorReading;
 struct WhiskerReading;
 
 // State function
-void autonomous_navigate(const WebReading &webInput,
+NavigationStatus autonomous_navigate(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker);
+                     const WhiskerReading &whisker,
+                     bool called_as_substate = false);
 
 // Navigation helpers
 void resetNav();

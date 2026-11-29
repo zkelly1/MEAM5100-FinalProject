@@ -8,6 +8,14 @@ static const std::vector<std::pair<int, int>> AUTONOMOUS_FIND_BEACON_WAYPOINTS =
     {2000, 2000}, {4000, 4000}, {6000, 6000}
 };
 
+enum class BeaconSearchStatus {
+    Navigating,
+    Sweeping,
+    BeaconFound,
+    NoPathFound,
+    NoBeaconFound
+};
+
 void resetBeaconSearch();
 
 struct WebReading;
@@ -17,9 +25,10 @@ struct BeaconReading;
 struct MotorReading;
 struct WhiskerReading;
 
-void autonomous_find_beacon(const WebReading &webInput,
+BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker);
+                     const WhiskerReading &whisker,
+                     bool called_as_substate = false);

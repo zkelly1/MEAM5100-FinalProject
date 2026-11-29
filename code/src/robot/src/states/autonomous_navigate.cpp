@@ -15,7 +15,9 @@
 const char *const NAVIGATION_STATUS_STRS[NAVIGATION_STATUS_COUNT] = {
     "AutoNAV_OFF",
     "Planning",
-    "FollowingPath"
+    "FollowingPath",
+    "ArrivedAtDestination",
+    "NoPathFound"
 };
 
 // Placeholder obstacles at (30, 30), (30, 31), and (30, 32).
@@ -61,12 +63,13 @@ static bool isTraversable(const std::pair<int, int> &cell);
 static float heuristic(const std::pair<int, int> &cell, const std::pair<int, int> &goal);
 
 // State function
-void autonomous_navigate(const WebReading &webInput,
+NavigationStatus autonomous_navigate(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const WhiskerReading &whisker)
+                     const WhiskerReading &whisker,
+                     const bool called_as_substate)
 {
     // Keep the motors stopped while we work on planning only.
     MotorInput motorInput{};
@@ -97,6 +100,14 @@ void autonomous_navigate(const WebReading &webInput,
     // expanding A* while not moving, otherwise, just follow it
     switch (navigationStatus) {
         case NavigationStatus::AutoNAV_OFF: {
+            break; 
+        }
+
+        case NavigationStatus::ArrivedAtDestination: {
+            break; 
+        }
+        
+        case NavigationStatus::NoPathFound: {
             break;
         }
 
@@ -118,22 +129,15 @@ void autonomous_navigate(const WebReading &webInput,
                 // Clear out all the memory we used for path finding
                 resetNav();
 
+                // Update the navigation path finding state
+                navigationStatus = NavigationStatus::NoPathFound;
 
                 // Swap states (back to manual control for now)
-                PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-                CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+                if(!called_as_substate) {
+                    PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+                    CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+                }
 
-                break;
-            }
-
-            // A one-cell path means the start and goal are in the same cell.
-            if (path.size() == 1) {
-                // Clean up the memory we used for path finding
-                resetNav();
-
-                // Swap states (back to manual control for now)
-                PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-                CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
                 break;
             }
 
@@ -150,9 +154,14 @@ void autonomous_navigate(const WebReading &webInput,
                 // Clean up the memory we used for path finding
                 resetNav();
 
+                // Update the navigation path finding state
+                navigationStatus = NavigationStatus::ArrivedAtDestination;
+
                 // Swap states back to manual control
-                PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
-                CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+                if(!called_as_substate) {
+                    PREVIOUS_STATE_IDX = CURRENT_STATE_IDX;
+                    CURRENT_STATE_IDX = STATE_MANUAL_CONTROL;
+                }
 
                 break;
             }
@@ -170,7 +179,7 @@ void autonomous_navigate(const WebReading &webInput,
     }
     updateMotorRPM(motorInput);
 
-    return;
+    return navigationStatus;
 }
 
 // Clear the previous search before initialization or after navigation ends.

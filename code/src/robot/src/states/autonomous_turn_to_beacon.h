@@ -4,9 +4,9 @@
 #define UNDEFINED (-1000.0f)
 
 enum BeaconDetectionStatus {
-    NO_BEACON_FOUND = -1,
-    FINDING_BEACON = 0,
-    BEACON_FOUND = 1
+    NoBeaconFound = -1,
+    FindingBeacon = 0,
+    BeaconFound = 1
 };
 
 

@@ -5,13 +5,13 @@
 
 static float previousHeading = UNDEFINED;
 static float sweptDegrees = 0.0f;
-static BeaconDetectionStatus scanStatus = FINDING_BEACON;
+static BeaconDetectionStatus detectionStatus = FindingBeacon;
 
 void resetBeaconSweep()
 {
     previousHeading = UNDEFINED;
     sweptDegrees = 0.0f;
-    scanStatus = FINDING_BEACON;
+    detectionStatus = FindingBeacon;
 }
 
 BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
@@ -31,7 +31,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
     if (position.both_positions_valid && std::isfinite(position.heading)) {
 
         // If we are finding the beacon (e.g. haven't completed a 360 degree turn / not found it yet)
-        if (scanStatus == FINDING_BEACON) {
+        if (detectionStatus == FindingBeacon) {
             
             
             if (previousHeading != UNDEFINED) {
@@ -49,12 +49,12 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
 
             // If we found the beacon, simply update our status
             if (beaconFound) {
-                scanStatus = BEACON_FOUND;
+                detectionStatus = BeaconFound;
             
             // Otherwise, if we have completed a 360 degree rotation, 
             // without finding the beacon before, then update status to no beacon found
             } else if (std::fabs(sweptDegrees) >= 360.0f) {
-                scanStatus = NO_BEACON_FOUND;
+                detectionStatus = NoBeaconFound;
             
             
             // Otherwise, just keep turning
@@ -79,13 +79,13 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
     }
     updateMotorRPM(motorInput);
 
-    // Get the result before resetBeaconSweep() clears scanStatus
+    // Get the result before resetBeaconSweep() clears detectionStatus
     // if we are about to end
-    const BeaconDetectionStatus status = scanStatus;
+    const BeaconDetectionStatus status = detectionStatus;
 
     // If we are finished in this state, reset the variables 
     // used in this state
-    if(scanStatus == BEACON_FOUND || scanStatus == NO_BEACON_FOUND) {
+    if(detectionStatus == BeaconFound || detectionStatus == NoBeaconFound) {
         resetBeaconSweep(); 
 
         // If we are finished in this state and we are 
@@ -97,7 +97,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
         }
     }
 
-    // Otherwise, we are still in the FINDING_BEACON status
+    // Otherwise, we are still in the FindingBeacon status
 
     return status;
 }
