@@ -1,0 +1,55 @@
+{
+  "units": "meters, kilograms, radians, seconds",
+  "model_status": "provisional; not extracted from SolidWorks assembly",
+  "documented": {
+    "wheel_radius": 0.035,
+    "wheel_width": 0.008,
+    "planned_length": 0.254,
+    "planned_width": 0.2032,
+    "axle_from_front": 0.08255,
+    "front_bay_width": 0.0889,
+    "front_bay_depth": 0.14732
+  },
+  "assumed": {
+    "track_width": 0.1952,
+    "body_width": 0.18,
+    "plate_thickness": 0.003,
+    "plate_center_height": 0.04064,
+    "body_mass": 1.08,
+    "wheel_mass": 0.05,
+    "caster_mass": 0.02,
+    "caster_radius": 0.0127,
+    "caster_x": -0.145,
+    "motor_max_torque": 0.196,
+    "front_sensor": [
+      0.084,
+      0,
+      0.05
+    ],
+    "right_sensor": [
+      0.04,
+      -0.103,
+      0.05
+    ],
+    "sensor_max_range": 2.0,
+    "spawn": [
+      -1.1,
+      -0.5,
+      0.001
+    ],
+    "motor_free_speed_rpm": 220
+  },
+  "firmware": {
+    "max_rpm": 100,
+    "distance_period_ms": 50,
+    "encoder_edges_per_turn": 451.74,
+    "distance_channels": [
+      "front",
+      "right"
+    ]
+  },
+  "simulation_inputs": {
+    "stamina": 100,
+    "beacon": null
+  }
+}

@@ -1,5 +1,7 @@
 // Browser controls and robot telemetry. HTML IDs are defined in index.html.
-const ROBOT_ADDRESS = "http://192.168.1.131:8080";
+const SIMULATOR_MODE = new URLSearchParams(window.location.search).get('sim') === '1'
+    && ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+const ROBOT_ADDRESS = SIMULATOR_MODE ? window.location.origin : "http://192.168.1.131:8080";
 // Keep state IDs aligned with robot.h and timing aligned with the motor watchdog.
 const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
@@ -737,3 +739,11 @@ for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM',
 
 
 updateDriveControls();
+
+// Simulator uses this same dashboard and API, with a clearly identified target.
+if (SIMULATOR_MODE) {
+    document.title = 'Robot Controller — Simulator';
+    element('simulator_notice').hidden = false;
+    document.querySelector('h1').textContent = 'Controller — Simulator';
+    refreshTelemetry();
+}

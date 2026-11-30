@@ -13,3 +13,11 @@ window.ROBOT_MAP_CONFIG = {
     armsPivot: [4, 0], // [forward, left] relative to receiver midpoint
     armsLength: 8
 };
+
+// Match the provisional Webots footprint only when viewing the local simulator.
+if (new URLSearchParams(window.location.search).get('sim') === '1'
+    && ['127.0.0.1', 'localhost'].includes(window.location.hostname)) {
+    window.ROBOT_MAP_CONFIG.bodyLength = 10;
+    window.ROBOT_MAP_CONFIG.bodyWidth = 8;
+    window.ROBOT_MAP_CONFIG.bodyCenter = [-1.75, 0];
+}

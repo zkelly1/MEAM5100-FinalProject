@@ -1,0 +1,90 @@
+"""Run the real robot loop and HTTP handlers against Webots hardware adapters."""
+import json
+import math
+import os
+from pathlib import Path
+import sys
+from controller import Robot
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1]/'firmware'))
+from dashboard_bridge import Exchange, start_server
+from native import Firmware
+
+
+def motor_torque(duty, velocity, stall_torque, free_speed):
+    # Provisional DC motor plant; firmware motor.cpp owns the PI/PWM commands.
+    if duty == 0:
+        return 0.0  # Coast when both H-bridge inputs are low.
+    torque = stall_torque*(duty-velocity/free_speed)
+    return max(-stall_torque, min(stall_torque, torque))
+
+
+def main():
+    robot = Robot()
+    step = int(robot.getBasicTimeStep())
+    config = json.loads((HERE.parents[1] / 'config/robot.json').read_text())
+    period = math.ceil(config['firmware']['distance_period_ms'] / step)*step
+    firmware = Firmware()
+    motors = [robot.getDevice(f'{side}_motor') for side in ('left', 'right')]
+    encoders = [robot.getDevice(f'{side}_encoder') for side in ('left', 'right')]
+    sensors = {side: robot.getDevice(f'distance_{side}') for side in ('front', 'right')}
+    gps, attitude = robot.getDevice('ground_truth_position'), robot.getDevice('ground_truth_attitude')
+    for motor in motors:
+        motor.setTorque(0)
+    for device in [*encoders, gps, attitude]:
+        device.enable(step)
+    for device in sensors.values():
+        device.enable(period)
+    exchange = Exchange()
+    server = start_server(exchange, HERE.parents[3]/'src/desktop_controller',
+                          int(os.environ.get('TEAM12_SIM_PORT', '8080')))
+    print(f'Firmware simulator dashboard: http://127.0.0.1:{server.server_port}/?sim=1', flush=True)
+    print('Running robot.ino + original states, HTTP handlers, motor PI and arm driver. Use real-time speed.', flush=True)
+    previous_angles = [0.0, 0.0]
+    travel = [0.0, 0.0]
+    calibration = [config['firmware']['encoder_edges_per_turn']]*2
+    free_speed = config['assumed']['motor_free_speed_rpm']*math.pi/30
+    inputs = {'time_ms': 0, 'distance': {'front': None, 'right': None},
+              'vive': {'front': None, 'back': None, 'heading': None},
+              'encoder_counts': [0, 0], **config['simulation_inputs']}
+    try:
+        while robot.step(step) != -1:
+            now = robot.getTime()
+            angles = [e.getValue() for e in encoders]
+            deltas = [a-b if math.isfinite(a) and math.isfinite(b) else 0 for a, b in zip(angles, previous_angles)]
+            previous_angles = angles
+            travel = [total+abs(delta) for total, delta in zip(travel, deltas)]
+            inputs['encoder_counts'] = [int(t/(2*math.pi)*edges) for t, edges in zip(travel, calibration)]
+            inputs['time_ms'] = round(now*1000)
+            if now >= period/1000:
+                for side, sensor in sensors.items():
+                    value = sensor.getValue()
+                    inputs['distance'][side] = round(value) if math.isfinite(value) and 0 <= value < config['assumed']['sensor_max_range']*1000 else None
+            position, yaw = gps.getValues(), attitude.getRollPitchYaw()[2]
+            def vive_point(offset):
+                x, y = position[0]+offset*math.cos(yaw), position[1]+offset*math.sin(yaw)
+                return [round(1000+(x/0.0254+72)*7000/144), round(1000+(y/0.0254+30)*7000/60)]
+            if all(math.isfinite(v) for v in (*position, yaw)):
+                inputs['vive'] = {'front': vive_point(.04), 'back': vive_point(-.04), 'heading': math.degrees(yaw)}
+            else:
+                inputs['vive'] = {'front': None, 'back': None, 'heading': None}
+            request = exchange.take()
+            result = firmware.step(inputs, request['method'] if request else '', request['body'] if request else '')
+            if request:
+                exchange.complete(request, (result['http_status'], result['http_body']))
+            calibration = result['encoder_edges_per_turn']
+            for i, (motor, side) in enumerate(zip(motors, ('left', 'right'))):
+                motor.setTorque(motor_torque(result[side+'_duty'], deltas[i]/(step/1000),
+                                            config['assumed']['motor_max_torque'], free_speed))
+    finally:
+        for motor in motors:
+            motor.setTorque(0)
+        server.shutdown()
+        server.server_close()
+        firmware.close()
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,80 @@
+#VRML_SIM R2025a utf8
+# Provisional geometry: see ../readme.md and ../config/robot.json.
+PROTO Team12Robot [
+  field SFVec3f translation 0 0 0.001
+  field SFRotation rotation 0 0 1 0
+  field SFString name "Team12"
+  field SFString controller "robot_io"
+  field MFString controllerArgs []
+] {
+  Robot {
+    translation IS translation
+    rotation IS rotation
+    name IS name
+    controller IS controller
+    controllerArgs IS controllerArgs
+    children [
+Pose { translation -0.04445 -0.067225 0.04064 children [ Shape { appearance PBRAppearance { baseColor 0.32 0.42 0.5 roughness 0.8 metalness 0 } geometry Box { size 0.254 0.04555 0.003 } } ] }
+Pose { translation -0.04445 0.067225 0.04064 children [ Shape { appearance PBRAppearance { baseColor 0.32 0.42 0.5 roughness 0.8 metalness 0 } geometry Box { size 0.254 0.04555 0.003 } } ] }
+Pose { translation -0.11811 0 0.04064 children [ Shape { appearance PBRAppearance { baseColor 0.32 0.42 0.5 roughness 0.8 metalness 0 } geometry Box { size 0.10668 0.0889 0.003 } } ] }
+Pose { translation -0.11811 0 0.06564 children [ Shape { appearance PBRAppearance { baseColor 0.32 0.42 0.5 roughness 0.8 metalness 0 } geometry Box { size 0.090678 0.144 0.045 } } ] }
+HingeJoint {
+          jointParameters HingeJointParameters { axis 0 1 0 anchor 0 0.0976 0.035 }
+          device [
+            RotationalMotor { name "left_motor" maxVelocity 10.471975511965978 maxTorque 0.196 }
+            PositionSensor { name "left_encoder" }
+          ]
+          endPoint Solid {
+            translation 0 0.0976 0.035
+            rotation 1 0 0 -1.57079632679
+            name "left_wheel"
+            contactMaterial "tire"
+            children [ Shape { appearance PBRAppearance { baseColor 0.05 0.12 0.65 roughness 1 metalness 0 }
+              geometry DEF LEFT_WHEEL Cylinder { radius 0.035 height 0.008 subdivision 32 } } ]
+            boundingObject USE LEFT_WHEEL
+            physics Physics { density -1 mass 0.05 }
+          }
+        }
+HingeJoint {
+          jointParameters HingeJointParameters { axis 0 1 0 anchor 0 -0.0976 0.035 }
+          device [
+            RotationalMotor { name "right_motor" maxVelocity 10.471975511965978 maxTorque 0.196 }
+            PositionSensor { name "right_encoder" }
+          ]
+          endPoint Solid {
+            translation 0 -0.0976 0.035
+            rotation 1 0 0 -1.57079632679
+            name "right_wheel"
+            contactMaterial "tire"
+            children [ Shape { appearance PBRAppearance { baseColor 0.05 0.12 0.65 roughness 1 metalness 0 }
+              geometry DEF RIGHT_WHEEL Cylinder { radius 0.035 height 0.008 subdivision 32 } } ]
+            boundingObject USE RIGHT_WHEEL
+            physics Physics { density -1 mass 0.05 }
+          }
+        }
+Solid {
+      translation -0.145 0 0.0127
+      name "rear_support" contactMaterial "caster"
+      children [ Shape { appearance PBRAppearance { baseColor 0.2 0.2 0.2 roughness 1 metalness 0 } geometry Sphere { radius 0.0127 } } ]
+      boundingObject Sphere { radius 0.0127 }
+      physics Physics { density -1 mass 0.02 }
+    }
+DistanceSensor {
+          translation 0.084 0 0.05 rotation 0 0 1 0
+          name "distance_front" type "generic" numberOfRays 1
+          lookupTable [ 0 0 0, 2.0 2000.0 0 ]
+          children [ Shape { appearance PBRAppearance { baseColor 0.1 0.8 0.2 metalness 0 roughness 1 } geometry Box { size 0.003 0.012 0.012 } } ]
+        }
+DistanceSensor {
+          translation 0.04 -0.103 0.05 rotation 0 0 1 -1.5707963267948966
+          name "distance_right" type "generic" numberOfRays 1
+          lookupTable [ 0 0 0, 2.0 2000.0 0 ]
+          children [ Shape { appearance PBRAppearance { baseColor 0.1 0.8 0.2 metalness 0 roughness 1 } geometry Box { size 0.003 0.012 0.012 } } ]
+        }
+GPS { name "ground_truth_position" }
+InertialUnit { name "ground_truth_attitude" }
+    ]
+    boundingObject Group { children [ Pose { translation -0.04445 -0.067225 0.04064 children [ Box { size 0.254 0.04555 0.003 } ] } Pose { translation -0.04445 0.067225 0.04064 children [ Box { size 0.254 0.04555 0.003 } ] } Pose { translation -0.11811 0 0.04064 children [ Box { size 0.10668 0.0889 0.003 } ] } Pose { translation -0.11811 0 0.06564 children [ Box { size 0.090678 0.144 0.045 } ] } ] }
+    physics Physics { density -1 mass 1.08 }
+  }
+}
