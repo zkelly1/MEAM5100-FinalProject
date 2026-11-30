@@ -215,7 +215,7 @@ class WebotsAdapterTests(unittest.TestCase):
         self.assertLess(min(robot.devices['left_motor'].history), 0)
         self.assertGreater(max(robot.devices['right_motor'].history), 0)
         self.assertEqual(robot.devices['left_motor'].history[-1], 0)
-        self.assertAlmostEqual(robot.devices['scoop_servo'].angle, -math.pi/4)
+        self.assertAlmostEqual(robot.devices['scoop_servo'].angle, 0)
         self.assertAlmostEqual(robot.devices['swing_servo'].angle, 0)
 
 

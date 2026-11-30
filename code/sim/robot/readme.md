@@ -1,4 +1,4 @@
-# Team12 provisional robot
+# Team12 CAD robot
 
 Open `../world/worlds/sportsball.wbt` in Webots R2025a and press **Play** in
 real-time mode. The controller prints a local dashboard URL:
@@ -39,15 +39,21 @@ port. The bridge listens on loopback, so it is accessed from this computer.
 The page explicitly labels the simulator connection. The usual dashboard opened
 elsewhere, without `?sim=1` on localhost, still targets the physical robot.
 
-This is a **provisional, simplified mechanical model**, not a conversion of the
-SolidWorks assembly. The original CAD and build references are preserved in
-`../../../admin/project_documents/robot_building/`. The user approved using a
-provisional model while no complete neutral assembly export is available.
+The visible robot is converted from `WholeCar1129.STEP`, exported by SolidWorks
+2026 as STEP AP214. All 36 leaf component instances and their assembly placements
+are retained. The original source and provenance are in
+`../../../admin/project_documents/robot_building/`. Dynamics and some collision
+shapes remain approximations; CAD appearance does not imply calibrated physics.
 
 ## Layout
 
 - `config/robot.json`: dimensions, their provenance categories, and provisional physics.
-- `generate_robot.py`: standard-library generator; run from any working directory.
+- `generate_robot.py`: standard-library PROTO generator; run from any working directory.
+- `import_cad.py`, `requirements-cad.txt`: offline STEP-to-mesh converter and dependencies.
+- `style_cad.py`: repeatable component colors, preserving CAD triangle geometry.
+- `supplemental_hardware.py`: fitted upper servo/arm and standoffs missing from STEP.
+- `meshes/cad/`: generated binary STL meshes and assembly/source/checksum manifest.
+- `meshes/collision/`: complete parts rejoined by the robot generator for collision and mass calculations; independent of visual material boundaries.
 - `protos/Team12Robot.proto`: reusable differential-drive robot with collision geometry.
 - `controllers/robot_io/robot_io.py`: Webots device/control loop and telemetry.
 - `controllers/robot_io/dashboard_bridge.py`: dashboard hosting and HTTP command exchange.
@@ -86,6 +92,8 @@ remain ideal continuous measurements, not electrical interrupt signals).
 | `distance_front`, `distance_right` | Ideal single-ray distance, lookup table returns millimeters |
 | `ground_truth_position` | GPS at robot origin, meters; enable in a future controller |
 | `ground_truth_attitude` | Ideal attitude; enable in a future controller |
+| `scoop_servo`, `scoop_position` | CAD kicker joint and actual joint angle |
+| `swing_servo`, `swing_position` | Upper horizontal-sweep joint and fitted supplemental arm |
 | `beacon_ir_receiver` | Forward-facing Webots infrared receiver for the field beacon |
 
 The distance controller samples at 50 ms, matching the requested firmware
@@ -96,40 +104,81 @@ no return. Both sensors must be valid for `all_readings_valid` to be true.
 The single-ray range model omits real VL53L0X field of view, noise, reflectivity,
 I2C failures, and initialization timing.
 
-## Source-based dimensions and assumptions
+## CAD conversion and dimensions
 
-The November 5 design plan supplies the planned 10 × 8 in footprint, 70 × 8 mm
-wheels, axle roughly 3.25 in behind the front, and 3.5 × 5.8 in front bay. These
-are planning dimensions, **not measurements of the November 29 CAD**. The latest
-CAD archive confirms named wheel, motor, chassis, ToF mount, servo and rear-wheel
-parts exist; its native SolidWorks geometry has not been decoded here.
+The checked-in meshes are sufficient to run Webots; CAD tooling is only needed
+when importing a changed STEP. To reproduce the conversion on Windows:
 
-Track width (195.2 mm), chassis width (180 mm), plate thickness (3 mm), sensor
-mount poses, rear-support location, and electronics envelope are assumptions.
-The U-shaped chassis retains an open front bay. Separate battery/board envelopes,
-servo cases, bearing towers, blue wheel hubs and dark tires replace the coarse
-rear block. A collision-enabled cube scoop/lift and separate whisker-striking
-paddle follow the latest firmware/circuit architecture. Their geometry, pivot
-positions, gearing, travel, speed and torque remain estimates, not CAD measurements.
-The decorative electronics are simplified; the Top Hat and real linkages are not reproduced. The infrared
-receiver has an assumed mounting position and field of view, without housing geometry.
+```powershell
+py -3.11 -m venv code/sim/robot/firmware/build/cad-venv
+& code/sim/robot/firmware/build/cad-venv/Scripts/python.exe -m pip install -r code/sim/robot/requirements-cad.txt
+& code/sim/robot/firmware/build/cad-venv/Scripts/python.exe code/sim/robot/import_cad.py
+python code/sim/world/generate_world.py
+```
 
-Total mass is provisionally 1.2 kg (0.90 kg body, 0.13 kg scoop, 0.05 kg whisker arm,
-two 0.05 kg wheels, 0.02 kg rear support), following the design plan's calculation assumption, not a scale reading.
-Wheel torque is capped at an assumed 0.196 N m. The original firmware PI loop
-produces PWM; a provisional linear DC motor plant applies
-`torque = stall_torque * (signed_duty - angular_velocity/free_speed)` with a
-220 RPM free speed, clamped to the stall torque. Zero PWM coasts. This is a
-simulation assumption rather than a measured motor/driver model. Tire/field friction is assumed 0.8. The rear support
-is a low-friction fixed sphere (0.01), approximating a caster/omni support; it is
-not the CAD skate wheel's actual mechanism. These values are unsuitable for
-traction or ramp-performance conclusions until measured and calibrated.
+On other platforms use the equivalent Python 3.11 venv `bin/python` path.
+Open CASCADE imports the solid surfaces, nested instance transformations and
+available colors. The source uses a generic blue-gray appearance; `style_cad.py`
+assigns simulator materials without changing the triangle coordinates. Plywood/MDF
+plates have tan faces and dark laser-cut edges. Tires are black, hubs blue,
+gearboxes brass, motor cans and fasteners silver, sensor boards blue, cases black,
+and the LiPo silver. These material choices are visual styling, not CAD material
+properties used for mass. Tessellation uses a 0.15 mm linear deflection setting and
+0.22 rad angular deflection. These are meshing settings, not a certification of
+physical manufacturing accuracy. The 681,512 triangles are split into 75 material-separated meshes
+of at most 20,000 triangles so Webots can cast shadows without its per-shape
+triangle-limit warnings. Splitting does not simplify or discard geometry.
 
-The current firmware in `../../src/robot/` is the source of truth for sensor
-channels, device roles, control behavior and software constants. The simulator
-uses its front/right distance channels, 100 RPM motor limit, 50 ms requested
-range interval and 451.74 encoder edges per wheel turn. Ground-truth devices
-provide simulator pose information for checkout.
+CAD uses millimeters and +Y up. The conversion maps robot coordinates to
+(-CAD X, CAD Z, CAD Y), with the axle midpoint projected onto the ground as origin.
+The translation removed from CAD is recorded in `meshes/cad/assembly.json`.
+The CAD chassis is 228.6 mm long and 139.144 mm across at its widest extension;
+its main plates are 130 mm wide. The tire contact centers are 145.5 mm apart,
+with 35 mm wheel radius. Wheel contact cylinders use the approximately 6.13 mm
+outer-radius band of the rounded tire; complete 11 mm hub/tire geometry remains
+visible. The earlier 10 x 8 inch footprint in `documented` is retained only as
+historical planning data and no longer sizes the rendered robot.
+
+The kicker, servo output shaft, horn and retaining screw move together. Its axis
+is the measured common axis of the MG996R shaft/horn and opposite bearing:
+robot x=89.2875 mm, z=66.1 mm, parallel to +y. The small servo belongs in the upper
+rectangular opening and turns around +z, sweeping horizontally off the side,
+as confirmed by the user. The STEP includes that mounting plate but not the small
+servo or arm. At the user's request, `supplemental_hardware.py` adds a fitted blue
+9g servo body (23 x 12 x 23 mm), a 75 x 6 x 3 mm light plastic arm, and twelve gray
+metal standoffs at shared CAD mounting holes. These are **supplemental approximations**,
+kept separate from the 36 STEP-derived instances. The upper joint is placed at
+(-56.797, -54, 176.05 mm); its shaft offset and 12 mm height above the plate are
+assumptions. At 90 commanded degrees the arm extends along robot -y, off the right
+side; its +z hinge makes the sweep horizontal. Dimensions and zero orientation
+can be calibrated in `config/robot.json` when actual hardware/CAD is available.
+
+The front/right virtual ToF devices are placed just beyond the corresponding
+CAD sensor packages; all four exported packages remain visible, but the firmware
+continues to use two channels. IR/Vive mounting and sensor models remain idealized.
+The website and physical firmware are unchanged.
+
+## Collision geometry and dynamics assumptions
+
+Chassis/mount plate and kicker collisions use their imported meshes, preserving
+openings. Batteries and the servo case use CAD-aligned bounding boxes. Fine
+fasteners/electrical details are visual only. Tire contacts use cylinders and the
+multidirectional rear wheel uses a low-friction sphere at its CAD center; its
+individual rollers are not simulated. Body self-collision remains disabled.
+
+Total mass is provisionally 1.2 kg: 0.941 kg body, 0.13 kg kicker assembly, 0.009 kg
+upper servo endpoint, two 0.05 kg wheels, and 0.02 kg rear support. These are not
+CAD material-derived or measured masses. Inertias are estimated from complete collision geometry.
+The thin upper arm uses a provisional explicit inertia (including output-shaft inertia)
+to avoid Webots' thin-body solver edge case. These values still need physical calibration.
+Wheel torque is capped at 0.196 N m. The original firmware PI loop produces PWM;
+the provisional DC motor plant applies `stall_torque * (duty - velocity/free_speed)`
+with 220 RPM free speed, clamped to stall torque. Zero PWM coasts. Tire/field
+friction is 0.8 and rear support friction is 0.01. Traction, lifting capacity and
+ramp performance require hardware measurements before drawing conclusions.
+
+The current firmware remains the source of truth for software behavior, sensor
+channels, 100 RPM speed limit, 50 ms range interval and 451.74 encoder edges/turn.
 
 ## Shared firmware and hardware boundary
 
@@ -154,16 +203,19 @@ Encoder callbacks registered by the real driver are invoked for each accumulated
 edge. Firmware PWM writes become wheel torque through the plant model above.
 The real arm driver executes and reports its last commanded angle, just as on
 hardware. The simulator forwards valid `readArms()` commands to Webots position
-motors with finite speed and torque. `scoop_servo` uses an assumed 2:1 linkage:
-0–180 firmware degrees maps to 0 to -pi/2 joint radians (lowered to raised).
-`swing_servo` maps 0–180 degrees to -pi/2 to +pi/2 around its vertical pivot.
-Both start at the firmware's 90-degree command. These mappings must be calibrated
-to the built mechanism; they do not change physical robot firmware.
+motors with finite speed and torque. The exported CAD pose corresponds to the
+firmware's startup command of 90 degrees (zero simulation joint angle).
+`scoop_servo` uses a direct-drive mapping `-(command - 90)` degrees around +y.
+Its provisional mechanical travel is clamped to [-1.2, 0.55] radians; this keeps
+the lowered kicker clear of the field. `swing_servo` uses `(command - 90)` degrees
+around +z, limited to +/-pi/2. Calibration of real servo zero, direction, travel,
+speed and torque is still required. These mappings do not change robot firmware.
 
 The website deliberately has no scoop control yet and continues to send
 `scoop: {}`, preserving its last command. Direct local simulator HTTP requests
 can exercise the existing firmware scoop input for integration checks.
-The existing website arm control moves the whisker arm. GET `/state` includes
+The existing website arm control commands the upper swing joint and visible
+supplemental arm. GET `/state` includes
 `simulation.servo_joint_radians` as separate actual Webots joint feedback;
 `arms` continues to mean firmware last-command telemetry, not measured position.
 
@@ -193,7 +245,7 @@ channel 12 is an identifier, not the modulation frequency.
 The robot's forward-facing infrared Receiver accepts packets within a provisional
 60-degree full cone. Webots checks the emitter's 4 m range and collision geometry
 blocking the sightline; the emitter moves with the beacon when pushed. Receiver
-position `[0.084, 0, 0.09525]` m and aperture are in `config/robot.json`; range is
+position `[0.118, 0, 0.09525]` m and aperture are in `config/robot.json`; range is
 in `../world/config/field.json`. These are assumptions to calibrate against hardware.
 Webots does not use either participating robot's own body to block its IR link.
 These visibility rules use Webots' native

@@ -1,6 +1,6 @@
 {
   "units": "meters, kilograms, radians, seconds",
-  "model_status": "Dimensioned approximation of latest scoop/lift + whisker architecture; not a SolidWorks mesh export",
+  "model_status": "STEP-derived robot with fitted missing upper servo, side arm and standoffs; component material styling; provisional dynamics",
   "documented": {
     "wheel_radius": 0.035,
     "wheel_width": 0.008,
@@ -11,25 +11,19 @@
     "front_bay_depth": 0.14732
   },
   "assumed": {
-    "track_width": 0.1952,
-    "body_width": 0.18,
-    "plate_thickness": 0.003,
-    "plate_center_height": 0.04064,
-    "body_mass": 0.9,
+    "body_mass": 0.941,
     "wheel_mass": 0.05,
     "caster_mass": 0.02,
-    "caster_radius": 0.0127,
-    "caster_x": -0.145,
     "motor_max_torque": 0.196,
     "front_sensor": [
-      0.084,
-      0,
-      0.05
+      0.1175,
+      -0.06437,
+      0.02552
     ],
     "right_sensor": [
-      0.04,
-      -0.103,
-      0.05
+      0.09293,
+      -0.0808,
+      0.04254
     ],
     "sensor_max_range": 2.0,
     "spawn": [
@@ -39,7 +33,7 @@
     ],
     "motor_free_speed_rpm": 220,
     "beacon_receiver_position": [
-      0.084,
+      0.118,
       0,
       0.09525
     ],
@@ -60,28 +54,28 @@
   "servos": {
     "scoop": {
       "pivot": [
-        -0.055,
+        0.08928749999911759,
         0,
-        0.105
+        0.0661000000991836
       ],
       "axis": [
         0,
         1,
         0
       ],
-      "zero_degrees": 0,
-      "scale": -0.5,
-      "min_position": -1.570796327,
-      "max_position": 0,
+      "zero_degrees": 90,
+      "scale": -1,
+      "min_position": -1.2,
+      "max_position": 0.55,
       "max_velocity": 2.5,
       "max_torque": 0.65,
       "mass": 0.13
     },
     "swing": {
       "pivot": [
-        -0.115,
-        0,
-        0.18
+        -0.056797,
+        -0.054,
+        0.17605
       ],
       "axis": [
         0,
@@ -94,7 +88,211 @@
       "max_position": 1.570796327,
       "max_velocity": 4,
       "max_torque": 0.12,
-      "mass": 0.05
+      "mass": 0.009
     }
+  },
+  "cad": {
+    "manifest": "meshes/cad/assembly.json",
+    "groups": {
+      "left_wheel": [
+        6
+      ],
+      "right_wheel": [
+        11
+      ],
+      "caster": [
+        13
+      ],
+      "scoop": [
+        15,
+        21,
+        22,
+        24
+      ],
+      "swing": [],
+      "body": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        12,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        23,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ]
+    },
+    "wheels": {
+      "left": {
+        "pivot": [
+          0,
+          0.07275000214576721,
+          0.035
+        ],
+        "radius": 0.035,
+        "tire_width": 0.006134346127510071,
+        "part": 6
+      },
+      "right": {
+        "pivot": [
+          0,
+          -0.07275000214576721,
+          0.035
+        ],
+        "radius": 0.035,
+        "tire_width": 0.006134346127510071,
+        "part": 11
+      }
+    },
+    "caster": {
+      "pivot": [
+        -0.07793,
+        0,
+        0.02476
+      ],
+      "radius": 0.02460625
+    },
+    "body_collision_mesh_parts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      23
+    ],
+    "body_collision_box_parts": [
+      14,
+      31,
+      32,
+      33
+    ],
+    "servo_collision_parts": {
+      "scoop": [
+        24
+      ],
+      "swing": []
+    },
+    "notes": [
+      "Rigid part geometry and relative placements come from STEP.",
+      "Kicker joint axis extracted from servo horn and matching bearing cylinders.",
+      "Firmware 90 degrees corresponds to the exported kicker pose; travel limits are provisional.",
+      "Caster visual is CAD; low-friction spherical contact approximates its multidirectional rollers.",
+      "Four CAD ToF packages are visible; existing firmware still uses only front/right channels.",
+      "Upper 9g servo, side-sweeping arm and gray standoffs are fitted supplemental geometry, clearly separate from STEP-derived parts."
+    ]
+  },
+  "supplemental_hardware": {
+    "status": "Fitted approximations, absent from STEP; added at user request. Support centers match CAD holes; servo shaft offset and arm dimensions require physical confirmation.",
+    "servo_body_center": [
+      -0.062297,
+      -0.054,
+      0.15555
+    ],
+    "servo_body_size": [
+      0.023,
+      0.012,
+      0.023
+    ],
+    "servo_mount_z": 0.16455,
+    "arm_size": [
+      0.075,
+      0.006,
+      0.003
+    ],
+    "standoffs": [
+      [
+        -0.1096,
+        -0.055,
+        0.04635,
+        0.08935
+      ],
+      [
+        -0.1096,
+        0.055,
+        0.04635,
+        0.08935
+      ],
+      [
+        0.024,
+        -0.055,
+        0.04635,
+        0.08935
+      ],
+      [
+        0.024,
+        0.055,
+        0.04635,
+        0.08935
+      ],
+      [
+        -0.0916,
+        -0.05,
+        0.0957,
+        0.1457
+      ],
+      [
+        -0.0916,
+        0.05,
+        0.0957,
+        0.1457
+      ],
+      [
+        -0.0326,
+        -0.05,
+        0.0957,
+        0.1457
+      ],
+      [
+        -0.0326,
+        0.05,
+        0.0957,
+        0.1457
+      ],
+      [
+        -0.082297,
+        -0.06,
+        0.148875,
+        0.160875
+      ],
+      [
+        -0.082297,
+        -0.048,
+        0.148875,
+        0.160875
+      ],
+      [
+        -0.042297,
+        -0.06,
+        0.148875,
+        0.160875
+      ],
+      [
+        -0.042297,
+        -0.048,
+        0.148875,
+        0.160875
+      ]
+    ]
   }
 }

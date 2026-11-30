@@ -120,8 +120,10 @@ the robot detects it through a directional, line-of-sight infrared receiver.
 Python 3.9+, ArduinoJson 7, and a C++17 compiler are required. Windows can use
 Webots' bundled MinGW-w64 compiler, which the build detects automatically.
 See [the simulator setup and limitations](code/sim/robot/readme.md) for details.
-Navigation currently plans a route without driving it, and the mechanical model
-is provisional. Releasing the drive command removes motor power; the model coasts.
+The visible robot uses the exported STEP assembly, with articulated wheels and
+kicker. Fitted upper-servo/arm and standoff geometry fills hardware absent from
+the export; plates use plywood/MDF styling and components use realistic colors. Dynamics remain provisional. Navigation currently
+plans a route without driving it. Releasing the drive command removes motor power; the model coasts.
 
 ### Selecting a State
 
