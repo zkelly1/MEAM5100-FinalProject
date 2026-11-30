@@ -7,10 +7,16 @@ See readme.md for dimension provenance and unresolved construction details.
 import json
 import math
 import runpy
+import random
+import struct
+import zlib
+import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+from beacon_signal import CHANNEL
 CONFIG = json.loads((ROOT / 'config/field.json').read_text(encoding='utf-8'))
 D, A = CONFIG['measured'], CONFIG['assumed']
 INCH = 0.0254
@@ -39,7 +45,32 @@ def xyz(p):
     return vec(((p[0] - L / 2) * INCH, (p[1] - W / 2) * INCH, p[2] * INCH))
 
 
+def wood_texture():
+    """Small deterministic seamless grain texture; no downloaded assets or dependencies."""
+    rng = random.Random(12)
+    size = 512
+    raw = bytearray()
+    for y in range(size):
+        raw.append(0)  # PNG scanline filter
+        for x in range(size):
+            wave = math.sin(2*math.pi*x/size)*2 + math.sin(6*math.pi*x/size)*.6
+            grain = math.sin((y+wave)*math.tau/16)*3 + math.sin((y+wave)*math.tau/64)*4
+            noise = rng.uniform(-2,2)
+            raw.extend(round(base+grain+noise) for base in (197,167,119))
+    def chunk(kind, data):
+        return struct.pack('!I',len(data))+kind+data+struct.pack('!I',zlib.crc32(kind+data))
+    png = b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('!2I5B',size,size,8,2,0,0,0))
+    png += chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
+    path = ROOT/'textures/plywood.png'
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(png)
+
+
 def appearance(color):
+    if isinstance(color, str) and color in ('wood', 'ramp', 'rail'):
+        tint = '1 1 1' if color != 'rail' else '.7 .64 .52'
+        scale = '4 2' if color == 'wood' else '2 1'
+        return f'PBRAppearance {{ baseColor {tint} baseColorMap ImageTexture {{ url [ "../textures/plywood.png" ] }} textureTransform TextureTransform {{ scale {scale} }} roughness .72 metalness 0 }}'
     color = COLORS.get(color, color) if isinstance(color, str) else color
     return f'PBRAppearance {{ baseColor {vec(color)} roughness 0.85 metalness 0 }}'
 
@@ -129,6 +160,7 @@ def high_goal(side, cx):
 
 
 def build_world():
+    wood_texture()
     robot_root = ROOT.parent / 'robot'
     runpy.run_path(str(robot_root / 'generate_robot.py'), run_name='__main__')
     robot_config = json.loads((robot_root / 'config/robot.json').read_text())
@@ -157,15 +189,21 @@ WorldInfo {{
   title "MEAM 5100 SportsBall field - Fall 2026"
   info [ "Rules v3, page 7. Inferred details documented in code/sim/world/readme.md." ]
   coordinateSystem "ENU"
-  basicTimeStep 16
+  # Resolve the torque plant's back-EMF feedback without wheel-speed oscillation.
+  basicTimeStep 2
+  # Keep torque-driven bodies responsive after the robot has been idle.
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
   randomSeed 12
   contactProperties [ {contacts} ]
 }}
-Viewpoint {{ orientation {orient} position 0 -3.7 4.25 near 0.01 description "Full field from the open lane" }}
-Background {{ skyColor [ 0.88 0.91 0.94 ] }}
-DirectionalLight {{ direction -0.3 0.4 -1 intensity 0.85 ambientIntensity 0.7 }}
-DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.35 }}
+Viewpoint {{ orientation {orient} position 0 -3.7 4.25 near 0.01 ambientOcclusionRadius 0.15 exposure 1 bloomThreshold -1 description "Full field from the open lane" }}
+Background {{ skyColor [ 0.14 0.18 0.23 ] }}
+DirectionalLight {{ direction -0.3 0.4 -1 intensity 1.8 ambientIntensity 0.32 castShadows TRUE }}
+DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.7 castShadows FALSE }}
 ''')
+    # Studio ground is visual only; it cannot alter collisions or sensor returns.
+    parts.append('Pose { translation 0 0 -.065 children [ Shape { appearance PBRAppearance { baseColor .13 .17 .22 roughness 1 metalness 0 } geometry Plane { size 200 200 } } ] }')
     box('field_floor', (L/2, W/2, -A['floor_thickness']/2), (L, W, A['floor_thickness']), 'wood')
     for name, y in [('south', T/2), ('north', W-T/2)]:
         box(f'{name}_perimeter', (L/2, y, D['perimeter_height']/2), (L, T, D['perimeter_height']), 'wood')
@@ -205,13 +243,19 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.35 }}
     # Beacon cylinder and emitter markers form one dynamic rigid body.
     cylinder('beacon', (*A['beacon_center'], D['beacon_height']/2), D['beacon_diameter'], D['beacon_height'], 'beacon', material='beacon', mass=A['beacon_mass_kg'])
     # Append emitter shapes inside the beacon's children so they follow it if pushed.
-    beacon = parts.pop()
+    beacon = parts.pop().replace('DEF BEACON Solid {', 'DEF BEACON Robot {', 1)
+    beacon = beacon.replace('  name "beacon"', '  controller "beacon_emitter"\n  name "beacon"', 1)
     markers = []
     for i in range(12):
         angle = i * math.tau / 12
         radius = D['beacon_diameter']/2
         p = (radius*math.cos(angle)*INCH, radius*math.sin(angle)*INCH, (D['beacon_emitter_height']-D['beacon_height']/2)*INCH)
         markers.append(f'Pose {{ translation {vec(p)} children [ Shape {{ appearance PBRAppearance {{ baseColor 0.12 0.10 0.16 metalness 0 roughness 0.4 }} geometry Sphere {{ radius 0.002 }} }} ] }}')
+    markers.append(f'''Emitter {{
+      translation 0 0 {num((D['beacon_emitter_height']-D['beacon_height']/2)*INCH)}
+      name "beacon_ir_emitter" type "infra-red" channel {CHANNEL}
+      range {A['beacon_ir_range_m']} aperture -1
+    }}''')
     beacon = beacon.replace(' ]\n  boundingObject', '\n'+'\n'.join(markers)+' ]\n  boundingObject')
     parts.append(beacon)
     for i, (p, degrees) in enumerate(zip(A['cube_centers_xy'], A['cube_yaw_degrees'])):

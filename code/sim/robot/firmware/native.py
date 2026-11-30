@@ -2,6 +2,7 @@
 import ctypes
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -27,6 +28,11 @@ class Firmware:
         self.lib.firmware_setup()
 
     def close(self):
+        # Windows locks a loaded DLL, so release it before removing its copy.
+        if os.name == 'nt' and self.lib is not None:
+            import _ctypes
+            _ctypes.FreeLibrary(self.lib._handle)
+            self.lib = None
         self.directory.cleanup()
 
     def step(self, inputs, method='', body=''):

@@ -96,6 +96,9 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     out["http_body"] = sim_http::response;
     out["left_duty"] = (static_cast<double>(pwm[LEFT_MOTOR_A]) - pwm[LEFT_MOTOR_B]) / LEDC_RESOLUTION;
     out["right_duty"] = (static_cast<double>(pwm[RIGHT_MOTOR_A]) - pwm[RIGHT_MOTOR_B]) / LEDC_RESOLUTION;
+    const auto arms = readArms();
+    if (arms.swing.valid) out["servo_degrees"]["swing"] = arms.swing.requestedAngleDegrees;
+    if (arms.scoop.valid) out["servo_degrees"]["scoop"] = arms.scoop.requestedAngleDegrees;
     out["current_state"] = static_cast<int>(CURRENT_STATE);
     out["status"] = ROBOT_STATUS;
     out["encoder_edges_per_turn"][0] = LEFT_ENCODER_EDGES_PER_WHEEL_TURN;

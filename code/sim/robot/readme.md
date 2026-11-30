@@ -15,8 +15,13 @@ Python 3.9+ must be configured as Webots' Python command. A C++17 compiler and
 ArduinoJson 7 are required. The build automatically finds ArduinoJson in
 `~/Documents/Arduino/libraries/ArduinoJson/src` or
 `~/Arduino/libraries/ArduinoJson/src`; alternatively set `ARDUINOJSON_INCLUDE` to
-its `src` directory. Set `CXX` to select another compiler. macOS and Linux native
-builds are supported; Windows needs a separate toolchain adapter.
+its `src` directory. Set `CXX` to select another compiler. macOS, Linux, and
+64-bit Windows native builds are supported. Windows uses MinGW-w64 (included
+with Webots); the build searches PATH, `WEBOTS_HOME`, the standard per-user and
+Program Files Webots locations, then Qt's `C:/Qt/Tools/mingw*/bin` directories.
+For a custom installation, set `CXX` to the full path to `g++.exe`.
+Windows builds produce a DLL with statically linked compiler runtimes, so
+Python does not need the compiler's DLL directory on its own PATH.
 
 The controller builds the firmware automatically on startup. Source/header changes
 invalidate the build cache; restart the Webots controller or reload the world to
@@ -81,9 +86,10 @@ remain ideal continuous measurements, not electrical interrupt signals).
 | `distance_front`, `distance_right` | Ideal single-ray distance, lookup table returns millimeters |
 | `ground_truth_position` | GPS at robot origin, meters; enable in a future controller |
 | `ground_truth_attitude` | Ideal attitude; enable in a future controller |
+| `beacon_ir_receiver` | Forward-facing Webots infrared receiver for the field beacon |
 
-The distance controller samples at 64 ms: the requested firmware interval of
-50 ms rounded up to a multiple of the world's 16 ms step. Values at the assumed
+The distance controller samples at 50 ms, matching the requested firmware
+interval and a multiple of the world's 2 ms step. Values at the assumed
 2 m maximum are treated as invalid/out-of-range and reported as zero with
 `valid: false`; this cannot distinguish an object exactly at the maximum from
 no return. Both sensors must be valid for `all_readings_valid` to be true.
@@ -100,12 +106,16 @@ parts exist; its native SolidWorks geometry has not been decoded here.
 
 Track width (195.2 mm), chassis width (180 mm), plate thickness (3 mm), sensor
 mount poses, rear-support location, and electronics envelope are assumptions.
-The U-shaped chassis retains an open front bay. The rear electronics block is a
-coarse collision envelope, not a component-by-component assembly. No moving
-scoop/kicker, servo mechanisms, Top Hat geometry, or beacon receiver is modeled.
+The U-shaped chassis retains an open front bay. Separate battery/board envelopes,
+servo cases, bearing towers, blue wheel hubs and dark tires replace the coarse
+rear block. A collision-enabled cube scoop/lift and separate whisker-striking
+paddle follow the latest firmware/circuit architecture. Their geometry, pivot
+positions, gearing, travel, speed and torque remain estimates, not CAD measurements.
+The decorative electronics are simplified; the Top Hat and real linkages are not reproduced. The infrared
+receiver has an assumed mounting position and field of view, without housing geometry.
 
-Total mass is provisionally 1.2 kg (1.08 kg body, two 0.05 kg wheels, 0.02 kg rear
-support), following the design plan's calculation assumption, not a scale reading.
+Total mass is provisionally 1.2 kg (0.90 kg body, 0.13 kg scoop, 0.05 kg whisker arm,
+two 0.05 kg wheels, 0.02 kg rear support), following the design plan's calculation assumption, not a scale reading.
 Wheel torque is capped at an assumed 0.196 N m. The original firmware PI loop
 produces PWM; a provisional linear DC motor plant applies
 `torque = stall_torque * (signed_duty - angular_velocity/free_speed)` with a
@@ -143,7 +153,19 @@ Python supplies Webots-derived position, range readings and encoder pulses.
 Encoder callbacks registered by the real driver are invoked for each accumulated
 edge. Firmware PWM writes become wheel torque through the plant model above.
 The real arm driver executes and reports its last commanded angle, just as on
-hardware; the provisional robot still has no articulated arm geometry.
+hardware. The simulator forwards valid `readArms()` commands to Webots position
+motors with finite speed and torque. `scoop_servo` uses an assumed 2:1 linkage:
+0–180 firmware degrees maps to 0 to -pi/2 joint radians (lowered to raised).
+`swing_servo` maps 0–180 degrees to -pi/2 to +pi/2 around its vertical pivot.
+Both start at the firmware's 90-degree command. These mappings must be calibrated
+to the built mechanism; they do not change physical robot firmware.
+
+The website deliberately has no scoop control yet and continues to send
+`scoop: {}`, preserving its last command. Direct local simulator HTTP requests
+can exercise the existing firmware scoop input for integration checks.
+The existing website arm control moves the whisker arm. GET `/state` includes
+`simulation.servo_joint_radians` as separate actual Webots joint feedback;
+`arms` continues to mean firmware last-command telemetry, not measured position.
 
 The GPIO/I2C/WiFi electronics and raw sensor decoding are adapters, not emulated
 ESP32 peripherals. `millis()` follows simulation time; `micros()` also accounts
@@ -159,11 +181,35 @@ it. This is the current robot behavior, not a substitute simulator algorithm.
 Position is ideal GPS/attitude mapped into the dashboard's 1000–8000 coordinate
 range, with virtual receivers 40 mm ahead/behind the axle. Range readings are
 ideal front/right rays. `simulation_inputs` in `config/robot.json` supplies stamina
-(default 100, or null for an invalid reading) and beacon readings (default null).
-To inject a detected beacon for a test, set `beacon` to an object such as
-`{"raw_25hz": 25, "clamped_25hz": 25}` and restart the controller. These explicit
-test inputs do not model the Top Hat game referee or beacon optics. The native
-runtime also accepts changing these inputs on each step for automated tests.
+(default 100, or null for an invalid reading).
+
+The movable beacon is a Webots `Robot` with an omnidirectional `infra-red`
+Emitter at the ring's 3.75-inch height. Its `beacon_emitter` controller broadcasts
+25 Hz during simulation seconds [0, 30), 662 Hz during [30, 60), then repeats.
+Pausing freezes this schedule; resetting the world restarts it at 25 Hz.
+The emitter sends the decoded frequency in a packet every 50 ms. Transport
+channel 12 is an identifier, not the modulation frequency.
+
+The robot's forward-facing infrared Receiver accepts packets within a provisional
+60-degree full cone. Webots checks the emitter's 4 m range and collision geometry
+blocking the sightline; the emitter moves with the beacon when pushed. Receiver
+position `[0.084, 0, 0.09525]` m and aperture are in `config/robot.json`; range is
+in `../world/config/field.json`. These are assumptions to calibrate against hardware.
+Webots does not use either participating robot's own body to block its IR link.
+These visibility rules use Webots' native
+[Emitter](https://github.com/cyberbotics/webots/blob/R2025a/docs/reference/emitter.md)
+and [Receiver](https://github.com/cyberbotics/webots/blob/R2025a/docs/reference/receiver.md).
+
+The adapter clears the inactive frequency and expires a received signal after
+150 ms without a fresh packet. No signal reports raw 0 and clamped -1 on both
+channels. This models visibility and decoded frequency, not individual pulse
+edges, the hardware's 500 ms counting window, photodiode response, or noise.
+At a frequency switch, telemetry follows the next packet (within about 50 ms).
+
+For a fixed test input, explicitly add `simulation_inputs.beacon` as an object
+such as `{"raw_25hz": 25, "clamped_25hz": 25}`, or null for invalid readings,
+then restart the controller. Omit the key to use the live infrared receiver.
+The native runtime also accepts changing these inputs per step in automated tests.
 
 ## Verification
 
@@ -177,10 +223,27 @@ encoder callbacks, arm commands, watchdog expiration, original JSON rejection,
 and HTTP requests into the firmware. No firmware source edits were required.
 JavaScript/Python syntax and generator references were checked.
 
-Webots itself was unavailable during implementation, so wheel/contact dynamics
-and the complete live browser-to-Webots experience still need a simulator run.
-The software behavior is shared, but physical clearance and gain tuning depend
-on calibrating wheel track, sensor poses, mass, friction and motor parameters.
+Checked in Webots R2025a on Windows on November 30, 2026, using Python 3.14
+and Webots' bundled MinGW-w64 compiler. The live dashboard loaded with Demo
+Only off and Auto Refresh on. Forward/reverse travel, left/right turns, release
+commands, watchdog expiration, navigation planning, and manual arm command
+telemetry were exercised. An Xbox controller was not tested.
+
+The alternating IR update was verified over a complete live 60-second cycle:
+25 Hz, 662 Hz at 30 seconds, then 25 Hz at 60 seconds. Turning away cleared both
+channels; the existing turn-to-beacon state reacquired the signal and stopped.
+Automated tests cover the switch boundaries, stale/malformed packets, signal
+expiry/reacquisition, and firmware detection of either frequency.
+
+The live run exposed torque-feedback instability at the original 16 ms physics
+step. The world now uses 2 ms; an unloaded-wheel regression test checks the
+plant's numerical stability. Zero idle-velocity thresholds keep the torque-driven
+chassis responsive after resting; otherwise wheels could turn with almost no
+chassis travel. Zero PWM still coasts, so releasing the drive input does not
+instantly eliminate physical motion. These checks establish software operation,
+not a calibrated physical model. Clearance, stopping distance, traction and gain
+tuning still depend on measured wheel track, sensor poses, mass, friction and
+motor parameters.
 
 Webots node semantics were checked against the upstream R2025a
 [Cylinder](https://github.com/cyberbotics/webots/blob/R2025a/docs/reference/cylinder.md),

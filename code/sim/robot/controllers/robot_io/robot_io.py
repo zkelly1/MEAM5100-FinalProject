@@ -9,6 +9,8 @@ from controller import Robot
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]/'firmware'))
+sys.path.insert(0, str(HERE.parents[2]))
+from beacon_signal import BeaconReceiver
 from dashboard_bridge import Exchange, start_server
 from native import Firmware
 
@@ -28,9 +30,18 @@ def main():
     period = math.ceil(config['firmware']['distance_period_ms'] / step)*step
     firmware = Firmware()
     motors = [robot.getDevice(f'{side}_motor') for side in ('left', 'right')]
+    servos = {name: robot.getDevice(name+'_servo') for name in config['servos']}
+    servo_positions = {name: robot.getDevice(name+'_position') for name in servos}
+    for name, device in servo_positions.items():
+        device.enable(step)
+        cfg = config['servos'][name]
+        servos[name].setPosition(math.radians((90-cfg['zero_degrees'])*cfg['scale']))
     encoders = [robot.getDevice(f'{side}_encoder') for side in ('left', 'right')]
     sensors = {side: robot.getDevice(f'distance_{side}') for side in ('front', 'right')}
     gps, attitude = robot.getDevice('ground_truth_position'), robot.getDevice('ground_truth_attitude')
+    ir_receiver = robot.getDevice('beacon_ir_receiver')
+    ir_receiver.enable(step)
+    beacon = BeaconReceiver(ir_receiver)
     for motor in motors:
         motor.setTorque(0)
     for device in [*encoders, gps, attitude]:
@@ -58,6 +69,9 @@ def main():
             travel = [total+abs(delta) for total, delta in zip(travel, deltas)]
             inputs['encoder_counts'] = [int(t/(2*math.pi)*edges) for t, edges in zip(travel, calibration)]
             inputs['time_ms'] = round(now*1000)
+            # An explicit config key (including null) remains a test override.
+            if 'beacon' not in config['simulation_inputs']:
+                inputs['beacon'] = beacon.read(inputs['time_ms'])
             if now >= period/1000:
                 for side, sensor in sensors.items():
                     value = sensor.getValue()
@@ -72,6 +86,16 @@ def main():
                 inputs['vive'] = {'front': None, 'back': None, 'heading': None}
             request = exchange.take()
             result = firmware.step(inputs, request['method'] if request else '', request['body'] if request else '')
+            for name, degrees in result.get('servo_degrees', {}).items():
+                cfg = config['servos'][name]
+                target = math.radians((degrees-cfg['zero_degrees'])*cfg['scale'])
+                servos[name].setPosition(max(cfg['min_position'], min(cfg['max_position'], target)))
+            # Keep actual simulated joint feedback separate from firmware's last-command telemetry.
+            if request and request['method'] == 'GET' and result['http_status'] == 200:
+                payload = json.loads(result['http_body'])
+                payload['simulation'] = {'servo_joint_radians': {
+                    name: sensor.getValue() for name, sensor in servo_positions.items()}}
+                result['http_body'] = json.dumps(payload, allow_nan=False)
             if request:
                 exchange.complete(request, (result['http_status'], result['http_body']))
             calibration = result['encoder_edges_per_turn']

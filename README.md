@@ -107,6 +107,22 @@ Open [localhost:8000](http://localhost:8000/) in the browser. The page connects
 to the robot at `http://192.168.1.131:8080/state`. If that address changes,
 update `ROBOT_ADDRESS` in [`index.html`](code/src/desktop_controller/index.html).
 
+### Running in Webots
+
+Open [`sportsball.wbt`](code/sim/world/worlds/sportsball.wbt) in Webots R2025a
+and run in real-time mode. The robot controller builds the shared firmware and
+serves the web control at [127.0.0.1:8080/?sim=1](http://127.0.0.1:8080/?sim=1).
+No separate HTTP server is needed. Keep **Demo Only off** and enable **Auto
+Refresh**. Select keyboard or mouse controls to drive the simulated robot.
+The field beacon alternates 25 Hz and 662 Hz every 30 simulation seconds;
+the robot detects it through a directional, line-of-sight infrared receiver.
+
+Python 3.9+, ArduinoJson 7, and a C++17 compiler are required. Windows can use
+Webots' bundled MinGW-w64 compiler, which the build detects automatically.
+See [the simulator setup and limitations](code/sim/robot/readme.md) for details.
+Navigation currently plans a route without driving it, and the mechanical model
+is provisional. Releasing the drive command removes motor power; the model coasts.
+
 ### Selecting a State
 
 Choose a behavior from **Requested behavior**, then press **Send data** to send

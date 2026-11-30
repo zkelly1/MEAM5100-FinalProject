@@ -12,7 +12,7 @@
         <div class="header_title"><h1>Controller</h1><button id="demo_only" type="button" aria-pressed="false">Demo Only: Off</button></div>
         <div class="header_actions"><div class="metadata"><span>Last Refresh <strong id="last_refresh">—</strong></span></div><span id="connection" class="badge">Awaiting Data</span><button id="refresh" type="button">Refresh</button><button id="auto_refresh" type="button" aria-pressed="false" title="Refresh Telemetry Every 250 ms">Auto Refresh: Off</button></div>
     </header>
-    <p id="simulator_notice" hidden>Connected to Webots running the robot firmware. All state selections are enabled; unfinished firmware behaviors remain unfinished. Pose is ideal ground truth, stamina/beacon inputs are configured, and arm telemetry reports commands only. Keep Demo Only off and use real-time speed.</p>
+    <p id="simulator_notice" hidden>Connected to Webots running the robot firmware. All state selections are enabled; unfinished firmware behaviors remain unfinished. Pose is ideal ground truth, IR alternates 25/662 Hz every 30 simulation seconds, stamina is configured, and arm telemetry reports commands only. Keep Demo Only off and use real-time speed.</p>
     <div class="overview_bar" aria-label="Robot Status">
         <section class="overview_section" aria-labelledby="state_title">
             <h2 id="state_title">State</h2>
@@ -219,8 +219,8 @@
                     <meter id="drive_speed" min="0" max="100" value="0" aria-label="Target Speed in RPM"></meter>
                 </div>
                 <div id="servo_control" class="servo_control">
-                    <div class="label">Arms <output id="servo_control_value">90°</output></div>
-                    <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Arms Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
+                    <div class="label">Whisker arm <output id="servo_control_value">90°</output></div>
+                    <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Whisker Arm Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
                         <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
                         <line id="control_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
                         <circle id="servo_handle" cx="100" cy="20" r="9"/>

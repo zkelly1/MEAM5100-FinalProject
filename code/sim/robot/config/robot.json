@@ -1,6 +1,6 @@
 {
   "units": "meters, kilograms, radians, seconds",
-  "model_status": "provisional; not extracted from SolidWorks assembly",
+  "model_status": "Dimensioned approximation of latest scoop/lift + whisker architecture; not a SolidWorks mesh export",
   "documented": {
     "wheel_radius": 0.035,
     "wheel_width": 0.008,
@@ -15,7 +15,7 @@
     "body_width": 0.18,
     "plate_thickness": 0.003,
     "plate_center_height": 0.04064,
-    "body_mass": 1.08,
+    "body_mass": 0.9,
     "wheel_mass": 0.05,
     "caster_mass": 0.02,
     "caster_radius": 0.0127,
@@ -37,7 +37,13 @@
       -0.5,
       0.001
     ],
-    "motor_free_speed_rpm": 220
+    "motor_free_speed_rpm": 220,
+    "beacon_receiver_position": [
+      0.084,
+      0,
+      0.09525
+    ],
+    "beacon_receiver_aperture_degrees": 60
   },
   "firmware": {
     "max_rpm": 100,
@@ -49,7 +55,46 @@
     ]
   },
   "simulation_inputs": {
-    "stamina": 100,
-    "beacon": null
+    "stamina": 100
+  },
+  "servos": {
+    "scoop": {
+      "pivot": [
+        -0.055,
+        0,
+        0.105
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "zero_degrees": 0,
+      "scale": -0.5,
+      "min_position": -1.570796327,
+      "max_position": 0,
+      "max_velocity": 2.5,
+      "max_torque": 0.65,
+      "mass": 0.13
+    },
+    "swing": {
+      "pivot": [
+        -0.115,
+        0,
+        0.18
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "zero_degrees": 90,
+      "scale": 1,
+      "min_position": -1.570796327,
+      "max_position": 1.570796327,
+      "max_velocity": 4,
+      "max_torque": 0.12,
+      "mass": 0.05
+    }
   }
 }

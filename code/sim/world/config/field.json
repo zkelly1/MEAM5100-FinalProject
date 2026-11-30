@@ -37,6 +37,7 @@
     "obstacle_height": 3,
     "beacon_center": [72, 17],
     "beacon_mass_kg": 1.0,
+    "beacon_ir_range_m": 4.0,
     "obstacles": [
       {"name": "red_cylinder", "shape": "cylinder", "center": [14, 20], "color": [0.76, 0.24, 0.10]},
       {"name": "red_box", "shape": "box", "center": [38, 15], "color": [0.06, 0.48, 0.45]},

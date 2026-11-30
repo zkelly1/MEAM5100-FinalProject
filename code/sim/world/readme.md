@@ -7,12 +7,14 @@ Use the existing dashboard's state selector and controls with Demo Only off;
 enable Auto Refresh for live telemetry. The controller compiles and runs the
 original robot loop, states, motor/arm drivers and HTTP handlers. The controller prints the dashboard URL. See
 [the robot readme](../robot/readme.md) for model details and controller setup.
-There is no scoring logic or simulated IR communication. All assets are local.
+The beacon emits simulated IR, alternating 25 Hz and 662 Hz every 30 simulation
+seconds. There is no scoring logic. All assets are local.
 
 - `worlds/sportsball.wbt`: ready-to-open 3D world, with collision geometry.
 - `config/field.json`: dimensions, sample object placements, and provisional physics.
 - `generate_world.py`: generates the robot PROTO, combined world, and field plan.
 - `controllers/robot_io/robot_io.py`: launcher for the controller in `../robot/`.
+- `controllers/beacon_emitter/beacon_emitter.py`: alternating infrared beacon controller.
 - `previews/field_plan.svg`: dimensioned top-down map from the same field coordinates.
 - `previews/field_plan.png`: raster preview of that plan.
 - `previews/field_perspective.png`: screenshot from Webots.
@@ -55,7 +57,7 @@ were used instead of scaling the picture or its rounded centimeter equivalents.
 | Obstacles | Approximately 3 × 3 in | Box footprint 3 × 3 in; circular obstacle diameter 3 in |
 | Cubes | Approximately 2 × 2 × 2 in | Twelve movable rigid cubes |
 | Beacon | Diameter 6 in, height 4 in | Movable cylinder |
-| IR emitters | 3.75 in above floor (G8) | Visual markers on the beacon; no IR signal model |
+| IR emitters | 3.75 in above floor (G8) | Ring markers plus an omnidirectional Webots infrared emitter |
 
 The ramp angle is `atan(8.5 / 37.5) = 12.771 degrees`. Both ramps meet the
 platform without a step. The two high bins project into the open lane from the
@@ -130,7 +132,13 @@ kept explicit so they can be corrected after measuring the actual field.
 Physical solids have collision geometry; floor markings do not. Cubes, the beacon,
 and the robot have dynamic physics. The robot spawns near the south wall facing
 +x. Tire/field friction is provisionally 0.8 and rear-support/field friction 0.01.
-There are no `Receiver` or `Emitter` nodes. Dynamics use a 16 ms basic time step.
+The beacon has an infrared Emitter and the robot has a directional Receiver.
+The decoded signal alternates between 25 Hz and 662 Hz every 30 simulation seconds,
+starting with 25 Hz. Webots checks range, receiver direction, and intervening
+collision geometry. The provisional emission range is 4 m; details and limits are
+in [the robot readme](../robot/readme.md). Dynamics use a 2 ms basic time step
+to stabilize the robot's explicit torque/back-EMF plant. Idle linear/angular
+thresholds are zero so the chassis remains responsive to torque after resting.
 
 ## Verification
 
@@ -141,8 +149,20 @@ There are no `Receiver` or `Emitter` nodes. Dynamics use a 16 ms basic time step
 - Visually checked both ramps, platform, bins, walls, and sample object layout.
   Saved the simulator screenshot alongside the top-down plan.
 
-The combined world has been checked for reproducible generation and local robot/controller
-references; it has not yet been run in Webots.
+The combined world was run in Webots R2025a on Windows on November 30, 2026.
+The controller started without console errors, and the dashboard exercised live
+drive, turn, stop/watchdog, arm command telemetry, and navigation planning.
+See the robot readme for Windows dependencies, physics fixes and remaining
+model limitations.
 
 The simulator on this Mac disables shadows and several rendering effects for its
 Apple GPU. That affects the preview's appearance, not the encoded dimensions.
+
+## Rendering
+
+The generator creates a small local plywood grain texture (deterministic PNG,
+no external assets), contrasting PBR robot materials, a shadow-casting key light,
+a fill light and a visual-only studio ground. Viewpoint ambient occlusion uses a
+0.15 m radius. Collision geometry remains independent of the texture and backdrop.
+Webots graphics preferences can further control anti-aliasing, shadows and ambient
+occlusion quality; performance depends on the GPU. Regeneration preserves this styling.

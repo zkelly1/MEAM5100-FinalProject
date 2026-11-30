@@ -2,7 +2,9 @@
 import copy
 import importlib.util
 import json
+import math
 from pathlib import Path
+import re
 import sys
 import tempfile
 import threading
@@ -69,6 +71,15 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(self.get()['motor']['leftRequestedRPM'], 0)
         self.assertEqual(self.tick()['left_duty'], 0)
 
+    def test_independent_servo_outputs_follow_firmware(self):
+        cmd = command(left=0, right=0)
+        cmd['arms']['scoop'] = {'angleDegrees': 150}
+        self.post(cmd)
+        self.assertEqual(self.tick(ticks=3)['servo_degrees'], {'swing': 60, 'scoop': 150})
+        cmd['arms'] = {'swing': {'angleDegrees': 25}, 'scoop': {}}
+        self.post(cmd)
+        self.assertEqual(self.tick(ticks=3)['servo_degrees'], {'swing': 25, 'scoop': 150})
+
     def test_all_states_use_real_status_and_navigation_path(self):
         for state in (2, 3, 0):
             self.post(command(state))
@@ -86,14 +97,16 @@ class FirmwareTests(unittest.TestCase):
         self.post(command(4))
         self.tick(ticks=10)
         self.assertEqual(self.get()['state']['status'], 'Sweeping')
-        self.post(command(5))
-        self.assertEqual(self.get()['state']['status'], 'FindingBeacon')
-        self.inputs['beacon'] = {'raw_25hz': 25, 'clamped_25hz': 25}
-        self.tick()
-        data = self.get()
-        self.assertEqual(data['state']['current_state_idx'], 0)
-        self.assertEqual(data['state']['previous_state_idx'], 5)
-        self.assertEqual(data['state']['status'], 'BeaconFound')
+        for frequency in (25, 662):
+            self.inputs['beacon'] = None
+            self.post(command(5))
+            self.assertEqual(self.get()['state']['status'], 'FindingBeacon')
+            self.inputs['beacon'] = {f'raw_{frequency}hz': frequency, f'clamped_{frequency}hz': frequency}
+            self.tick()
+            data = self.get()
+            self.assertEqual(data['state']['current_state_idx'], 0)
+            self.assertEqual(data['state']['previous_state_idx'], 5)
+            self.assertEqual(data['state']['status'], 'BeaconFound')
 
     def test_stamina_and_invalid_sensor_readings(self):
         self.post(command())
@@ -123,6 +136,28 @@ class FirmwareTests(unittest.TestCase):
 
 
 class WebotsAdapterTests(unittest.TestCase):
+    def test_world_timestep_keeps_unloaded_motor_plant_stable(self):
+        # A wheel can lose ground contact. At the old 16 ms step, explicit
+        # back-EMF feedback alternated torque signs and ran away even at low PWM.
+        config = json.loads((ROOT/'config/robot.json').read_text())
+        world = (ROOT.parent/'world/worlds/sportsball.wbt').read_text()
+        dt = float(re.search(r'basicTimeStep\s+(\d+(?:\.\d+)?)', world)[1])/1000
+        inertia = config['assumed']['wheel_mass']*config['documented']['wheel_radius']**2/2
+        free_speed = config['assumed']['motor_free_speed_rpm']*math.pi/30
+        stall = config['assumed']['motor_max_torque']
+        spec = importlib.util.spec_from_file_location('robot_io_plant', ROOT/'controllers/robot_io/robot_io.py')
+        module = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {'controller': SimpleNamespace(Robot=None)}):
+            spec.loader.exec_module(module)
+        for duty in (.15, .35, 1, -.35):
+            velocity = 0
+            target = duty*free_speed
+            for _ in range(100):
+                velocity += module.motor_torque(duty, velocity, stall, free_speed)*dt/inertia
+                self.assertGreaterEqual(velocity*target, 0)
+                self.assertLessEqual(abs(velocity), abs(target)+1e-9)
+            self.assertAlmostEqual(velocity, target, places=6)
+
     def test_controller_executes_shared_firmware_and_applies_torque(self):
         class Device:
             def __init__(self, name):
@@ -130,6 +165,10 @@ class WebotsAdapterTests(unittest.TestCase):
                 self.history = []
             def enable(self, period):
                 pass
+            def getQueueLength(self):
+                return 0
+            def setPosition(self, position):
+                self.angle = position
             def setTorque(self, torque):
                 self.torque = torque
                 self.history.append(torque)
@@ -176,6 +215,8 @@ class WebotsAdapterTests(unittest.TestCase):
         self.assertLess(min(robot.devices['left_motor'].history), 0)
         self.assertGreater(max(robot.devices['right_motor'].history), 0)
         self.assertEqual(robot.devices['left_motor'].history[-1], 0)
+        self.assertAlmostEqual(robot.devices['scoop_servo'].angle, -math.pi/4)
+        self.assertAlmostEqual(robot.devices['swing_servo'].angle, 0)
 
 
 class HttpTests(unittest.TestCase):
