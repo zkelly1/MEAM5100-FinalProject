@@ -50,7 +50,7 @@ ArmsReading readArms()
         }
 
         // The combined reading is valid only if both arm readings are valid.
-        reading.valid = reading.swing.valid && reading.scoop.valid;
+        reading.all_readings_valid = reading.swing.valid && reading.scoop.valid;
         reading.last_update_ms = millis();
 
         // Advance the interval even when the arms are disconnected.

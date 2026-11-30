@@ -99,7 +99,7 @@ DistanceReading readDistance()
         }
 
         // The combined reading is valid only if both sensor readings are valid.
-        reading.valid = reading.front.valid && reading.right.valid;
+        reading.all_readings_valid = reading.front.valid && reading.right.valid;
         reading.last_update_ms = millis();
 
         // Advance the interval even when the sensors are disconnected.

@@ -22,6 +22,7 @@ struct StaminaReading;
 struct BeaconReading;
 struct MotorReading;
 struct ArmsReading;
+struct DistanceReading;
 
 BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
                      const PositionReading &position,
@@ -29,6 +30,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
+                     const DistanceReading &distance,
                      bool called_as_substate = false);
 
 

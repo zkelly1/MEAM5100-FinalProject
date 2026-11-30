@@ -117,7 +117,7 @@ void loop()
            // DONE
         */
         case RobotState::ManualControl: {
-            manual_control(webInput, position, stamina, beacon, motor, arms);
+            manual_control(webInput, position, stamina, beacon, motor, arms, distance);
             break;
         }
 
@@ -126,7 +126,7 @@ void loop()
             // TODO
         */
         case RobotState::AutonomousNavigate: {
-            const NavigationStatus status = autonomous_navigate(webInput, position, stamina, beacon, motor, arms);
+            const NavigationStatus status = autonomous_navigate(webInput, position, stamina, beacon, motor, arms, distance);
             ROBOT_STATUS = NAVIGATION_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
@@ -136,7 +136,8 @@ void loop()
             // TODO
         */
         case RobotState::AutonomousWallFollow: {
-            autonomous_wall_follow(webInput, position, stamina, beacon, motor, arms);
+            const WallFollowStatus status = autonomous_wall_follow(webInput, position, stamina, beacon, motor, arms, distance);
+            ROBOT_STATUS = WALL_FOLLOW_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -146,7 +147,7 @@ void loop()
             // TODO
         */
         case RobotState::AutonomousGoal: {
-            autonomous_goal(webInput, position, stamina, beacon, motor, arms);
+            autonomous_goal(webInput, position, stamina, beacon, motor, arms, distance);
             break;
         }
 
@@ -155,7 +156,7 @@ void loop()
             // TODO
         */
         case RobotState::AutonomousFindBeacon: {
-            const BeaconSearchStatus status = autonomous_find_beacon(webInput, position, stamina, beacon, motor, arms);
+            const BeaconSearchStatus status = autonomous_find_beacon(webInput, position, stamina, beacon, motor, arms, distance);
             ROBOT_STATUS = BEACON_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
@@ -169,7 +170,7 @@ void loop()
         case RobotState::AutonomousTurnToBeacon: {
             // Turn until we find the beacon, then stop
             // and go back to manual control
-            const BeaconDetectionStatus status = autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor, arms);
+            const BeaconDetectionStatus status = autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor, arms, distance);
             ROBOT_STATUS = BEACON_DETECTION_STATUS_STRS[static_cast<uint8_t>(status)];
 
             break;

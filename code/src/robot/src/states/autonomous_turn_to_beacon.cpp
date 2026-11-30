@@ -26,6 +26,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
+                     const DistanceReading &distance,
                      const bool called_as_substate)
 {
     // Default to stopped while waiting for heading, or after finishing a scan.
@@ -34,7 +35,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
 
     // First, we need heading measurements before we do any of this, 
     // so just skip if we don't have heading measurements
-    if (position.both_positions_valid && std::isfinite(position.heading)) {
+    if (position.all_readings_valid && std::isfinite(position.heading)) {
 
         // If we are finding the beacon (e.g. haven't completed a 360 degree turn / not found it yet)
         if (detectionStatus == FindingBeacon) {

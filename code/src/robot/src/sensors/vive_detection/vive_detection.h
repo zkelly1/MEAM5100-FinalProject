@@ -28,7 +28,7 @@ struct PositionReading {
     // and the back
     ViveReading front;
     ViveReading back;
-    bool both_positions_valid = false;
+    bool all_readings_valid = false;
     
     // Heading in degrees (-180 to 180) in the raw Vive frame, measured from +X.
     float heading = NAN;

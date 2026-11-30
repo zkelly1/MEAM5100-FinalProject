@@ -7,7 +7,9 @@ void manual_control(const WebReading &webInput,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
-                     const ArmsReading &arms)
+                     const ArmsReading &arms,
+                     const DistanceReading &distance,
+                     const bool called_as_substate)
 {
     // Manual tasks: score cubes, drive the ramp, read a beacon, and tackle the TA bot.
     MotorInput motorInput{};

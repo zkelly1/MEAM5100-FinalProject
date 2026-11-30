@@ -185,7 +185,7 @@ GPIO 21 remains reserved. `ROBOT_DISTANCE_IS_CONNECTED` controls setup and reads
 
 `setupDistance()` starts continuous measurements. `readDistance()` polls every
 50 ms and returns cached data between polls. Each `TimeOfFlightReading` contains
-`distance_mm`, `valid`, and `last_update_ms`; `DistanceReading.valid` requires both
+`distance_mm`, `valid`, and `last_update_ms`; `DistanceReading.all_readings_valid` requires both
 sensors to be valid. Unready, failed, and rejected measurements return invalid
 readings with distance zero. The loop polls this driver and reports `distance.front` and `distance.right`
 in millimeters through GET /state, using null for invalid readings. State behavior

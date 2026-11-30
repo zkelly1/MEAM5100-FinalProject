@@ -52,7 +52,7 @@ struct ArmsReading {
     // Keep a reading for each of our arms.
     ArmReading swing;
     ArmReading scoop;
-    bool valid = false;
+    bool all_readings_valid = false;
 
     // Time of the latest combined read attempt, including invalid readings.
     uint32_t last_update_ms = 0;

@@ -29,6 +29,7 @@ struct StaminaReading;
 struct BeaconReading;
 struct MotorReading;
 struct ArmsReading;
+struct DistanceReading;
 
 BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const PositionReading &position,
@@ -36,4 +37,5 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
+                     const DistanceReading &distance,
                      bool called_as_substate = false);

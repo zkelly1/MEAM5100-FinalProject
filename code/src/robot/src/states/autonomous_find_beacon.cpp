@@ -32,6 +32,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
+                     const DistanceReading &distance,
                      const bool called_as_substate)
 {
    
@@ -58,7 +59,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             navigationCommand.valid = true;
             navigationCommand.goalPosXY = nextNavPoint;
             const NavigationStatus navStatus = autonomous_navigate(
-                navigationCommand, position, stamina, beacon, motor, arms, true);
+                navigationCommand, position, stamina, beacon, motor, arms, distance, true);
 
             // If the navigation couldn't find a path to a waypoint, we need to throw an error
             if (navStatus == NavigationStatus::NoPathFound) {
@@ -81,7 +82,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             // Otherwise, we've now arrived at the location
             // let's do a rotation to see if we can find it
             const BeaconDetectionStatus beaconStatus = autonomous_turn_to_beacon(
-                webInput, position, stamina, beacon, motor, arms, true);
+                webInput, position, stamina, beacon, motor, arms, distance, true);
 
             // If we found the beacon, we can immediately just stop
             if (beaconStatus == BeaconFound) {

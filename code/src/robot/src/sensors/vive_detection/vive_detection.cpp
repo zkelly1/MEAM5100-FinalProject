@@ -119,8 +119,8 @@ PositionReading readPosition()
 
         // Get the heading of the sensor if both positions are valid, otherwise
         // mark it as NAN
-        reading.both_positions_valid = reading.front.valid && reading.back.valid;
-        if (reading.both_positions_valid) {
+        reading.all_readings_valid = reading.front.valid && reading.back.valid;
+        if (reading.all_readings_valid) {
             reading.heading = calculate_heading(reading.front, reading.back);
         } else {
             reading.heading = NAN;

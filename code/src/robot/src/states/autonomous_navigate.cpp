@@ -69,6 +69,7 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
+                     const DistanceReading &distance,
                      const bool called_as_substate)
 {
     // Keep the motors stopped while we work on planning only.

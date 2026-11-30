@@ -31,7 +31,7 @@ struct DistanceReading {
     // The front sensor uses XSHUT 40, and the right sensor uses XSHUT 41.
     TimeOfFlightReading front;
     TimeOfFlightReading right;
-    bool valid = false;
+    bool all_readings_valid = false;
 
     // Time of the latest combined read attempt, including invalid readings.
     uint32_t last_update_ms = 0;

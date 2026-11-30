@@ -170,7 +170,7 @@ static void sendState()
         response["vive"]["vive_back_position_x_y"][1] = stateSnapshot.position.back.y;
     }
     response["vive"]["heading"] = nullptr;
-    if (stateSnapshot.position.both_positions_valid && isfinite(stateSnapshot.position.heading)) {
+    if (stateSnapshot.position.all_readings_valid && isfinite(stateSnapshot.position.heading)) {
         response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
