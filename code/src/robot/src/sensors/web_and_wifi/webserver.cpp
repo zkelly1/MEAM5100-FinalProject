@@ -176,11 +176,13 @@ static void sendState()
 
     // Distance: report the front and right sensors separately, in millimeters.
     response["distance"]["front"] = nullptr;
-    if (stateSnapshot.distance.front.valid) {
+    if (stateSnapshot.distance.front.valid &&
+        stateSnapshot.distance.front.status == TimeOfFlightStatus::WallDetected) {
         response["distance"]["front"] = stateSnapshot.distance.front.distance_mm;
     }
     response["distance"]["right"] = nullptr;
-    if (stateSnapshot.distance.right.valid) {
+    if (stateSnapshot.distance.right.valid &&
+        stateSnapshot.distance.right.status == TimeOfFlightStatus::WallDetected) {
         response["distance"]["right"] = stateSnapshot.distance.right.distance_mm;
     }
 

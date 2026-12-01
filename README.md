@@ -37,7 +37,7 @@ The complete project uses these tools:
   ESP32-S3 build; confirm the actual board and USB port before uploading.
 * Python 3 for the controller HTTP server and field generator. Both use only
   the standard library; no pip packages are required.
-* **Webots R2025a** for `code/sim/world/worlds/sportsball.wbt`.
+* **Webots R2025a** for `code/sim/world/worlds/full_game_map.wbt`.
 * MiKTeX with XeLaTeX for the report, which uses Windows fonts. From
   `submission`, run `xelatex -interaction=nonstopmode -halt-on-error report.tex`.
   MiKTeX can install missing LaTeX packages on demand.
@@ -109,7 +109,11 @@ update `ROBOT_ADDRESS` in [`index.html`](code/src/desktop_controller/index.html)
 
 ### Running in Webots
 
-Open [`sportsball.wbt`](code/sim/world/worlds/sportsball.wbt) in Webots R2025a
+Two maps are available: `full_game_map.wbt` contains the complete game course;
+[`wall_following_map.wbt`](code/sim/world/worlds/wall_following_map.wbt) is the
+empty enclosure for isolated wall-following laps.
+
+Open [`full_game_map.wbt`](code/sim/world/worlds/full_game_map.wbt) in Webots R2025a
 and run in real-time mode. The robot controller builds the shared firmware and
 serves the web control at [127.0.0.1:8080/?sim=1](http://127.0.0.1:8080/?sim=1).
 No separate HTTP server is needed. Keep **Demo Only off** and enable **Auto

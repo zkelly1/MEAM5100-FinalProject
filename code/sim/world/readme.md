@@ -1,6 +1,6 @@
 # SportsBall field
 
-Open `worlds/sportsball.wbt` in **Webots R2025a** using File → Open World.
+Open `worlds/full_game_map.wbt` in **Webots R2025a** using File → Open World.
 The world contains the field, game pieces, and Team12 robot. Run the simulation
 at real-time speed, then open **http://127.0.0.1:8080/?sim=1** in your browser.
 Use the existing dashboard's state selector and controls with Demo Only off;
@@ -10,7 +10,9 @@ original robot loop, states, motor/arm drivers and HTTP handlers. The controller
 The beacon emits simulated IR, alternating 25 Hz and 662 Hz every 30 simulation
 seconds. There is no scoring logic. All assets are local.
 
-- `worlds/sportsball.wbt`: ready-to-open 3D world, with collision geometry.
+- `worlds/full_game_map.wbt`: complete game course, including ramps, goals, obstacles, beacon, cubes, and robot.
+- `worlds/wall_following_map.wbt`: flat enclosure with four continuous walls and the same robot/firmware.
+- `generate_wall_following_map.py`: derives the enclosure test from the full map's floor, walls, and contact settings.
 - `config/field.json`: dimensions, sample object placements, and provisional physics.
 - `generate_world.py`: generates the robot PROTO, combined world, and field plan.
 - `controllers/robot_io/robot_io.py`: launcher for the controller in `../robot/`.
@@ -166,3 +168,9 @@ a fill light and a visual-only studio ground. Viewpoint ambient occlusion uses a
 0.15 m radius. Collision geometry remains independent of the texture and backdrop.
 Webots graphics preferences can further control anti-aliasing, shadows and ambient
 occlusion quality; performance depends on the GPU. Regeneration preserves this styling.
+
+After regenerating the full map, regenerate the enclosure with:
+
+```sh
+python3 code/sim/world/generate_wall_following_map.py
+```

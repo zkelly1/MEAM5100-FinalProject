@@ -29,14 +29,15 @@ const int RIGHT_LEDC_CHANNEL = 2;
 const int LEDC_RESOLUTION_BITS = 10;
 const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 
+// Apply to BOTH driver inputs for dynamic braking.
+#define MOTOR_BRAKE LEDC_RESOLUTION
+
 // Speed and duty limits for normal PI control.
 const int MAX_WHEEL_SPEED_RPM = 100;
 const int MAX_MOTOR_DUTY_PERCENT = 100;
 
-// Baseline overcomes motor friction; PI trims it to match the requested speed.
-constexpr int MIN_MOTOR_DUTY_PERCENT = 15;
-constexpr float MOTOR_DUTY_PER_RPM = 0.5f;
-constexpr float MOTOR_INTEGRAL_LIMIT_PERCENT = 15.0f;
+// PI supplies the full drive duty without feed-forward.
+constexpr float MOTOR_INTEGRAL_LIMIT_PERCENT = 100.0f;
 constexpr int MOTOR_DUTY_STEP_PERCENT = 4; // Per control update; stops bypass this.
 constexpr float MOTOR_SPEED_FILTER_ALPHA = 0.3f;
 

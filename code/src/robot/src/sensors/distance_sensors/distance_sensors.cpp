@@ -75,11 +75,22 @@ static void readSensor(Adafruit_VL53L0X &sensor, uint8_t address, TimeOfFlightRe
     const VL53L0X_Error readStatus = sensor.getRangingMeasurement(&measurement);
     const VL53L0X_Error clearStatus = sensor.clearInterruptMask();
 
-    // A range status of zero means the sensor accepted this distance measurement.
-    sensorReading.valid = readStatus == VL53L0X_ERROR_NONE &&
-                          clearStatus == VL53L0X_ERROR_NONE && measurement.RangeStatus == 0;
-    if (sensorReading.valid) {
-        sensorReading.distance_mm = measurement.RangeMilliMeter;
+    // Only use the result if reading and acknowledging it both succeeded.
+    if (readStatus == VL53L0X_ERROR_NONE && clearStatus == VL53L0X_ERROR_NONE) {
+        // Status 0: a surface was detected at a usable distance.
+        if (measurement.RangeStatus == 0) {
+            sensorReading.valid = true;
+            sensorReading.status = TimeOfFlightStatus::WallDetected;
+            sensorReading.distance_mm = measurement.RangeMilliMeter;
+    
+        // Status 2: the return signal was too weak. No usable distance.
+        // Accept this as "no wall detected," though a wall may still exist.
+        } else if (measurement.RangeStatus == 2) {
+            sensorReading.valid = true;
+            sensorReading.status = TimeOfFlightStatus::NoWallDetected;
+        }
+        
+        // Other statuses leave valid false
     }
     sensorReading.last_update_ms = millis();
 }

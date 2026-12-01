@@ -16,7 +16,8 @@ ROBOT = ROOT.parents[2] / 'src/robot'
 def build():
     candidates = [Path(os.environ['ARDUINOJSON_INCLUDE'])] if 'ARDUINOJSON_INCLUDE' in os.environ else [
         Path.home()/'Documents/Arduino/libraries/ArduinoJson/src',
-        Path.home()/'Arduino/libraries/ArduinoJson/src']
+        Path.home()/'Arduino/libraries/ArduinoJson/src',
+        ROOT/'build/deps/ArduinoJson/src']
     include = next((p for p in candidates if (p/'ArduinoJson.h').is_file()), None)
     if include is None:
         raise RuntimeError('Install ArduinoJson 7, or set ARDUINOJSON_INCLUDE to its src directory.')

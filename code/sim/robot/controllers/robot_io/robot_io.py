@@ -15,12 +15,20 @@ from dashboard_bridge import Exchange, start_server
 from native import Firmware
 
 
-def motor_torque(duty, velocity, stall_torque, free_speed):
+def motor_torque(duty, velocity, stall_torque, free_speed, brake=False):
     # Provisional DC motor plant; firmware motor.cpp owns the PI/PWM commands.
-    if duty == 0:
+    if duty == 0 and not brake:
         return 0.0  # Coast when both H-bridge inputs are low.
     torque = stall_torque*(duty-velocity/free_speed)
     return max(-stall_torque, min(stall_torque, torque))
+
+
+def distance_sample(value, maximum_mm):
+    if not math.isfinite(value) or value < 0:
+        return None  # Missing or failed sensor sample.
+    if value >= maximum_mm:
+        return {"status": "NoWallDetected"}
+    return round(value)
 
 
 def main():
@@ -75,7 +83,7 @@ def main():
             if now >= period/1000:
                 for side, sensor in sensors.items():
                     value = sensor.getValue()
-                    inputs['distance'][side] = round(value) if math.isfinite(value) and 0 <= value < config['assumed']['sensor_max_range']*1000 else None
+                    inputs['distance'][side] = distance_sample(value, config['assumed']['sensor_max_range']*1000)
             position, yaw = gps.getValues(), attitude.getRollPitchYaw()[2]
             def vive_point(offset):
                 x, y = position[0]+offset*math.cos(yaw), position[1]+offset*math.sin(yaw)
@@ -101,7 +109,7 @@ def main():
             calibration = result['encoder_edges_per_turn']
             for i, (motor, side) in enumerate(zip(motors, ('left', 'right'))):
                 motor.setTorque(motor_torque(result[side+'_duty'], deltas[i]/(step/1000),
-                                            config['assumed']['motor_max_torque'], free_speed))
+                                            config['assumed']['motor_max_torque'], free_speed, result.get(side+'_brake', False)))
     finally:
         for motor in motors:
             motor.setTorque(0)

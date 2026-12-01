@@ -63,8 +63,15 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     position.heading = position.all_readings_valid ? data["vive"]["heading"].as<float>() : NAN;
     position.last_update_ms = now_ms;
     auto fill_distance = [&](TimeOfFlightReading& reading, const char* name) {
-        reading.valid = data["distance"][name].is<uint16_t>();
-        reading.distance_mm = reading.valid ? data["distance"][name].as<uint16_t>() : 0;
+        const auto sample = data["distance"][name];
+        const bool detected = sample.is<uint16_t>();
+        const bool noWall = sample.is<JsonObject>() &&
+                            sample["status"].is<const char*>() &&
+                            std::string(sample["status"].as<const char*>()) == "NoWallDetected";
+        reading.valid = detected || noWall;
+        reading.distance_mm = detected ? sample.as<uint16_t>() : 0;
+        reading.status = detected ? TimeOfFlightStatus::WallDetected
+                                 : TimeOfFlightStatus::NoWallDetected;
         reading.last_update_ms = now_ms;
     };
     fill_distance(distance.front, "front"); fill_distance(distance.right, "right");
@@ -96,6 +103,8 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     out["http_body"] = sim_http::response;
     out["left_duty"] = (static_cast<double>(pwm[LEFT_MOTOR_A]) - pwm[LEFT_MOTOR_B]) / LEDC_RESOLUTION;
     out["right_duty"] = (static_cast<double>(pwm[RIGHT_MOTOR_A]) - pwm[RIGHT_MOTOR_B]) / LEDC_RESOLUTION;
+    out["left_brake"] = pwm[LEFT_MOTOR_A] == MOTOR_BRAKE && pwm[LEFT_MOTOR_B] == MOTOR_BRAKE;
+    out["right_brake"] = pwm[RIGHT_MOTOR_A] == MOTOR_BRAKE && pwm[RIGHT_MOTOR_B] == MOTOR_BRAKE;
     const auto arms = readArms();
     if (arms.swing.valid) out["servo_degrees"]["swing"] = arms.swing.requestedAngleDegrees;
     if (arms.scoop.valid) out["servo_degrees"]["scoop"] = arms.scoop.requestedAngleDegrees;

@@ -69,6 +69,12 @@ void manuallyChangeState(const WebReading &webInput)
             break;
         }
 
+        // Start wall following with a fresh status, position poll, and turn timer.
+        case RobotState::AutonomousWallFollow: {
+            resetWallFollow();
+            break;
+        }
+
         default: {
             break;
         }

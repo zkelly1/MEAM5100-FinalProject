@@ -193,14 +193,12 @@ static float calculateMotorDuty(MotorInfo &motor, float elapsedSeconds)
     // Multiplying by seconds makes this account for the actual update interval.
     motor.motorIntegral += error * elapsedSeconds;
 
-    // Allow positive and negative corrections around the target-based baseline.
+    // Limit the accumulated PI correction to the available duty range.
     const float maxIntegral = MOTOR_INTEGRAL_LIMIT_PERCENT / Ki;
     motor.motorIntegral = constrain(motor.motorIntegral, -maxIntegral, maxIntegral);
-    const float baseline = MIN_MOTOR_DUTY_PERCENT
-        + MOTOR_DUTY_PER_RPM * fabsf(motor.motorTargetRPM);
-    float requestedDuty = baseline + Kp * error + Ki * motor.motorIntegral;
+    float requestedDuty = Kp * error + Ki * motor.motorIntegral;
     requestedDuty = constrain(requestedDuty,
-        float(MIN_MOTOR_DUTY_PERCENT), float(MAX_MOTOR_DUTY_PERCENT));
+        0.0f, float(MAX_MOTOR_DUTY_PERCENT));
 
     return requestedDuty;
 }
@@ -253,23 +251,32 @@ static void updateWheelFeedback(MotorInfo &motor, float elapsedSeconds)
         motor.motorPreviousDuty - MOTOR_DUTY_STEP_PERCENT,
         motor.motorPreviousDuty + MOTOR_DUTY_STEP_PERCENT);
     motor.motorDuty = constrain(motor.motorDuty,
-        MIN_MOTOR_DUTY_PERCENT, MAX_MOTOR_DUTY_PERCENT);
+        0, MAX_MOTOR_DUTY_PERCENT);
 }
 
 // Apply the wheel output, including stop, reversal delay, and startup boost.
 static void applyMotorOutput(MotorInfo &motor)
 {
-    // A zero target means stop and return without applying motor power.
+    // Brake at zero RPM so a stopped wheel does not roll through a turn.
     if (motor.motorTargetRPM == 0) {
         motor.motorRunStarted = false;
 
         // Only record a new stop time when the duty changes from nonzero to zero.
         if (motor.motorPreviousDuty != 0) {
-            ledcWrite(motor.motorPinA, MOTOR_STOP);
-            ledcWrite(motor.motorPinB, MOTOR_STOP);
             motor.motorPreviousDuty = 0;
             motor.motorStopTime = millis();
         }
+
+        // The driver uses both inputs to decide what to do:
+        // A LOW,  B LOW  -> coast
+        // A HIGH, B LOW  -> drive in one direction
+        // A LOW,  B HIGH -> drive in the other direction
+        // A HIGH, B HIGH -> brake
+        // So, let's set both inputs HIGH. This connects both motor terminals
+        // to LOW inside the driver. The spinning motor generates a current
+        // that resists its rotation, giving us dynamic braking.
+        ledcWrite(motor.motorPinA, MOTOR_BRAKE);
+        ledcWrite(motor.motorPinB, MOTOR_BRAKE);
 
         motor.motorDuty = 0;
 
@@ -302,6 +309,10 @@ static void applyMotorOutput(MotorInfo &motor)
         // Clear accumulated error before driving in the new direction.
         motor.motorIntegral = 0;
 
+        // Release any previous stop brake during the reversal delay.
+        ledcWrite(motor.motorPinA, MOTOR_STOP);
+        ledcWrite(motor.motorPinB, MOTOR_STOP);
+
         // Let the main loop continue while we wait for the reversal delay.
         if (millis() - motor.motorStopTime < MOTOR_REVERSE_DELAY_MS) {
             return;
@@ -326,6 +337,17 @@ static void applyMotorOutput(MotorInfo &motor)
         outputDuty = MOTOR_STARTUP_BOOST_DUTY_PERCENT;
     } else {
         outputDuty = motor.motorDuty;
+    }
+
+    // If PI asks for no power, brake instead of letting the faster wheel pull us along.
+    if (outputDuty == 0) {
+        ledcWrite(motor.motorPinA, MOTOR_BRAKE);
+        ledcWrite(motor.motorPinB, MOTOR_BRAKE);
+        if (motor.motorPreviousDuty != 0) {
+            motor.motorStopTime = millis();
+        }
+        motor.motorPreviousDuty = 0;
+        return;
     }
 
     // Account for the wiring polarity to decide which driver input to power.

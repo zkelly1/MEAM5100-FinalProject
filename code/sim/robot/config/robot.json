@@ -37,7 +37,17 @@
       0,
       0.09525
     ],
-    "beacon_receiver_aperture_degrees": 60
+    "beacon_receiver_aperture_degrees": 60,
+    "body_center_of_mass": [
+      -0.035,
+      0,
+      0.085
+    ],
+    "body_inertia": [
+      0.002,
+      0.004,
+      0.004
+    ]
   },
   "firmware": {
     "max_rpm": 100,
@@ -199,8 +209,10 @@
       "Firmware 90 degrees corresponds to the exported kicker pose; travel limits are provisional.",
       "Caster visual is CAD; low-friction spherical contact approximates its multidirectional rollers.",
       "Four CAD ToF packages are visible; existing firmware still uses only front/right channels.",
-      "Upper 9g servo, side-sweeping arm and gray standoffs are fitted supplemental geometry, clearly separate from STEP-derived parts."
-    ]
+      "Upper 9g servo, side-sweeping arm and gray standoffs are fitted supplemental geometry, clearly separate from STEP-derived parts.",
+      "Collision envelopes use one CAD-aligned box per structural part to stabilize contacts; holes and concavities are not represented. Visual CAD remains intact."
+    ],
+    "collision_model": "boxes"
   },
   "supplemental_hardware": {
     "status": "Fitted approximations, absent from STEP; added at user request. Support centers match CAD holes; servo shaft offset and arm dimensions require physical confirmation.",

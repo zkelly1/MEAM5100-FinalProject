@@ -68,7 +68,20 @@ class CadGeometryTests(unittest.TestCase):
             data=(ROOT/'meshes/collision'/filename).read_bytes()
             self.assertEqual(len(data),84+50*struct.unpack_from('<I',data,80)[0])
             self.assertEqual(Counter(data[i:i+50] for i in range(84,len(data),50)),expected)
-            self.assertIn('../meshes/collision/'+filename,proto)
+            self.assertNotIn('../meshes/collision/'+filename,proto)
+        self.assertEqual(self.config['cad']['collision_model'], 'boxes')
+
+    def test_chassis_mass_properties_are_independent_of_collision_envelopes(self):
+        assumed = self.config['assumed']
+        x, y, z = assumed['body_center_of_mass']
+        self.assertLess(x, 0)  # Behind the axle, towards the rear support.
+        self.assertGreater(x, self.config['cad']['caster']['pivot'][0])
+        self.assertGreater(z, 0)
+        inertia = assumed['body_inertia']
+        self.assertTrue(all(i > 0 for i in inertia))
+        self.assertLessEqual(max(inertia), sum(inertia)-max(inertia))
+        proto = (ROOT/'protos/Team12Robot.proto').read_text()
+        self.assertIn('centerOfMass [ -0.035 0 0.085 ]', proto)
 
     def test_kicker_axis_matches_cad_and_upper_axis_is_horizontal_sweep(self):
         scoop = self.config['servos']['scoop']

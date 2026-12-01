@@ -48,11 +48,16 @@ def generate():
             records=b''.join((ROOT/'meshes/cad'/m['file']).read_bytes()[84:] for m in parts[i]['meshes'])
             filename=f'part_{i:02d}.stl'
             (directory/filename).write_bytes(b'Team12 closed CAD collision'.ljust(80,b'\0')+struct.pack('<I',len(records)//50)+records)
-            result.append(f'Mesh {{ url [ "../meshes/collision/{filename}" ] }}')
+            # Primitive collision envelopes avoid dense triangle contact manifolds.
+            # Keep the original mesh archive and detailed visual geometry.
+            if cad.get('collision_model') == 'boxes':
+                result.append(box_bound(i))
+            else:
+                result.append(f'Mesh {{ url [ "../meshes/collision/{filename}" ] }}')
         return ' '.join(result)
-    def box_bound(i):
+    def box_bound(i, offset=(0, 0, 0)):
         lo,hi=parts[i]['bbox_m']
-        return f'Pose {{ translation {vec((x+y)/2 for x,y in zip(lo,hi))} children [ Box {{ size {vec(y-x for x,y in zip(lo,hi))} }} ] }}'
+        return f'Pose {{ translation {vec((x+y)/2-o for x,y,o in zip(lo,hi,offset))} children [ Box {{ size {vec(y-x for x,y in zip(lo,hi))} }} ] }}'
     children.append(visuals(groups['body']))
     hardware_visuals,hardware_bounds=fixed_hardware(c)
     children.append(hardware_visuals)
@@ -88,7 +93,10 @@ def generate():
         visible=visuals(ids)
         collision=''
         if ids:
-            collision=f'boundingObject Pose {{ translation {vec(-x for x in pivot)} children [ {mesh_bounds(cad["servo_collision_parts"][name])} ] }}'
+            if cad.get('collision_model') == 'boxes':
+                collision='boundingObject Group { children [ '+ ' '.join(box_bound(i, pivot) for i in cad['servo_collision_parts'][name])+' ] }'
+            else:
+                collision=f'boundingObject Pose {{ translation {vec(-x for x in pivot)} children [ {mesh_bounds(cad["servo_collision_parts"][name])} ] }}'
         extra_visual = ''
         if name == 'swing':
             extra_visual,arm_bounds=swing_arm(c)
@@ -139,7 +147,7 @@ PROTO Team12Robot [
 '''+ '\n'.join(children)+f'''
     ]
     boundingObject Group {{ children [ {collision} ] }}
-    physics Physics {{ density -1 mass {a['body_mass']} }}
+    physics Physics {{ density -1 mass {a['body_mass']} centerOfMass [ {vec(a['body_center_of_mass'])} ] inertiaMatrix [ {vec(a['body_inertia'])}, 0 0 0 ] }}
   }}
 }}
 '''

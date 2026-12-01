@@ -1,6 +1,6 @@
 # Team12 CAD robot
 
-Open `../world/worlds/sportsball.wbt` in Webots R2025a and press **Play** in
+Open `../world/worlds/full_game_map.wbt` in Webots R2025a and press **Play** in
 real-time mode. The controller prints a local dashboard URL:
 
 **http://127.0.0.1:8080/?sim=1**
@@ -15,7 +15,9 @@ Python 3.9+ must be configured as Webots' Python command. A C++17 compiler and
 ArduinoJson 7 are required. The build automatically finds ArduinoJson in
 `~/Documents/Arduino/libraries/ArduinoJson/src` or
 `~/Arduino/libraries/ArduinoJson/src`; alternatively set `ARDUINOJSON_INCLUDE` to
-its `src` directory. Set `CXX` to select another compiler. macOS, Linux, and
+its `src` directory. A local ignored fallback can also live at
+`firmware/build/deps/ArduinoJson/src` (this machine has ArduinoJson 7.4.2 there).
+Set `CXX` to select another compiler. macOS, Linux, and
 64-bit Windows native builds are supported. Windows uses MinGW-w64 (included
 with Webots); the build searches PATH, `WEBOTS_HOME`, the standard per-user and
 Program Files Webots locations, then Qt's `C:/Qt/Tools/mingw*/bin` directories.
@@ -67,7 +69,7 @@ python3 code/sim/world/generate_world.py
 ```
 
 The world generator regenerates the robot PROTO, adds its contact properties,
-and spawns it in `../world/worlds/sportsball.wbt`. There is only one world.
+and spawns it in `../world/worlds/full_game_map.wbt`. A separate `wall_following_map.wbt` provides a flat perimeter regression circuit.
 `generate_robot.py` can also run independently to regenerate just the PROTO.
 Edit configuration or generators rather than generated assets.
 
@@ -96,11 +98,13 @@ remain ideal continuous measurements, not electrical interrupt signals).
 | `swing_servo`, `swing_position` | Upper horizontal-sweep joint and fitted supplemental arm |
 | `beacon_ir_receiver` | Forward-facing Webots infrared receiver for the field beacon |
 
-The distance controller samples at 50 ms, matching the requested firmware
-interval and a multiple of the world's 2 ms step. Values at the assumed
-2 m maximum are treated as invalid/out-of-range and reported as zero with
-`valid: false`; this cannot distinguish an object exactly at the maximum from
-no return. Both sensors must be valid for `all_readings_valid` to be true.
+The distance controller samples at 50 ms. Finite readings below the assumed
+2 m maximum become valid `WallDetected` readings. Readings at or above the
+maximum become valid `NoWallDetected` readings; their distance is unused.
+Missing, negative, or non-finite samples remain invalid and stop wall following.
+The native input format uses a number for a detected distance, an object
+`{"status": "NoWallDetected"}` for no return, and null for a sensor failure.
+The dashboard still displays null when there is no measured distance.
 The single-ray range model omits real VL53L0X field of view, noise, reflectivity,
 I2C failures, and initialization timing.
 
@@ -160,8 +164,14 @@ The website and physical firmware are unchanged.
 
 ## Collision geometry and dynamics assumptions
 
-Chassis/mount plate and kicker collisions use their imported meshes, preserving
-openings. Batteries and the servo case use CAD-aligned bounding boxes. Fine
+Chassis/mount plate and kicker collisions use CAD-aligned bounding boxes to
+avoid dense triangle contact manifolds that caused physics-step failures.
+These envelopes fill small holes and concavities; they are unsuitable for
+validating detailed kicker capture clearances. Original CAD visuals and archived
+collision meshes are retained. Batteries and the servo case also use boxes.
+Chassis center of mass and inertia are explicit provisional values in
+`assumed.body_center_of_mass` and `assumed.body_inertia`, independent of the
+collision envelopes. Their values require hardware measurement. Fine
 fasteners/electrical details are visual only. Tire contacts use cylinders and the
 multidirectional rear wheel uses a low-friction sphere at its CAD center; its
 individual rollers are not simulated. Body self-collision remains disabled.
@@ -173,7 +183,9 @@ The thin upper arm uses a provisional explicit inertia (including output-shaft i
 to avoid Webots' thin-body solver edge case. These values still need physical calibration.
 Wheel torque is capped at 0.196 N m. The original firmware PI loop produces PWM;
 the provisional DC motor plant applies `stall_torque * (duty - velocity/free_speed)`
-with 220 RPM free speed, clamped to stall torque. Zero PWM coasts. Tire/field
+with 220 RPM free speed, clamped to stall torque. The adapter distinguishes
+coasting (both driver inputs low) from dynamic braking (both high). Zero-RPM
+commands and zero-duty PI corrections now brake; the brake torque opposes wheel velocity. Tire/field
 friction is 0.8 and rear support friction is 0.01. Traction, lifting capacity and
 ramp performance require hardware measurements before drawing conclusions.
 
@@ -226,9 +238,10 @@ Use real-time simulation for browser timing. Pausing freezes firmware time and
 physics; requests that time out while queued are discarded. A previously accepted
 motor command follows the original simulation-time watchdog on resume.
 
-All state selections are enabled. Existing TODOs remain TODOs: wall following and
-goal control are placeholders, and navigation plans a path but does not yet drive
-it. This is the current robot behavior, not a substitute simulator algorithm.
+All state selections are enabled. Wall following runs the latest shared C++
+state code, including side-distance correction and stopping on invalid sensors.
+Goal control remains a placeholder, and navigation plans a path but does not yet
+drive it. Restart the controller after source edits to rebuild the firmware.
 
 Position is ideal GPS/attitude mapped into the dashboard's 1000–8000 coordinate
 range, with virtual receivers 40 mm ahead/behind the axle. Range readings are
@@ -291,8 +304,7 @@ The live run exposed torque-feedback instability at the original 16 ms physics
 step. The world now uses 2 ms; an unloaded-wheel regression test checks the
 plant's numerical stability. Zero idle-velocity thresholds keep the torque-driven
 chassis responsive after resting; otherwise wheels could turn with almost no
-chassis travel. Zero PWM still coasts, so releasing the drive input does not
-instantly eliminate physical motion. These checks establish software operation,
+chassis travel. Dynamic braking slows a zero-RPM wheel but does not lock it instantaneously. These checks establish software operation,
 not a calibrated physical model. Clearance, stopping distance, traction and gain
 tuning still depend on measured wheel track, sensor poses, mass, friction and
 motor parameters.
@@ -302,3 +314,67 @@ Webots node semantics were checked against the upstream R2025a
 [HingeJointParameters](https://github.com/cyberbotics/webots/blob/R2025a/docs/reference/hingejointparameters.md), and
 [DistanceSensor](https://github.com/cyberbotics/webots/blob/R2025a/docs/reference/distancesensor.md)
 references.
+
+The motor model has no calibrated gearbox friction. PI now calculates duty without either the fixed baseline or speed-based
+feed-forward. The integral correction limit is 100 percentage points so it can
+supply the full output range. Startup boost and reversal delay remain.
+An unloaded closed-loop regression exercises 7, 10, 21, 30 and 100 RPM with mean
+absolute steady-state error below 2 RPM. Loaded contact and traction still need
+physical calibration.
+
+## Wall-following circuit test
+
+Run `python3 code/sim/world/generate_wall_following_map.py` after regenerating the
+main world, then open `code/sim/world/worlds/wall_following_map.wbt`. It uses the same
+robot, native firmware and contact parameters, with four uninterrupted walls and
+no ramps or loose objects. This is an isolated controller test, not a substitute
+for the competition world. The robot drives at 30/30 RPM and steers at 21/30 or
+30/21 RPM. Blocked-path recovery counter-rotates at -30/30 RPM, with a minimum
+800 ms turn and a 300 mm clear-path threshold. Any front obstacle within 200 mm
+enters `PATH_BLOCKED`, regardless of how close it is. Only insufficient Vive
+movement (fewer than 20 raw coordinate units over two seconds in the same
+movement-expecting status) enters `STUCK`. That status backs up at -21/-21 RPM until a fresh two-second
+poll confirms movement, then enters `FINDING_WALL` to reassess the front and right walls. Polling resets
+on status changes or invalid Vive data and does not track stamina. Zero stamina
+still stops the motors; the robot can remain `STUCK` until movement resumes.
+The entire behavior waits for valid front/right distances, front Vive position,
+and stamina. Missing readings send a stop and reset the movement poll.
+There is no rear sensor or backup timeout: rear clearance and a blockage behind
+the robot remain limitations of this simple recovery behavior.
+
+The zero-command brake uses the DRV8833 both-inputs-high mode documented in
+[TI's datasheet](https://www.ti.com/lit/ds/symlink/drv8833.pdf).
+
+December 1 validation: the flat test completed ordered east/north/west/south
+checkpoints and returned past the starting position in 77.1 simulated seconds,
+with no physics warnings. The cluttered competition trial continued for more
+than nine simulated minutes with recovery, but did not establish a full
+perimeter lap. The 25-test suite passed. Local traces are stored under the
+ignored `firmware/build/reports/` directory.
+
+PI-only follow-up: all 25 tests passed, including 7–100 RPM tracking. The flat
+perimeter lap completed in 78.5 simulated seconds. Dynamic braking uses
+`MOTOR_BRAKE` on both inputs; the existing startup boost is retained.
+
+The lap timings above predate the position-based `STUCK` status refactor.
+
+Mode entry now calls `resetWallFollow()` to clear status, movement history, and
+turn timing. The blocked-turn timer accumulates only intervals with a turn
+command, valid required readings, and positive stamina. Regression coverage
+includes Manual-mode re-entry and sensor/stamina pauses (31 tests passed).
+
+Latest map validation (December 1): renamed the original complete course to
+`full_game_map.wbt` without changing its contents; the isolated enclosure is
+`wall_following_map.wbt`. The current firmware completed an enclosure lap in
+83.3 simulated seconds after adding braking when PI output reaches zero during
+a nonzero RPM command. Previously that wheel coasted, and observed 30/30 RPM
+could defeat a requested 30/21 correction. This changes the shared motor driver,
+not only the simulator.
+
+The subsequent full-game trial ran 600 simulated seconds with no physics
+warnings, but failed to escape a small region near an obstacle. It alternated
+FOLLOWING/PATH_BLOCKED with small position changes and never entered STUCK.
+Status changes reset the movement window, and local rocking can exceed the
+20-unit threshold without useful overall progress. A full-game circuit and
+natural recovery are therefore NOT validated by the enclosure pass. All 33
+regression tests pass; detailed traces/logs are in `firmware/build/reports/`.

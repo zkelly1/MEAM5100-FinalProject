@@ -55,6 +55,223 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(result['http_status'], 202, result['http_body'])
         return result
 
+    def test_wall_follow_resets_when_reentering_from_manual(self):
+        self.inputs['distance'] = {'front': 900, 'right': 150}
+        self.post(command(2))
+        self.tick(ticks=140)
+        self.assertEqual(self.get()['state']['status'], 'STUCK')
+        self.post(command(0, left=0, right=0))
+        self.tick(ticks=150)
+        self.post(command(2))
+        self.tick(ticks=8)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'FOLLOWING')
+        self.assertEqual(data['motor']['leftRequestedRPM'], 30)
+
+    def test_blocked_turn_timer_pauses_with_unready_sensors_or_zero_stamina(self):
+        for pause in ('distance', 'invalid_stamina', 'zero_stamina'):
+            with self.subTest(pause=pause):
+                firmware = Firmware()
+                self.addCleanup(firmware.close)
+                inputs = readings()
+                inputs['distance'] = {'front': 100, 'right': 150}
+                firmware.step(inputs, 'POST', json.dumps(command(2)))
+                def tick(count):
+                    for _ in range(count):
+                        inputs['time_ms'] += 50
+                        inputs['vive']['front'][0] += 1
+                        result = firmware.step(inputs, 'GET')
+                    return json.loads(result['http_body'])
+                tick(3)
+                if pause == 'distance':
+                    inputs['distance']['front'] = None
+                else:
+                    inputs['stamina'] = 0 if pause == 'zero_stamina' else None
+                data = tick(20)
+                self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+                inputs['stamina'] = 100
+                inputs['distance']['front'] = 500
+                self.assertEqual(tick(1)['state']['status'], 'PATH_BLOCKED')
+                self.assertEqual(tick(8)['state']['status'], 'PATH_BLOCKED')
+                self.assertEqual(tick(10)['state']['status'], 'FOLLOWING')
+
+    def test_wall_follow_waits_for_all_required_sensors(self):
+        self.inputs['distance'] = {'front': 900, 'right': 150}
+        self.post(command(2))
+        self.tick(ticks=8)
+        fields = [(self.inputs['distance'], 'front'), (self.inputs['distance'], 'right'),
+                  (self.inputs['vive'], 'front'), (self.inputs, 'stamina')]
+        for container, key in fields:
+            with self.subTest(sensor=key):
+                original = container[key]
+                container[key] = None
+                self.tick(ticks=150)
+                data = self.get()
+                self.assertEqual(data['state']['status'], 'FOLLOWING')
+                self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+                self.assertEqual(data['motor']['rightRequestedRPM'], 0)
+                container[key] = original
+                self.tick(ticks=8)
+                data = self.get()
+                self.assertEqual(data['state']['status'], 'FOLLOWING')
+                self.assertEqual(data['motor']['leftRequestedRPM'], 30)
+
+    def test_leaving_stuck_starts_a_full_new_movement_interval(self):
+        self.inputs['distance'] = {'front': 900, 'right': 400}
+        self.post(command(2))
+        self.tick(ticks=140)
+        self.assertEqual(self.get()['state']['status'], 'STUCK')
+        self.inputs['vive']['front'][0] -= 40
+        for _ in range(130):
+            if self.tick()['status'] == 'FINDING_WALL':
+                break
+        else:
+            self.fail('Recovery did not return to FINDING_WALL')
+        # No further movement, but we must wait a new two-second interval.
+        self.assertEqual(self.get()['state']['status'], 'FINDING_WALL')
+        self.tick(ticks=100)
+        self.assertEqual(self.get()['state']['status'], 'FINDING_WALL')
+        self.tick(ticks=35)
+        self.assertEqual(self.get()['state']['status'], 'STUCK')
+
+    def test_stuck_waits_for_stamina_and_actual_movement(self):
+        self.inputs['distance'] = {'front': 900, 'right': 150}
+        self.post(command(2))
+        self.inputs['stamina'] = 0
+        self.tick(ticks=300)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'STUCK')
+        self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+        self.inputs['stamina'] = 100
+        self.tick(ticks=140)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'STUCK')
+        self.assertEqual(data['motor']['leftRequestedRPM'], -21)
+        self.assertEqual(data['motor']['rightRequestedRPM'], -21)
+        self.inputs['vive']['front'][0] -= 40
+        self.inputs['distance']['front'] = 100
+        self.tick(ticks=130)
+        self.assertEqual(self.get()['state']['status'], 'PATH_BLOCKED')
+
+    def test_stall_poll_uses_new_position_each_interval(self):
+        self.inputs['distance'] = {'front': 900, 'right': 150}
+        self.post(command(2))
+        for _ in range(3):
+            for _ in range(130):
+                self.inputs['vive']['front'][0] += 1
+                self.tick()
+            self.assertEqual(self.get()['state']['status'], 'FOLLOWING')
+        self.tick(ticks=130)
+        self.assertEqual(self.get()['state']['status'], 'STUCK')
+
+    def test_vive_stall_recovers_despite_clear_front(self):
+        self.inputs['distance'] = {'front': 900, 'right': 150}
+        self.post(command(2))
+        self.tick(ticks=140)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'STUCK')
+        self.assertEqual(data['motor']['leftRequestedRPM'], -21)
+        self.assertEqual(data['motor']['rightRequestedRPM'], -21)
+
+    def test_close_obstacle_turns_then_enters_stuck_only_without_movement(self):
+        self.inputs['distance'] = {'front': 30, 'right': 50}
+        self.post(command(2))
+        self.tick(ticks=8)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'PATH_BLOCKED')
+        self.assertEqual(data['motor']['leftRequestedRPM'], -30)
+        self.assertEqual(data['motor']['rightRequestedRPM'], 30)
+        self.tick(ticks=192)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'STUCK')
+        self.assertEqual(data['motor']['leftRequestedRPM'], -21)
+        self.assertEqual(data['motor']['rightRequestedRPM'], -21)
+        self.inputs['vive']['front'][0] -= 40
+        self.inputs['distance']['front'] = 100
+        for _ in range(130):
+            if self.tick()['status'] == 'FINDING_WALL':
+                break
+        else:
+            self.fail('Recovery did not return to FINDING_WALL')
+        self.tick(ticks=5)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'PATH_BLOCKED')
+        self.assertEqual(data['motor']['leftRequestedRPM'], -30)
+        self.assertEqual(data['motor']['rightRequestedRPM'], 30)
+        self.inputs['distance']['front'] = {'status': 'NoWallDetected'}
+        self.tick(ticks=60)
+        self.assertEqual(self.get()['state']['status'], 'FOLLOWING')
+
+    def test_stuck_does_not_back_up_without_position_feedback(self):
+        self.inputs['distance'] = {'front': 30, 'right': 50}
+        self.post(command(2))
+        self.tick(ticks=140)
+        self.inputs['vive']['front'] = None
+        self.tick(ticks=200)
+        data = self.get()
+        self.assertEqual(data['state']['status'], 'STUCK')
+        self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+        self.assertEqual(data['motor']['rightRequestedRPM'], 0)
+
+    def test_overspeed_wheel_brakes_instead_of_coasting(self):
+        self.post(command(left=30, right=21))
+        for tick in range(1, 81):
+            self.inputs['time_ms'] += 50
+            # Both wheels are externally rolling at 30 RPM, but right wants 21.
+            self.inputs['encoder_counts'] = [round(tick*.05*30/60*451.74)]*2
+            post = tick % 5 == 0
+            result = self.firmware.step(self.inputs, 'POST' if post else '',
+                json.dumps(command(left=30, right=21)) if post else '')
+        self.assertEqual(result['right_duty'], 0)
+        self.assertTrue(result['right_brake'])
+        # Slowing below target must let PI power the wheel again.
+        for tick in range(100):
+            self.inputs['time_ms'] += 50
+            result = self.firmware.step(self.inputs, 'POST', json.dumps(command(left=30, right=21)))
+        self.assertGreater(result['right_duty'], 0)
+        self.assertFalse(result['right_brake'])
+
+    def test_low_speed_closed_loop_and_stop_brake(self):
+        # Drive the real PWM/encoder loop with an unloaded DC motor plant.
+        velocity = angle = 0.0
+        for target in (7, 10, 21, 30, 100):
+            errors = []
+            for tick in range(6000):
+                self.inputs['time_ms'] += 2
+                self.inputs['encoder_counts'] = [int(angle/(2*math.pi)*451.74)]*2
+                post = tick % 100 == 0
+                result = self.firmware.step(self.inputs, 'POST' if post else '',
+                    json.dumps(command(left=target, right=target)) if post else '')
+                duty = result['left_duty']
+                torque = .196*(duty-velocity/(220*math.pi/30)) if duty or result['left_brake'] else 0
+                velocity += torque*.002/(.05*.035**2/2)
+                angle += abs(velocity)*.002
+                if tick >= 5000:
+                    errors.append(abs(velocity*30/math.pi-target))
+            self.assertLess(sum(errors)/len(errors), 2, target)
+        self.post(command(left=0, right=0))
+        result = self.tick(ticks=5)
+        self.assertTrue(result['left_brake'])
+        self.assertTrue(result['right_brake'])
+        self.assertEqual(result['left_duty'], 0)
+
+    def test_wall_follow_no_return_is_valid_but_failure_stops(self):
+        self.inputs['distance'] = {'front': {'status': 'NoWallDetected'},
+                                   'right': {'status': 'NoWallDetected'}}
+        self.post(command(2))
+        self.tick(ticks=8)
+        data = self.get()
+        self.assertEqual(data['motor']['leftRequestedRPM'], 30)
+        self.assertEqual(data['motor']['rightRequestedRPM'], 21)
+        self.assertEqual(data['distance'], {'front': None, 'right': None})
+        for side in ('front', 'right'):
+            self.inputs['distance'][side] = None
+            self.tick(ticks=8)
+            data = self.get()
+            self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+            self.assertEqual(data['motor']['rightRequestedRPM'], 0)
+            self.inputs['distance'][side] = {'status': 'NoWallDetected'}
+
     def test_manual_pi_encoder_watchdog_and_arms(self):
         self.post(command(left=150, right=20))
         result = self.tick(ticks=5)
@@ -86,7 +303,7 @@ class FirmwareTests(unittest.TestCase):
             data = self.get()
             self.assertEqual(data['state']['current_state_idx'], state)
             if state == 2:
-                self.assertEqual(data['state']['status'], 'FINDING_WALL')
+                self.assertEqual(data['state']['status'], 'FOLLOWING')
         self.post(command(1, goal=[3000, 3000]))
         self.tick(ticks=8)
         data = self.get()
@@ -136,11 +353,23 @@ class FirmwareTests(unittest.TestCase):
 
 
 class WebotsAdapterTests(unittest.TestCase):
+    def test_distance_sample_boundaries(self):
+        spec = importlib.util.spec_from_file_location('distance_adapter', ROOT/'controllers/robot_io/robot_io.py')
+        module = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {'controller': SimpleNamespace(Robot=None)}):
+            spec.loader.exec_module(module)
+        for value in (2000, 2500):
+            self.assertEqual(module.distance_sample(value, 2000), {'status': 'NoWallDetected'})
+        self.assertEqual(module.distance_sample(1999, 2000), 1999)
+        self.assertEqual(module.distance_sample(0, 2000), 0)
+        for value in (-1, float('nan'), float('inf')):
+            self.assertIsNone(module.distance_sample(value, 2000))
+
     def test_world_timestep_keeps_unloaded_motor_plant_stable(self):
         # A wheel can lose ground contact. At the old 16 ms step, explicit
         # back-EMF feedback alternated torque signs and ran away even at low PWM.
         config = json.loads((ROOT/'config/robot.json').read_text())
-        world = (ROOT.parent/'world/worlds/sportsball.wbt').read_text()
+        world = (ROOT.parent/'world/worlds/full_game_map.wbt').read_text()
         dt = float(re.search(r'basicTimeStep\s+(\d+(?:\.\d+)?)', world)[1])/1000
         inertia = config['assumed']['wheel_mass']*config['documented']['wheel_radius']**2/2
         free_speed = config['assumed']['motor_free_speed_rpm']*math.pi/30
@@ -245,7 +474,7 @@ class HttpTests(unittest.TestCase):
             with urlopen(url+'/state') as response:
                 data = json.load(response)
                 self.assertEqual(data['state']['current_state_idx'], 2)
-                self.assertEqual(data['state']['status'], 'FINDING_WALL')
+                self.assertEqual(data['state']['status'], 'FOLLOWING')
             with self.assertRaises(HTTPError) as error:
                 urlopen(Request(url+'/state', data=b'{broken'))
             self.assertEqual(error.exception.code, 400)
