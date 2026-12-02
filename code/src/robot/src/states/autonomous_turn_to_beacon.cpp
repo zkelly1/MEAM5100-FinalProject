@@ -12,7 +12,7 @@ const char *const BEACON_DETECTION_STATUS_STRS[BEACON_DETECTION_STATUS_COUNT] = 
 static float previousHeading = UNDEFINED;
 static float sweptDegrees = 0.0f;
 static BeaconDetectionStatus detectionStatus = BeaconDetectionStatus::FINDING_BEACON;
-static MotorInput previousMotorInput{0.0f, 0.0f, true};
+static MotorInputHistory previousMotorInput{};
 static uint32_t lastValidMotorUpdateMs = 0;
 
 void resetBeaconSweep()
@@ -20,7 +20,7 @@ void resetBeaconSweep()
     previousHeading = UNDEFINED;
     sweptDegrees = 0.0f;
     detectionStatus = BeaconDetectionStatus::FINDING_BEACON;
-    previousMotorInput = {0.0f, 0.0f, true};
+    previousMotorInput = {};
     lastValidMotorUpdateMs = 0;
 }
 
@@ -75,16 +75,17 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
 
         // Cache the sensor-based decision so that if we lose readings 
         // for a brief time we don't abruptly stop. 
-        previousMotorInput = motorInput;
+        previousMotorInput.calculated = motorInput;
         lastValidMotorUpdateMs = nowMs;
 
     } else {
         // If we've elapsed the timeout period of just using the cached reading, 
         // let's just stop everything and wait until we have sensors again 
         if (nowMs - lastValidMotorUpdateMs > MOTOR_COMMAND_TIMEOUT_MS) {
-            previousMotorInput = {0.0f, 0.0f, true};
+            motorInput = {0.0f, 0.0f, true};
+        } else {
+            motorInput = previousMotorInput.calculated;
         }
-        motorInput = previousMotorInput;
         
         // Do not infer rotation across a tracking gap. Resume measuring from
         // the next valid heading; any unobserved rotation is not counted.
@@ -98,6 +99,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
         motorInput.rightRpm = 0.0f;
     }
     updateMotorRPM(motorInput);
+    previousMotorInput.sent = motorInput;
 
     // Get the result before resetBeaconSweep() clears detectionStatus
     // if we are about to end

@@ -56,11 +56,12 @@ function mapGamepadRPM(buttons, maximumRPM)
     return [rpm, rpm];
 }
 
-// Right stick uses the same upper arc. A = 0°, B = 180°.
+// Right semicircle matches the side view: down 0°, right 90°, up 180°.
+// Center and the left half hold position. A = 0°, B = 180°.
 function mapGamepadScoop(axes, previousAngle, buttons = [])
 {
     const endpoints = [];
     endpoints[GAMEPAD_X] = buttons[GAMEPAD_B];
     endpoints[GAMEPAD_Y] = buttons[GAMEPAD_A];
-    return mapGamepadArms(axes.slice(2, 4), previousAngle, endpoints);
+    return mapGamepadArms([ -axes[3], -axes[2] ], previousAngle, endpoints);
 }

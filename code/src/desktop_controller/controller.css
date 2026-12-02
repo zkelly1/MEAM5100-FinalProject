@@ -60,10 +60,6 @@ button.primary:hover { background:#06675f; }
 .status_metrics { margin:0; font-size:.875rem; font-variant-numeric:tabular-nums; }
 .status_metrics > div { display:flex; justify-content:space-between; gap:14px; min-height:27px; align-items:center; }
 .status_metrics dt { color:var(--muted); }.status_metrics dd { margin:0; font-weight:600; }
-.beacon_table { border-collapse:collapse; width:100%; font-size:.8rem; font-variant-numeric:tabular-nums; }
-.beacon_table th,.beacon_table td { text-align:right; padding:1px 0 1px 10px; }
-.beacon_table th:first-child { text-align:left; padding-left:0; }
-.beacon_table thead th { color:var(--muted); font-weight:400; font-size:.75rem; }.beacon_table tbody th { font-weight:500; }.beacon_table td { font-weight:600; }
 .column_unit { font-size:.7rem; color:var(--muted); }
 .label { display:block; font-size:.875rem; color:var(--muted); margin-bottom:5px; }
 .state_name { font-size:.9rem; font-weight:600; overflow-wrap:anywhere; }
@@ -141,7 +137,7 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 @media(max-width:520px) {
     main { padding:18px 12px; }header { align-items:flex-start; flex-direction:column; gap:14px; }.header_actions { gap:8px; }.dashboard { gap:12px; }
     .overview_bar { margin-bottom:12px; }.overview_section { padding:12px; }.overview_section:first-child { grid-template-columns:1fr; gap:6px; }.state_line { flex-wrap:nowrap; }.state_name { font-size:.8rem; }
-    .overview_heading { flex-wrap:wrap; gap:5px; }.overview_heading .badge { font-size:.65rem; }.status_metrics { font-size:.75rem; }.beacon_table { font-size:.75rem; }
+    .overview_heading { flex-wrap:wrap; gap:5px; }.overview_heading .badge { font-size:.65rem; }.status_metrics { font-size:.75rem; }
     .robot_stage { gap:14px; grid-template-columns:minmax(90px,1fr) minmax(110px,1.25fr) minmax(90px,1fr); padding:16px 0; }.robot_body { min-height:330px; padding:30px 4px; }.receiver_position { font-size:.7rem; }.receiver .label { font-size:.8rem; }
     .rpm_track { height:210px; width:48px; }.motor h3 { font-size:.75rem; }
 }
@@ -354,3 +350,48 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .robot_stage .motor_left,.robot_stage .motor_right { grid-row:2; }
     .cad_robot_body .distance_right { justify-self:auto; }
 }
+
+/* Both orthographic views stay visible; the side profile shares scoop telemetry. */
+.robot_stage .robot_side_panel { grid-column:1 / -1; grid-row:3; width:100%; max-width:520px; justify-self:center; border-top:1px solid var(--line); padding-top:16px; }
+.side_view_header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.side_view_header h3 { font-size:.875rem; font-weight:600; }
+.side_view_header span { font-size:.75rem; color:var(--muted); }
+.robot_side { display:block; width:100%; max-height:270px; margin:8px auto 0; }
+.side_ground { stroke:#c4d8d5; stroke-width:1; }
+.side_support { fill:none; stroke:#a7b8be; stroke-width:4; }
+.side_whisker { stroke:#547d8d; stroke-width:4; }
+.side_hub { fill:#dfeae8; stroke:#a7c1c2; stroke-width:2; }
+.robot_side .scoop_observed { fill:none; stroke-width:5; }
+.robot_side .scoop_requested { fill:none; stroke-width:2; }
+.robot_side .scoop_shape path { vector-effect:non-scaling-stroke; }
+.side_legend { flex-direction:row; justify-content:center; gap:20px; font-size:.875rem; }
+.robot_stage .cad_robot_body { width:100%; max-width:350px; justify-self:center; }
+.robot_side { max-height:210px; }
+
+/* Give the robot more room and stack all mouse controls in one column. */
+@media(min-width:1101px) {
+    .dashboard,.dashboard.navigation_selected { grid-template-columns:minmax(0,1fr) 310px; }
+    .robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage {
+        grid-template-columns:minmax(40px,1fr) 0 minmax(240px,350px) 48px minmax(40px,1fr);
+    }
+}
+.control_card form { display:flex; flex-direction:column; gap:12px; }
+.control_card form > * { width:100%; }
+.control_card .form_row { flex-wrap:wrap; }
+#mouse_drive { width:180px; margin:0 auto; }
+#servo_control,#scoop_control { width:100%; max-width:210px; margin:0 auto; padding:14px 0 0; border-top:1px solid var(--line); }
+#scoop_control .label { display:flex; justify-content:space-between; }
+#scoop_dial { display:block; width:150px; margin:8px auto 0; cursor:grab; touch-action:none; user-select:none; }
+#scoop_dial:active { cursor:grabbing; }
+#scoop_dial text { font-size:11px; fill:var(--muted); }
+#scoop_control .hint { text-align:center; }
+
+.beacon_signal { margin-top:8px; color:var(--muted); }
+.beacon_waveform { display:block; width:100%; height:58px; overflow:hidden; }
+.beacon_baseline { fill:none; stroke:var(--line); stroke-width:1; }
+.beacon_trace { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.beacon_signal[data-detected="true"] { color:var(--accent); }
+.beacon_signal[data-detected="true"] .beacon_trace { animation:beacon-flow 4s linear infinite; }
+#beacon_frequency { font-size:.875rem; font-weight:600; margin-top:4px; }
+@keyframes beacon-flow { to { transform:translateX(-320px); } }
+@media(prefers-reduced-motion:reduce) { .beacon_signal .beacon_trace { animation:none; } }

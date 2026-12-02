@@ -372,16 +372,18 @@ function drawScoop(id, angle)
 {
     // The scoop pitches about the front transverse shaft; it does not sweep sideways.
     element(id).setAttribute('transform', id === 'control_scoop'
-        ? `rotate(${angle - 90} 100 100)`
+        ? `rotate(${90 - angle} 30 100)`
         : `scale(1 ${Math.cos((angle - 90) * Math.PI / 180)})`);
     const radians = angle * Math.PI / 180;
-    return { x: 100 - 80 * Math.cos(radians), y: 100 - 80 * Math.sin(radians) };
+    return { x: 30 + 70 * Math.sin(radians), y: 100 + 70 * Math.cos(radians) };
 }
 
 function setRequestedScoopAngle(angle)
 {
     requestedScoopAngle = Math.round(Math.max(0, Math.min(180, angle)));
     drawScoop('requested_scoop', requestedScoopAngle);
+    element('requested_scoop_side').setAttribute('transform', `rotate(${90 - requestedScoopAngle})`);
+    element('requested_scoop_side_angle').textContent = `${requestedScoopAngle}°`;
     const point = drawScoop('control_scoop', requestedScoopAngle);
     element('scoop_handle').setAttribute('cx', point.x);
     element('scoop_handle').setAttribute('cy', point.y);
@@ -396,6 +398,9 @@ function updateObservedScoop(angle)
     const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
     drawScoop('observed_scoop', valid ? angle : ARMS_DEFAULT_ANGLE);
     element('observed_scoop').style.opacity = valid ? '1' : '0';
+    element('observed_scoop_side').setAttribute('transform', `rotate(${90 - (valid ? angle : ARMS_DEFAULT_ANGLE)})`);
+    element('observed_scoop_side').style.opacity = valid ? '1' : '0';
+    element('observed_scoop_side_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
     element('observed_scoop_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
 }
 
@@ -403,10 +408,10 @@ function rotateScoopFromPointer(event)
 {
     const dial = element('scoop_dial');
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(dial.getScreenCTM().inverse());
-    const x = point.x - 100;
-    const y = Math.min(0, point.y - 100);
+    const x = Math.max(0, point.x - 30);
+    const y = point.y - 100;
     if (Math.hypot(x, y) < 8) return;
-    setRequestedScoopAngle(Math.atan2(Math.max(0, -y), -x) * 180 / Math.PI);
+    setRequestedScoopAngle(Math.atan2(x, y) * 180 / Math.PI);
 }
 
 function endScoopDrag()
@@ -503,6 +508,31 @@ function updateDistanceReadings(distance)
     }
 }
 
+// Slow schematic motion keeps both supported frequencies readable on a display.
+// Two separate traces preserve both detections if both channels match.
+function updateBeaconDisplay(beacon)
+{
+    const frequencies = [25, 662].filter(hz => beacon?.[`clamped_${hz}hz`] === hz);
+    const detected = frequencies.length > 0;
+    const label = detected ? `${frequencies.join(' Hz + ')} Hz detected` : 'No supported frequency detected';
+    element('beacon_signal').dataset.detected = String(detected);
+    element('beacon_frequency').textContent = label;
+    element('beacon_wave_title').textContent = label;
+    const wave = (hz, center, amplitude) => {
+        const cycles = hz === 25 ? 3 : 12;
+        const points = [];
+        for (let x = 0; x <= 640; x++) {
+            const y = center - amplitude * Math.sin(x / 320 * cycles * 2 * Math.PI);
+            points.push(`${x === 0 ? 'M' : 'L'}${x} ${y.toFixed(2)}`);
+        }
+        return points.join(' ');
+    };
+    const dual = frequencies.length === 2;
+    element('beacon_wave').setAttribute('d', detected
+        ? wave(frequencies[0], dual ? 17 : 32, dual ? 11 : 22) : 'M0 32 H640');
+    element('beacon_wave_secondary').setAttribute('d', dual ? wave(frequencies[1], 47, 11) : '');
+}
+
 async function refreshState()
 {
     const response = await requestState();
@@ -521,9 +551,7 @@ async function refreshState()
     const mobile = response.tophat.is_mobile;
     element('mobility').textContent = mobile == null ? 'Unknown Mobility' : mobile ? 'Mobile' : 'Immobilized';
     element('mobility').dataset.status = mobile == null ? '' : mobile ? 'good' : 'bad';
-    for (const field of ['raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz']) {
-        element(field).textContent = response.beacon[field] ?? '—';
-    }
+    updateBeaconDisplay(response.beacon);
     for (const field of ['leftObservedRPM', 'rightObservedRPM']) {
         updateMotorGauge(field, response.motor[field]);
     }
@@ -602,9 +630,10 @@ function toggleDemoOnly()
     updateObservedArms(enabled ? ARMS_DEFAULT_ANGLE : null);
     updateObservedScoop(enabled ? ARMS_DEFAULT_ANGLE : null);
     for (const field of ['current_idx', 'current_name', 'previous_idx', 'previous_name', 'stamina',
-        'received_packets', 'raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz',
+        'received_packets',
         'heading', 'last_refresh']) element(field).textContent = '—';
     updateRobotStatus(null);
+    updateBeaconDisplay(null);
     element('front_position').textContent = '(—, —)';
     element('back_position').textContent = '(—, —)';
     element('mobility').textContent = 'Unknown Mobility';

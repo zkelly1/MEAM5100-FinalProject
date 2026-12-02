@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot Controller</title>
-    <link rel="stylesheet" href="controller.css?v=robot-status">
+    <link rel="stylesheet" href="controller.css?v=beacon-waveform">
 </head>
 <body>
 <main>
@@ -26,19 +26,26 @@
         </section>
         <section class="overview_section" aria-labelledby="beacon_title">
             <h2 id="beacon_title">Beacon</h2>
-            <table class="beacon_table" aria-labelledby="beacon_title">
-                <thead><tr><th scope="col">Hz</th><th scope="col">Raw</th><th scope="col">Clamped</th></tr></thead>
-                <tbody><tr><th scope="row">25 Hz</th><td id="raw_25hz">—</td><td id="clamped_25hz">—</td></tr><tr><th scope="row">662 Hz</th><td id="raw_662hz">—</td><td id="clamped_662hz">—</td></tr></tbody>
-            </table>
+            <div id="beacon_signal" class="beacon_signal" data-detected="false">
+                <svg class="beacon_waveform" viewBox="0 0 320 64" preserveAspectRatio="none" role="img" aria-labelledby="beacon_wave_title">
+                    <title id="beacon_wave_title">No supported frequency detected</title>
+                    <path class="beacon_baseline" d="M0 32 H320"/>
+                    <g class="beacon_trace">
+                        <path id="beacon_wave" d="M0 32 H640"/>
+                        <path id="beacon_wave_secondary" d=""/>
+                    </g>
+                </svg>
+                <p id="beacon_frequency" role="status" aria-live="polite">No supported frequency detected</p>
+            </div>
         </section>
     </div>
     <div id="controller_dashboard" class="dashboard">
         <section class="card robot_card" aria-labelledby="robot_title">
-        <div class="card_header"><h2 id="robot_title">Robot</h2><span class="view_label">Top View</span></div>
+        <div class="card_header"><h2 id="robot_title">Robot</h2><span class="view_label">Top + Side Views</span></div>
 
         <div id="manual_map_slot">
         <section id="map_card" class="map_card" aria-labelledby="map_title">
-            <div class="card_header"><h2 id="map_title">Field Map</h2><span class="view_label">Top View</span></div>
+            <div class="card_header"><h2 id="map_title">Field Map</h2><span class="view_label">Top + Side Views</span></div>
             <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="Field map: click to select a navigation goal, or enter Goal X and Goal Y" aria-describedby="map_goal_status" preserveAspectRatio="xMidYMid meet">
                 <g id="map_coordinates" transform="translate(0 60) scale(1 -1)">
                     <image href="field-map.svg" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
@@ -155,6 +162,35 @@
         </div>
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="rightRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="rightObservedRPM">—</output></span></div>
     </section>
+            <section class="robot_side_panel" aria-labelledby="side_view_title">
+                <div class="side_view_header"><h3 id="side_view_title">Side View</h3><span>Right side · scoop pitch</span></div>
+                <!-- Millimeters in the CAD robot frame: screen x = forward, screen y = -height. -->
+                <svg class="robot_side" viewBox="-145 -195 330 220" role="img" aria-labelledby="side_view_description">
+                    <title id="side_view_description">Robot right-side profile with live requested and observed scoop positions</title>
+                    <path class="side_ground" d="M-130 1 H175"/>
+                    <circle class="plan_wheel" cx="-77.93" cy="-24.76" r="24.6"/>
+                    <path class="side_support" d="M-109.6 -46.35 V-89.35 M24 -46.35 V-89.35 M-91.6 -95.7 V-145.7 M-32.6 -95.7 V-145.7"/>
+                    <rect class="plan_chassis" x="-119.6" y="-46.35" width="228.6" height="6.35"/>
+                    <rect class="plan_deck" x="-119.6" y="-95.7" width="219" height="6.35"/>
+                    <rect class="plan_deck" x="-104.6" y="-148.875" width="82" height="3.175"/>
+                    <rect class="plan_servo" x="-65.84" y="-167.05" width="23" height="23" rx="2"/>
+                    <path class="side_support" d="M-74.34 -148.875 V-160.875 M-34.34 -148.875 V-160.875"/>
+                    <path class="plan_deck" d="M-79.34 -164.05 H-29.34 V-160.875 H-79.34 Z"/>
+                    <path class="side_whisker" d="M-48.84 -176.05 v9"/>
+                    <circle class="plan_wheel" cx="0" cy="-35" r="35"/>
+                    <circle class="side_hub" cx="0" cy="-35" r="12"/>
+                    <rect class="plan_servo" x="51.8" y="-76.1" width="54" height="20" rx="3"/>
+                    <g transform="translate(89.2875 -66.1)">
+                        <path class="servo_arc" d="M0 62 A62 62 0 0 0 0 -62"/>
+                        <g id="observed_scoop_side" class="scoop_shape scoop_observed"><path d="M0 0 L40 0 L46 -22 L62 -22 L62 21 L40 21 Z"/></g>
+                        <g id="requested_scoop_side" class="scoop_shape scoop_requested"><path d="M0 0 L40 0 L46 -22 L62 -22 L62 21 L40 21 Z"/></g>
+                        <circle class="servo_pivot" r="3"/>
+                    </g>
+                    <text class="plan_direction" x="-115" y="18">BACK</text>
+                    <text class="plan_direction" x="158" y="18" text-anchor="end">FRONT</text>
+                </svg>
+                <div class="arm_legend side_legend"><span class="requested_angle">Req. <output id="requested_scoop_side_angle">90°</output></span><span class="observed_angle">Obs. <output id="observed_scoop_side_angle">—</output></span></div>
+            </section>
         </div>
     </section>
                 <section class="card control_card" aria-labelledby="control_title">
@@ -168,6 +204,7 @@
                         <option value="2">Autonomous · Wall Follow</option><option value="3">Autonomous · Goal</option>
                         <option value="4">Autonomous · Find Beacon</option>
                         <option value="5">Autonomous · Turn to Beacon</option>
+                        <option value="6">Autonomous · Find Cube</option>
                     </select>
                     <button id="send" class="primary" type="submit">Apply State</button>
                 </div>
@@ -219,11 +256,11 @@
                         <dt>Drive</dt><dd><kbd>RT</kbd> Forward <span><kbd>LT</kbd> Reverse</span></dd>
                         <dt>Turn</dt><dd><kbd>LB</kbd> Left <span><kbd>RB</kbd> Right</span></dd>
                         <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
-                        <dt>Whisker</dt><dd>Left Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
-                        <dt>Whisker Endpoints</dt><dd>X · Fully Extend (180°)<span>Y · Fully Retract (0°)</span></dd>
+                        <dt>Whisker</dt><dd><kbd>Left Stick</kbd> Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
+                        <dt>Whisker Endpoints</dt><dd><kbd>X</kbd> Fully Extend (180°)<span><kbd>Y</kbd> Fully Retract (0°)</span></dd>
                     </dl>
-<dl class="input_guide"><dt>Scoop</dt><dd>Right Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd><dt>Scoop Endpoints</dt><dd>A · 0° <span>B · 180°</span></dd></dl>
-                    <p class="hint">Release Triggers and Bumpers to Stop. Release Both Sticks and A/B/X/Y to Leave the Arm at Its Last Angle. Center Both Sticks and Release These Buttons to Enable Controller Input.</p>
+<dl class="input_guide"><dt>Scoop</dt><dd><kbd>Right Stick</kbd> Right Half-Circle <span>Down 0° · Right 90° · Up 180°</span></dd><dt>Scoop Endpoints</dt><dd><kbd>A</kbd> 0° <span><kbd>B</kbd> 180°</span></dd></dl>
+                    <p class="hint">Release Triggers and Bumpers to Stop. Release Both Sticks and A/B/X/Y to Leave the Arm at Its Last Angle.</p>
                 </div>
 
                 <div id="screen_hint">
@@ -261,14 +298,16 @@
                 </div>
                 <div id="scoop_control" class="scoop_control">
                     <div class="label">Scoop <output id="scoop_control_value">90°</output></div>
-                    <svg id="scoop_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Scoop Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
-                        <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
-                        <g id="control_scoop" class="scoop_shape scoop_requested"><path d="M100 100 V40 M77 18 Q100 9 123 18 L119 39 Q100 51 81 39 Z M82 23 Q100 17 118 23"/></g>
-                        <circle id="scoop_handle" cx="100" cy="20" r="9"/>
-                        <circle class="servo_pivot" cx="100" cy="100" r="5"/>
-                        <text x="10" y="118">0°</text><text x="166" y="118">180°</text>
+                    <svg id="scoop_dial" viewBox="0 0 150 200" role="slider" tabindex="0" aria-label="Requested Scoop Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
+                        <path class="servo_arc" d="M30 170 A70 70 0 0 0 30 30"/>
+                        <g id="control_scoop" class="scoop_shape scoop_requested"><path d="M30 100 H76 L82 82 H100 V118 H76 Z"/></g>
+                        <circle id="scoop_handle" cx="100" cy="100" r="7"/>
+                        <circle class="servo_pivot" cx="30" cy="100" r="5"/>
+                        <text x="30" y="18" text-anchor="middle">180°</text>
+                        <text x="114" y="104">90°</text>
+                        <text x="30" y="190" text-anchor="middle">0°</text>
                     </svg>
-                    <p class="hint">Drag to Rotate</p>
+                    <p class="hint">Drag Along the Right Arc</p>
                 </div>
             </form>
         </section>
@@ -278,10 +317,10 @@
 
     </section>
 </main>
-    <script src="gamepad.js"></script>
+    <script src="gamepad.js?v=right-scoop-arc"></script>
     <script src="map-config.js?v=demo-navigation"></script>
     <script src="minimap.js?v=nested-arms"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=robot-status"></script>
+    <script src="controller.js?v=beacon-waveform"></script>
 </body>
 </html>

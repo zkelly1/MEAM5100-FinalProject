@@ -7,6 +7,7 @@
 #include "src/states/autonomous_wall_follow.h"
 #include "src/states/autonomous_goal.h"
 #include "src/states/autonomous_find_beacon.h"
+#include "src/states/autonomous_find_cube.h"
 #include "src/states/autonomous_turn_to_beacon.h"
 
 
@@ -72,6 +73,11 @@ void manuallyChangeState(const WebReading &webInput)
         // Start wall following with a fresh status, motor cache, and turn timer.
         case RobotState::AUTONOMOUS_WALL_FOLLOW: {
             resetWallFollow();
+            break;
+        }
+
+        case RobotState::AUTONOMOUS_FIND_CUBE: {
+            resetCubeSearch();
             break;
         }
 
@@ -182,7 +188,13 @@ void loop()
             break;
         }
 
-        // TODO: Find cube and score cube, read beacon and score an active goal
+        case RobotState::AUTONOMOUS_FIND_CUBE: {
+            const CubeSearchStatus status = autonomous_find_cube(webInput, position, stamina, beacon, motor, arms, distance);
+            robotStatus = CUBE_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
+            break;
+        }
+
+        // TODO: Score cube, read beacon and score an active goal
 
 
         // Default error case

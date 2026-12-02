@@ -11,21 +11,16 @@ const char *const WALL_FOLLOW_STATUS_STRS[WALL_FOLLOW_STATUS_COUNT] = {
 
 static WallFollowStatus wallFollowStatus = WallFollowStatus::FINDING_WALL;
 static uint32_t blockedTurnElapsedMs = 0;
-static uint32_t frontClearElapsedMs = 0;
-static uint32_t blockedLastUpdateMs = 0;
-static bool blockedWasTurning = false;
-
-static MotorInput previousMotorInput{0.0f, 0.0f, true};
+static uint32_t lastUpdateMs = 0;
+static MotorInputHistory previousMotorInput{};
 static uint32_t lastValidMotorUpdateMs = 0;
 
 void resetWallFollow() {
     wallFollowStatus = WallFollowStatus::FINDING_WALL;
-    previousMotorInput = {0.0f, 0.0f, true};
+    previousMotorInput = {};
     lastValidMotorUpdateMs = 0;
     blockedTurnElapsedMs = 0;
-    frontClearElapsedMs = 0;
-    blockedLastUpdateMs = millis();
-    blockedWasTurning = false;
+    lastUpdateMs = millis();
 }
 
 // Helper function to not repeat checking these with if statements
@@ -49,23 +44,19 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     motorInput.valid = true;
 
     const uint32_t nowMs = millis();
-    
+
+    // Count commanded motion even during a brief sensor-dropout hold.
+    if (wallFollowStatus == WallFollowStatus::PATH_BLOCKED) {
+        // Opposite wheel directions count as turning in either direction.
+        if ((previousMotorInput.sent.leftRpm < 0 && previousMotorInput.sent.rightRpm > 0) ||
+            (previousMotorInput.sent.leftRpm > 0 && previousMotorInput.sent.rightRpm < 0)) {
+            blockedTurnElapsedMs += nowMs - lastUpdateMs;
+        }
+    }
+
     // Only run the behavior when its required sensor readings are ready.
     if (distance.front.valid && distance.right.valid &&
         position.front.valid && stamina.valid) {
-
-        // Count only uninterrupted time when we are allowed to keep turning.
-        if (blockedWasTurning && stamina.points > 0) {
-            blockedTurnElapsedMs += nowMs - blockedLastUpdateMs;
-        }
-
-        // A brief gap between rail posts must not end a blocked turn.
-        if (blockedWasTurning && stamina.points > 0 &&
-            !wallDetected(distance.front, WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM)) {
-            frontClearElapsedMs += nowMs - blockedLastUpdateMs;
-        } else {
-            frontClearElapsedMs = 0;
-        }
 
         // Handle the substate accordingly.
         switch (wallFollowStatus) {
@@ -81,7 +72,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 if(wallDetected(distance.front, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
                     wallFollowStatus = WallFollowStatus::PATH_BLOCKED;
                     blockedTurnElapsedMs = 0;
-                    frontClearElapsedMs = 0;
                     motorInput.leftRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.second;
                     break;
@@ -100,11 +90,9 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 if(wallDetected(distance.right, WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM)) {
                     motorInput.leftRpm = WALL_FOLLOWING_TOO_CLOSE_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_TOO_CLOSE_SPEED.second;
-                }
 
                 // Otherwise, just keep going straight
-                else
-                {
+                } else {
                     motorInput.leftRpm = WALL_FOLLOWING_FOLLOWING_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_FOLLOWING_SPEED.second;
                 }
@@ -122,8 +110,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 motorInput.rightRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.second;
 
                 // First, give the robot enough time to turn.
-                if (blockedTurnElapsedMs < WALL_FOLLOWING_BLOCKED_TURN_TIME_MS ||
-                    frontClearElapsedMs < WALL_FOLLOWING_FRONT_CLEAR_TIME_MS) {
+                if (blockedTurnElapsedMs < WALL_FOLLOWING_BLOCKED_TURN_TIME_MS) {
                     break;
                 }
 
@@ -132,23 +119,24 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                     break;
                 }
 
-                // The front is clear, so apply the next state's speeds immediately.
-
                 // If the right wall is still there, we can follow it again.
                 if (wallDetected(distance.right, WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM)) {
+                    // We will go back into the following state
                     wallFollowStatus = WallFollowStatus::FOLLOWING;
+
+                    // If the wall is too close, let's just adjust to the left slightly
                     if (wallDetected(distance.right, WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM)) {
                         motorInput.leftRpm = WALL_FOLLOWING_TOO_CLOSE_SPEED.first;
                         motorInput.rightRpm = WALL_FOLLOWING_TOO_CLOSE_SPEED.second;
+
+                    // Otherwise, go straight
                     } else {
                         motorInput.leftRpm = WALL_FOLLOWING_FOLLOWING_SPEED.first;
                         motorInput.rightRpm = WALL_FOLLOWING_FOLLOWING_SPEED.second;
                     }
 
                 // Otherwise, go find the wall again.
-                } 
-                else 
-                {
+                } else {
                     wallFollowStatus = WallFollowStatus::FINDING_WALL;
                     motorInput.leftRpm = WALL_FOLLOWING_FINDING_WALL_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_FINDING_WALL_SPEED.second;
@@ -172,7 +160,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 if(wallDetected(distance.front, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
                     wallFollowStatus = WallFollowStatus::PATH_BLOCKED;
                     blockedTurnElapsedMs = 0;
-                    frontClearElapsedMs = 0;
                     motorInput.leftRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.second;
                     break;
@@ -202,20 +189,19 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
 
         }
 
-        // Cache the sensor-based decision so that if we lose readings 
-        // for a brief time we don't abruptly stop. 
-        previousMotorInput = motorInput;
+        // Cache the sensor-based decision so that if we lose readings
+        // for a brief time we don't abruptly stop.
+        previousMotorInput.calculated = motorInput;
         lastValidMotorUpdateMs = nowMs;
 
     } else {
-        // If we've elapsed the timeout period of just using the cached reading, 
-        // let's just stop everything and wait until we have sensors again 
+        // If we've elapsed the timeout period of just using the cached reading,
+        // let's just stop everything and wait until we have sensors again
         if (nowMs - lastValidMotorUpdateMs > MOTOR_COMMAND_TIMEOUT_MS) {
-            previousMotorInput = {0.0f, 0.0f, true};
+            motorInput = {0.0f, 0.0f, true};
+        } else {
+            motorInput = previousMotorInput.calculated;
         }
-        motorInput = previousMotorInput;
-        
-        frontClearElapsedMs = 0;
     }
 
     // If we have no stamina, stop even if there is no new web input.
@@ -224,14 +210,11 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         motorInput.rightRpm = WALL_FOLLOWING_STOP_SPEED.second;
     }
 
-    blockedLastUpdateMs = nowMs;
-    blockedWasTurning = distance.front.valid && distance.right.valid &&
-                        position.front.valid && stamina.valid &&
-                        wallFollowStatus == WallFollowStatus::PATH_BLOCKED &&
-                        motorInput.leftRpm < 0 && motorInput.rightRpm > 0;
+    lastUpdateMs = nowMs;
 
     // Send the new decision, a bounded hold, or the stamina/timeout stop.
     updateMotorRPM(motorInput);
+    previousMotorInput.sent = motorInput;
 
     return wallFollowStatus;
 }
