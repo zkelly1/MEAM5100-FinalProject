@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make a flat perimeter circuit using the same robot, firmware and contacts."""
+"""Make a perimeter circuit with the full course's hill, robot and contacts."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -21,6 +21,11 @@ def generate():
   boundingObject USE {side}_BOX
 }}
 '''
+    # Copy both ramps, the platform, and their railings with collision geometry
+    # intact. These consecutive nodes end where the high-goal bins begin.
+    hill_start = source.index('DEF RED_RAMP Solid {')
+    hill_end = source.index('DEF RED_HIGH_GOAL_FLOOR Solid {', hill_start)
+    world += '\n' + source[hill_start:hill_end]
     world += '\nTeam12Robot { translation -1.1 -0.5 0.001 }\n'
     (ROOT/'worlds/wall_following_map.wbt').write_text(world)
 

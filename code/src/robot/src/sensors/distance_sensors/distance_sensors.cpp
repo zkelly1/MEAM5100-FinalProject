@@ -7,7 +7,7 @@
 // We use two sensors on the second I2C bus, since the Top Hat uses Wire.
 static Adafruit_VL53L0X distanceSensors[DISTANCE_SENSOR_COUNT];
 static DistanceReading reading{};
-static uint32_t lastReadTime = 0;
+static uint32_t lastReadTimeMs = 0;
 
 void setupDistance()
 {
@@ -56,7 +56,7 @@ static void readSensor(Adafruit_VL53L0X &sensor, uint8_t address, TimeOfFlightRe
 {
     // Start with an invalid reading unless we get a new valid measurement.
     sensorReading = TimeOfFlightReading{};
-    sensorReading.last_update_ms = millis();
+    sensorReading.lastUpdateMs = millis();
 
     // First, check that this sensor responds at its assigned I2C address.
     // A zero result means communication succeeded, just like with the Top Hat.
@@ -80,29 +80,29 @@ static void readSensor(Adafruit_VL53L0X &sensor, uint8_t address, TimeOfFlightRe
         // Status 0: a surface was detected at a usable distance.
         if (measurement.RangeStatus == 0) {
             sensorReading.valid = true;
-            sensorReading.status = TimeOfFlightStatus::WallDetected;
-            sensorReading.distance_mm = measurement.RangeMilliMeter;
+            sensorReading.status = TimeOfFlightStatus::WALL_DETECTED;
+            sensorReading.distanceMm = measurement.RangeMilliMeter;
     
         // Status 2: the return signal was too weak. No usable distance.
         // Accept this as "no wall detected," though a wall may still exist.
         } else if (measurement.RangeStatus == 2) {
             sensorReading.valid = true;
-            sensorReading.status = TimeOfFlightStatus::NoWallDetected;
+            sensorReading.status = TimeOfFlightStatus::NO_WALL_DETECTED;
         }
         
         // Other statuses leave valid false
     }
-    sensorReading.last_update_ms = millis();
+    sensorReading.lastUpdateMs = millis();
 }
 
 DistanceReading readDistance()
 {
     // Then, let's get the current time.
-    const uint32_t currentTime = millis();
+    const uint32_t currentTimeMs = millis();
 
     // This is updated in measurement intervals.
     // Outside of an interval, the most recent reading is returned.
-    if (currentTime - lastReadTime >= DISTANCE_MEASUREMENT_INTERVAL_MS) {
+    if (currentTimeMs - lastReadTimeMs >= DISTANCE_MEASUREMENT_INTERVAL_MS) {
         // Only access the hardware when it is connected.
         if (ROBOT_DISTANCE_IS_CONNECTED) {
             readSensor(distanceSensors[0], DISTANCE_I2C_ADDRESSES[0], reading.front);
@@ -110,11 +110,11 @@ DistanceReading readDistance()
         }
 
         // The combined reading is valid only if both sensor readings are valid.
-        reading.all_readings_valid = reading.front.valid && reading.right.valid;
-        reading.last_update_ms = millis();
+        reading.allReadingsValid = reading.front.valid && reading.right.valid;
+        reading.lastUpdateMs = millis();
 
         // Advance the interval even when the sensors are disconnected.
-        lastReadTime = currentTime;
+        lastReadTimeMs = currentTimeMs;
     }
     return reading;
 }

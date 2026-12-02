@@ -3,7 +3,7 @@
 const char *ssid = "Lab4-ZK";
 const char *password = "lab4bench";
 
-IPAddress robotIP(192, 168, 1, 131);
+IPAddress robotIp(192, 168, 1, 131);
 IPAddress subnetMask(255, 255, 255, 0);
 
 /**
@@ -12,6 +12,6 @@ IPAddress subnetMask(255, 255, 255, 0);
 void setupWiFi()
 {
     WiFi.mode(WIFI_AP);
-    WiFi.softAPConfig(robotIP, robotIP, subnetMask);
+    WiFi.softAPConfig(robotIp, robotIp, subnetMask);
     WiFi.softAP(ssid, password);
 }

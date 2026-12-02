@@ -1,38 +1,32 @@
 #pragma once
 
 #include <cstdint>
-#include "../sensors/vive_detection/vive_detection.h"
+#include <utility>
+
+// Motor speeds in RPM: first is left, second is right.
+constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{30.0f, 30.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{21.0f, 30.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{30.0f, 21.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-30.0f, 30.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_STOP_SPEED{0.0f, 0.0f};
 
 // Starting thresholds in millimeters; tune these on the robot.
 constexpr uint16_t WALL_FOLLOWING_FRONT_DISTANCE_MM = 200;
-constexpr uint16_t WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM = 300;
+constexpr uint16_t WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM = 400;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM = 100;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 200;
 
 // Minimum time spent turning in PATH_BLOCKED, in milliseconds.
-constexpr uint32_t WALL_FOLLOWING_BLOCKED_TURN_TIME_MS = 800;
+constexpr uint32_t WALL_FOLLOWING_BLOCKED_TURN_TIME_MS = 1200;
 
-// Check movement every two seconds, in raw Vive coordinate units.
-constexpr uint32_t WALL_FOLLOWING_POLL_INTERVAL_MS = 2000;
-constexpr uint16_t WALL_FOLLOWING_MIN_MOVEMENT = 20;
-
-enum class MovementStatus {
-    WAITING,
-    MOVING,
-    STOPPED
-};
+// Require sustained front clearance before leaving a blocked turn.
+constexpr uint32_t WALL_FOLLOWING_FRONT_CLEAR_TIME_MS = 200;
 
 enum class WallFollowStatus : uint8_t {
     FOLLOWING,
     FINDING_WALL,
     PATH_BLOCKED,
     STUCK
-};
-
-struct WallFollowPoll {
-    ViveReading position;
-    uint32_t time_MS = 0;
-    WallFollowStatus status = WallFollowStatus::FINDING_WALL;
 };
 
 // Keep these names in the same order as WallFollowStatus.
@@ -56,4 +50,4 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     bool called_as_substate = false);
+                     bool calledAsSubstate = false);

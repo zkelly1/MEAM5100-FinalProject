@@ -8,7 +8,7 @@
 // Values are defined once in wifi_info.cpp, using the Lab 4 network settings.
 extern const char *ssid;
 extern const char *password;
-extern IPAddress robotIP;
+extern IPAddress robotIp;
 extern IPAddress subnetMask;
 
 // I use port 8080 since ports 0-1023 are used for well-known services.

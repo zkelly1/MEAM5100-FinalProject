@@ -15,27 +15,27 @@
 #define VIVE_SYNC_ONLY 1 
 #define VIVE_RECEIVING 2
 
-#define KTYPE 2
-#define JTYPE 1
+#define K_TYPE 2
+#define J_TYPE 1
 
 class Vive510
 {
 private:
 
-  volatile uint32_t m_usRising ; // updated by interrupts 
-  volatile uint32_t m_usFalling ;
-  uint16_t m_xCoord;
-  uint16_t m_yCoord;
-  int m_vivestatus = 0;
-  int m_pin;               // signal input pin
-  int m_sweepWidth=50;
-  int m_pulseType; // 1 is J, 2 is K
+  volatile uint32_t risingUs ; // updated by interrupts
+  volatile uint32_t fallingUs ;
+  uint16_t xCoordinate;
+  uint16_t yCoordinate;
+  int viveStatus = 0;
+  int inputPin;               // signal input pin
+  int sweepWidthUs=50;
+  int pulseType; // 1 is J, 2 is K
   
-  uint32_t m_lastFalling;
-  int m_spurious;
+  uint32_t lastFallingUs;
+  int spurious;
 
-  int isJPulse(uint32_t pulsewidth);
-  int isKPulse(uint32_t pulsewidth);
+  int isJPulse(uint32_t pulseWidthUs);
+  int isKPulse(uint32_t pulseWidthUs);
   void processPulse();
   
 public:

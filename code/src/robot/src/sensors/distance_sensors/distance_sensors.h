@@ -20,18 +20,18 @@ constexpr uint32_t DISTANCE_I2C_CLOCK_HZ = 100000;
 constexpr uint32_t DISTANCE_MEASUREMENT_INTERVAL_MS = 50;
 
 enum class TimeOfFlightStatus : uint8_t {
-    NoWallDetected,
-    WallDetected
+    NO_WALL_DETECTED,
+    WALL_DETECTED
 };
 
 // Struct distance reading per sensor
 struct TimeOfFlightReading {
     // Distance is usable only when valid and status is WallDetected.
-    uint16_t distance_mm = 0;
-    TimeOfFlightStatus status = TimeOfFlightStatus::NoWallDetected;
+    uint16_t distanceMm = 0;
+    TimeOfFlightStatus status = TimeOfFlightStatus::NO_WALL_DETECTED;
     // A completed detection result, including NoWallDetected; false on errors.
     bool valid = false;
-    uint32_t last_update_ms = 0;
+    uint32_t lastUpdateMs = 0;
 };
 
 struct DistanceReading {
@@ -39,10 +39,10 @@ struct DistanceReading {
     // The front sensor uses XSHUT 40, and the right sensor uses XSHUT 41.
     TimeOfFlightReading front;
     TimeOfFlightReading right;
-    bool all_readings_valid = false;
+    bool allReadingsValid = false;
 
     // Time of the latest combined read attempt, including invalid readings.
-    uint32_t last_update_ms = 0;
+    uint32_t lastUpdateMs = 0;
 };
 
 // Function declarations

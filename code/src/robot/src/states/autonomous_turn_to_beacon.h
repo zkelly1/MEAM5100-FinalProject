@@ -1,14 +1,18 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
+
+// Motor speeds in RPM: first is left, second is right.
+constexpr std::pair<float, float> BEACON_DETECTION_TURN_SPEED{-10.0f, 10.0f};
 
 // Valid headings are between -180 and 180 degrees.
 #define UNDEFINED (-1000.0f)
 
-enum BeaconDetectionStatus : uint8_t {
-    FindingBeacon = 0,
-    BeaconFound = 1,
-    NoBeaconFound = 2
+enum class BeaconDetectionStatus : uint8_t {
+    FINDING_BEACON = 0,
+    BEACON_FOUND = 1,
+    NO_BEACON_FOUND = 2
 };
 
 // Keep these names in the same order as BeaconDetectionStatus.
@@ -31,7 +35,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     bool called_as_substate = false);
+                     bool calledAsSubstate = false);
 
 
 // Helper functions

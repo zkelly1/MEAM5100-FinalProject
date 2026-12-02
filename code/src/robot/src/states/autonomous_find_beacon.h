@@ -10,11 +10,11 @@ static const std::vector<std::pair<int, int>> AUTONOMOUS_FIND_BEACON_WAYPOINTS =
 };
 
 enum class BeaconSearchStatus : uint8_t {
-    Navigating,
-    Sweeping,
-    BeaconFound,
-    NoPathFound,
-    NoBeaconFound
+    NAVIGATING,
+    SWEEPING,
+    BEACON_FOUND,
+    NO_PATH_FOUND,
+    NO_BEACON_FOUND
 };
 
 // Keep these names in the same order as BeaconSearchStatus.
@@ -38,4 +38,4 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     bool called_as_substate = false);
+                     bool calledAsSubstate = false);

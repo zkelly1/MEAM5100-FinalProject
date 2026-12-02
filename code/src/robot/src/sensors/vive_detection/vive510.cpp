@@ -23,42 +23,42 @@ void IRAM_ATTR m_pulseISR(void *v) {
 }
 
 Vive510::Vive510(int pin) {
-  m_pin = pin;
+  inputPin = pin;
 }
 
-void IRAM_ATTR Vive510::pulseISR(uint32_t us) {
-    if (digitalRead(m_pin)==HIGH) {
-      m_usRising = us;
+void IRAM_ATTR Vive510::pulseISR(uint32_t timestampUs) {
+    if (digitalRead(inputPin)==HIGH) {
+      risingUs = timestampUs;
     }
     else { 
-      m_usFalling = us;
+      fallingUs = timestampUs;
     }
-    if (m_vivestatus == VIVE_RECEIVING)   processPulse();
+    if (viveStatus == VIVE_RECEIVING)   processPulse();
 }
 
 
 uint16_t Vive510::xCoord(){
-  return m_xCoord;
+  return xCoordinate;
 }
 
 uint16_t Vive510::yCoord(){
-  return m_yCoord;
+  return yCoordinate;
 }
 
-int Vive510::isKPulse(uint32_t pulsewidth){
-  if (pulsewidth < 75 || 
-      (pulsewidth > 85 && pulsewidth < 95) || 
-      (pulsewidth > 106 && pulsewidth < 117) ||
-      (pulsewidth > 127 && pulsewidth < 137) 
+int Vive510::isKPulse(uint32_t pulseWidthUs){
+  if (pulseWidthUs < 75 ||
+      (pulseWidthUs > 85 && pulseWidthUs < 95) ||
+      (pulseWidthUs > 106 && pulseWidthUs < 117) ||
+      (pulseWidthUs > 127 && pulseWidthUs < 137)
   ) return false;
   else return true;
 }
 
-int Vive510::isJPulse(uint32_t pulsewidth){
-  if (pulsewidth < 75 || 
-      (pulsewidth > 85 && pulsewidth < 95) || 
-      (pulsewidth > 106 && pulsewidth < 117) ||
-      (pulsewidth > 127 && pulsewidth < 137) 
+int Vive510::isJPulse(uint32_t pulseWidthUs){
+  if (pulseWidthUs < 75 ||
+      (pulseWidthUs > 85 && pulseWidthUs < 95) ||
+      (pulseWidthUs > 106 && pulseWidthUs < 117) ||
+      (pulseWidthUs > 127 && pulseWidthUs < 137)
   ) return true;
   else return false;
 }
@@ -67,101 +67,101 @@ int Vive510::isJPulse(uint32_t pulsewidth){
 void Vive510::processPulse() {
  // static int checkflag=0;
 
-  if (m_lastFalling != m_usFalling) {
-    int pulsewidth = m_usFalling-m_usRising;
+  if (lastFallingUs != fallingUs) {
+    int pulseWidthUs = fallingUs-risingUs;
     
-    if (pulsewidth > m_sweepWidth) {
-      if (pulsewidth > 140) { //pulse too long. bad pulse
+    if (pulseWidthUs > sweepWidthUs) {
+      if (pulseWidthUs > 140) { //pulse too long. bad pulse
 #ifdef DEBUG2
-        ets_printf("P%d Spur %d width:%d \n",m_pin,m_spurious,pulsewidth);
+        ets_printf("P%d Spur %d width:%d \n",inputPin,spurious,pulseWidthUs);
 #endif
-        m_pulseType = 0;
+        pulseType = 0;
       }
-      else if (isKPulse(pulsewidth)) {
-        m_pulseType = KTYPE;
+      else if (isKPulse(pulseWidthUs)) {
+        pulseType = K_TYPE;
 #ifdef DEBUG
-  ets_printf("\nKPin%d width=%d ", m_pin, pulsewidth);
+  ets_printf("\nKPin%d width=%d ", inputPin, pulseWidthUs);
 #endif
       } 
-      else if (isJPulse(pulsewidth)) {
-        m_pulseType = JTYPE;
+      else if (isJPulse(pulseWidthUs)) {
+        pulseType = J_TYPE;
 #ifdef DEBUG
-  ets_printf("\tJPin%d width=%d", m_pin, pulsewidth);
+  ets_printf("\tJPin%d width=%d", inputPin, pulseWidthUs);
 #endif
       }
     }
     else { // x sweep or y sweep
 #ifdef DEBUG
-      ets_printf("Pin%d:%d  r=%d", m_pin,pulsewidth,m_usRising-m_lastFalling);
+      ets_printf("Pin%d:%d  r=%d", inputPin,pulseWidthUs,risingUs-lastFallingUs);
 #endif
-      if (m_pulseType == JTYPE)  m_yCoord = m_usRising-m_lastFalling;
-      if (m_pulseType == KTYPE)  m_xCoord = m_usRising-m_lastFalling;
+      if (pulseType == J_TYPE)  yCoordinate = risingUs-lastFallingUs;
+      if (pulseType == K_TYPE)  xCoordinate = risingUs-lastFallingUs;
       
-       m_spurious = 0;
+       spurious = 0;
     }
     
-    if (m_spurious++ > 60) m_vivestatus=VIVE_SYNC_ONLY; 
+    if (spurious++ > 60) viveStatus=VIVE_SYNC_ONLY;
     
-    m_lastFalling = m_usFalling;
+    lastFallingUs = fallingUs;
   }
 }
 
 void Vive510::start() {
   // use ESP32 version of attachInterrupt to allow THIS argument
-  attachInterruptArg(digitalPinToInterrupt(m_pin), m_pulseISR,  this,  CHANGE);
+  attachInterruptArg(digitalPinToInterrupt(inputPin), m_pulseISR,  this,  CHANGE);
 }
 
 void Vive510::begin() {
-  pinMode(m_pin, INPUT);  
+  pinMode(inputPin, INPUT);
   start();
 }
   
 void Vive510::begin(int pin) {
-  m_pin = pin;
-  pinMode(m_pin, INPUT);  
+  inputPin = pin;
+  pinMode(inputPin, INPUT);
   start();
 }
   
 void Vive510::stop() {
-  detachInterrupt(digitalPinToInterrupt(m_pin));
+  detachInterrupt(digitalPinToInterrupt(inputPin));
 }
 
 int Vive510::status() {
-  return m_vivestatus;
+  return viveStatus;
 }
 
 uint32_t  Vive510::sync(int reps){
   int i=0;
-  uint32_t m_lastFalling;
-  uint32_t startms = millis();
-  m_lastFalling = m_usFalling;
+  uint32_t lastFallingUs;
+  uint32_t startMs = millis();
+  lastFallingUs = fallingUs;
   
-  while (millis()-startms < (reps+1)*1000/120) { // count  pulses
-    if (m_lastFalling != m_usFalling) {
-      m_lastFalling = m_usFalling;
+  while (millis()-startMs < (reps+1)*1000/120) { // count  pulses
+    if (lastFallingUs != fallingUs) {
+      lastFallingUs = fallingUs;
       i++;
     }
     yield();
   }
 
   if (i == 0) {
-    m_vivestatus = VIVE_NO_SIGNAL; // just for debugging info
+    viveStatus = VIVE_NO_SIGNAL; // just for debugging info
 #ifdef DEBUG2
     ets_printf("no signal ");
 #endif
   }
   else if (i < 2*reps) {
-    m_vivestatus = VIVE_SYNC_ONLY; // just for debugging info
+    viveStatus = VIVE_SYNC_ONLY; // just for debugging info
 #ifdef DEBUG2
  ets_printf("missing some pulses %d/%d ",i,2*reps);
 #endif
   } 
   else {
-    m_vivestatus = VIVE_RECEIVING;
+    viveStatus = VIVE_RECEIVING;
 #ifdef DEBUG2
   ets_printf(" Sweep and Sync received ");
 #endif
   }
  
-  return m_vivestatus;
+  return viveStatus;
 }

@@ -9,6 +9,6 @@ const char *const STATE_STRS[STATE_COUNT] = {
     "STATE_AUTONOMOUS_TURN_TO_BEACON"
 };
 
-RobotState CURRENT_STATE = RobotState::ManualControl;
-RobotState PREVIOUS_STATE = RobotState::ManualControl;
-const char *ROBOT_STATUS = "UNKNOWN";
+RobotState currentState = RobotState::MANUAL_CONTROL;
+RobotState previousState = RobotState::MANUAL_CONTROL;
+const char *robotStatus = "UNKNOWN";

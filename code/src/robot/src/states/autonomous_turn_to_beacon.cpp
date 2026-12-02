@@ -11,13 +11,17 @@ const char *const BEACON_DETECTION_STATUS_STRS[BEACON_DETECTION_STATUS_COUNT] = 
 
 static float previousHeading = UNDEFINED;
 static float sweptDegrees = 0.0f;
-static BeaconDetectionStatus detectionStatus = FindingBeacon;
+static BeaconDetectionStatus detectionStatus = BeaconDetectionStatus::FINDING_BEACON;
+static MotorInput previousMotorInput{0.0f, 0.0f, true};
+static uint32_t lastValidMotorUpdateMs = 0;
 
 void resetBeaconSweep()
 {
     previousHeading = UNDEFINED;
     sweptDegrees = 0.0f;
-    detectionStatus = FindingBeacon;
+    detectionStatus = BeaconDetectionStatus::FINDING_BEACON;
+    previousMotorInput = {0.0f, 0.0f, true};
+    lastValidMotorUpdateMs = 0;
 }
 
 BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
@@ -27,20 +31,18 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     const bool called_as_substate)
+                     const bool calledAsSubstate)
 {
-    // Default to stopped while waiting for heading, or after finishing a scan.
+    // Default to stopped before the first valid decision, or after a scan.
     MotorInput motorInput{};
     motorInput.valid = true;
+    const uint32_t nowMs = millis();
 
-    // First, we need heading measurements before we do any of this, 
-    // so just skip if we don't have heading measurements
-    if (position.all_readings_valid && std::isfinite(position.heading)) {
+    // A new decision needs valid heading measurements.
+    if (position.allReadingsValid && std::isfinite(position.heading)) {
 
         // If we are finding the beacon (e.g. haven't completed a 360 degree turn / not found it yet)
-        if (detectionStatus == FindingBeacon) {
-            
-            
+        if (detectionStatus == BeaconDetectionStatus::FINDING_BEACON) {
             if (previousHeading != UNDEFINED) {
                 // Use the shortest signed change across the -180/180 boundary.
                 // Accumulate signed motion so small back-and-forth noise cancels.
@@ -51,28 +53,39 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
 
             // See if we found the beacon
             const bool beaconFound = beacon.valid &&
-                (beacon.clamped_25hz == BEACON_25_FREQUENCY_HZ ||
-                 beacon.clamped_662hz == BEACON_662_FREQUENCY_HZ);
+                (beacon.clamped25Hz == BEACON_25_FREQUENCY_HZ ||
+                 beacon.clamped662Hz == BEACON_662_FREQUENCY_HZ);
 
             // If we found the beacon, simply update our status
             if (beaconFound) {
-                detectionStatus = BeaconFound;
+                detectionStatus = BeaconDetectionStatus::BEACON_FOUND;
             
             // Otherwise, if we have completed a 360 degree rotation, 
             // without finding the beacon before, then update status to no beacon found
             } else if (std::fabs(sweptDegrees) >= 360.0f) {
-                detectionStatus = NoBeaconFound;
+                detectionStatus = BeaconDetectionStatus::NO_BEACON_FOUND;
             
             
             // Otherwise, just keep turning
             } else {
-                motorInput.leftRPM = -10.0f;
-                motorInput.rightRPM = 10.0f;
+                motorInput.leftRpm = BEACON_DETECTION_TURN_SPEED.first;
+                motorInput.rightRpm = BEACON_DETECTION_TURN_SPEED.second;
             }
         }
-    
-    
+
+        // Cache the sensor-based decision so that if we lose readings 
+        // for a brief time we don't abruptly stop. 
+        previousMotorInput = motorInput;
+        lastValidMotorUpdateMs = nowMs;
+
     } else {
+        // If we've elapsed the timeout period of just using the cached reading, 
+        // let's just stop everything and wait until we have sensors again 
+        if (nowMs - lastValidMotorUpdateMs > MOTOR_COMMAND_TIMEOUT_MS) {
+            previousMotorInput = {0.0f, 0.0f, true};
+        }
+        motorInput = previousMotorInput;
+        
         // Do not infer rotation across a tracking gap. Resume measuring from
         // the next valid heading; any unobserved rotation is not counted.
         previousHeading = UNDEFINED;
@@ -81,8 +94,8 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
     
     // Keep the stamina override and motor update common to every path.
     if (stamina.valid && stamina.points == 0) {
-        motorInput.leftRPM = 0.0f;
-        motorInput.rightRPM = 0.0f;
+        motorInput.leftRpm = 0.0f;
+        motorInput.rightRpm = 0.0f;
     }
     updateMotorRPM(motorInput);
 
@@ -92,15 +105,15 @@ BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
 
     // If we are finished in this state, reset the variables 
     // used in this state
-    if(detectionStatus == BeaconFound || detectionStatus == NoBeaconFound) {
+    if(detectionStatus == BeaconDetectionStatus::BEACON_FOUND || detectionStatus == BeaconDetectionStatus::NO_BEACON_FOUND) {
         resetBeaconSweep(); 
 
         // If we are finished in this state and we are 
         // not called as a substate, then we can 
         // just switch back to manual control
-        if(!called_as_substate) {
-            PREVIOUS_STATE = CURRENT_STATE;
-            CURRENT_STATE = RobotState::ManualControl;
+        if(!calledAsSubstate) {
+            previousState = currentState;
+            currentState = RobotState::MANUAL_CONTROL;
         }
     }
 

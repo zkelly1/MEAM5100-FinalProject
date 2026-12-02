@@ -45,17 +45,17 @@ struct ArmReading {
     float requestedAngleDegrees = ARMS_START_ANGLE_DEGREES;
     uint16_t pulseWidthUs = 0;
     bool valid = false;
-    uint32_t last_update_ms = 0;
+    uint32_t lastUpdateMs = 0;
 };
 
 struct ArmsReading {
     // Keep a reading for each of our arms.
     ArmReading swing;
     ArmReading scoop;
-    bool all_readings_valid = false;
+    bool allReadingsValid = false;
 
     // Time of the latest combined read attempt, including invalid readings.
-    uint32_t last_update_ms = 0;
+    uint32_t lastUpdateMs = 0;
 };
 
 // Function declarations

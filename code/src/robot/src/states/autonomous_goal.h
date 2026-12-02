@@ -15,4 +15,4 @@ void autonomous_goal(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     bool called_as_substate = false);
+                     bool calledAsSubstate = false);

@@ -123,8 +123,21 @@ def wedge(name, xa, xb, reverse=False):
     solid(name, (xa, Y0, 0), geometry, 'ramp')
 
 
-def railing(name, xa, xb, y, za, zb):
+def railing(name, xa, xb, y, za, zb, continuous=False):
     width, height = A['rail_post_width'], A['rail_height']
+    if continuous:
+        # Solid rear panel follows the ramp surface without gaps between posts.
+        run, rise = xb - xa, zb - za
+        bottom = [(0, 0, 0), (run, 0, rise), (run, width, rise), (0, width, 0)]
+        vertices = bottom + [(x, yy, z + height) for x, yy, z in bottom]
+        faces = [(0, 3, 2, 1), (0, 1, 5, 4), (1, 2, 6, 5),
+                 (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)]
+        geometry = ('IndexedFaceSet { coord Coordinate { point [ ' +
+                    ', '.join(vec(v * INCH for v in p) for p in vertices) +
+                    ' ] } coordIndex [ ' + ', '.join(' '.join(map(str, f)) + ' -1' for f in faces) + ' ] }')
+        solid(name + '_wall', (xa, y - width / 2, za), geometry, 'rail')
+        return
+
     count = max(1, math.ceil((xb - xa) / A['rail_post_spacing']))
     for i in range(count + 1):
         f = i / count
@@ -226,9 +239,9 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.7 castShadows FALSE }}
     wedge('blue_ramp', X1, L-START, reverse=True)
     box('central_platform', ((X0+X1)/2, (Y0+W)/2, H/2), (X1-X0, D['ramp_width'], H), 'ramp')
     for edge, y in [('outer', W-A['rail_post_width']/2), ('inner', Y0+A['rail_post_width']/2)]:
-        railing('red_'+edge, START, X0, y, 0, H)
-        railing('blue_'+edge, X1, L-START, y, H, 0)
-    railing('platform_outer', X0, X1, W-A['rail_post_width']/2, H, H)
+        railing('red_'+edge, START, X0, y, 0, H, continuous=edge == 'outer')
+        railing('blue_'+edge, X1, L-START, y, H, 0, continuous=edge == 'outer')
+    railing('platform_outer', X0, X1, W-A['rail_post_width']/2, H, H, continuous=True)
     gt = A['goal_wall_thickness']
     opening = D['high_goal_width'] + 2*gt
     railing('platform_inner', X0+opening, X1-opening, Y0+A['rail_post_width']/2, H, H)
@@ -354,5 +367,6 @@ def validate():
 if __name__ == '__main__':
     validate()
     path = build_world()
+    runpy.run_path(str(ROOT / 'generate_map_obstacles.py'), run_name='__main__')
     build_plan()
     print(f'Wrote {path} and previews/field_plan.svg')

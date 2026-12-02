@@ -23,12 +23,12 @@ constexpr bool ROBOT_DISTANCE_IS_CONNECTED = true;
 // States: Enums for quick reference 
 constexpr uint8_t STATE_COUNT = 6;
 enum class RobotState : uint8_t {
-    ManualControl = 0,
-    AutonomousNavigate = 1,
-    AutonomousWallFollow = 2,
-    AutonomousGoal = 3,
-    AutonomousFindBeacon = 4,
-    AutonomousTurnToBeacon = 5
+    MANUAL_CONTROL = 0,
+    AUTONOMOUS_NAVIGATE = 1,
+    AUTONOMOUS_WALL_FOLLOW = 2,
+    AUTONOMOUS_GOAL = 3,
+    AUTONOMOUS_FIND_BEACON = 4,
+    AUTONOMOUS_TURN_TO_BEACON = 5
 };
 
 // States: Also we will make a list of string representations of those 
@@ -36,11 +36,11 @@ enum class RobotState : uint8_t {
 extern const char *const STATE_STRS[STATE_COUNT];
 
 // States: Keep track of the current state and previous state 
-extern RobotState CURRENT_STATE;
-extern RobotState PREVIOUS_STATE;
+extern RobotState currentState;
+extern RobotState previousState;
 
 // Status text returned by the current state's behavior.
-extern const char *ROBOT_STATUS;
+extern const char *robotStatus;
 
 // Reserved wiring from Team 12 circuit document; drivers not implemented yet.
 constexpr uint8_t BATTERY_SENSE_PIN = 3;

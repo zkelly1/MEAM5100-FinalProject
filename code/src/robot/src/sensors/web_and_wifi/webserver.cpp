@@ -88,14 +88,14 @@ static void sendState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data. 
     // count one incoming request per handler call, not TCP ACKs or resends.
-    ++received_packets;
+    ++receivedPackets;
 
     // Copy the global state into local variables for this response.
-    const uint8_t currentStateIdx = static_cast<uint8_t>(CURRENT_STATE);
-    const uint8_t previousStateIdx = static_cast<uint8_t>(PREVIOUS_STATE);
+    const uint8_t currentStateIdx = static_cast<uint8_t>(currentState);
+    const uint8_t previousStateIdx = static_cast<uint8_t>(previousState);
     
     // Milliseconds since the ESP32 started
-    const uint32_t timestamp = millis();
+    const uint32_t timestampMs = millis();
 
     // Initialize the response 
     JsonDocument response;
@@ -112,21 +112,21 @@ static void sendState()
     if (previousStateIdx < STATE_COUNT) {
         response["state"]["previous_state_name"] = STATE_STRS[previousStateIdx];
     }
-    response["state"]["status"] = ROBOT_STATUS;
+    response["state"]["status"] = robotStatus;
 
     // Beacon readings are always reported; -1 identifies an unrecognized frequency.
-    response["beacon"]["raw_25hz"] = stateSnapshot.beacon.raw_25hz;
-    response["beacon"]["clamped_25hz"] = stateSnapshot.beacon.clamped_25hz;
-    response["beacon"]["raw_662hz"] = stateSnapshot.beacon.raw_662hz;
-    response["beacon"]["clamped_662hz"] = stateSnapshot.beacon.clamped_662hz;
+    response["beacon"]["raw_25hz"] = stateSnapshot.beacon.raw25Hz;
+    response["beacon"]["clamped_25hz"] = stateSnapshot.beacon.clamped25Hz;
+    response["beacon"]["raw_662hz"] = stateSnapshot.beacon.raw662Hz;
+    response["beacon"]["clamped_662hz"] = stateSnapshot.beacon.clamped662Hz;
 
     // Motor targets and encoder speed magnitudes from the cached reading.
-    response["motor"]["leftRequestedRPM"] = stateSnapshot.motor.leftRequestedRPM;
+    response["motor"]["leftRequestedRPM"] = stateSnapshot.motor.leftRequestedRpm;
     response["motor"]["leftEncoderCount"] = stateSnapshot.motor.leftEncoderCount;
-    response["motor"]["leftObservedRPM"] = stateSnapshot.motor.leftObservedRPM;
-    response["motor"]["rightRequestedRPM"] = stateSnapshot.motor.rightRequestedRPM;
+    response["motor"]["leftObservedRPM"] = stateSnapshot.motor.leftObservedRpm;
+    response["motor"]["rightRequestedRPM"] = stateSnapshot.motor.rightRequestedRpm;
     response["motor"]["rightEncoderCount"] = stateSnapshot.motor.rightEncoderCount;
-    response["motor"]["rightObservedRPM"] = stateSnapshot.motor.rightObservedRPM;
+    response["motor"]["rightObservedRPM"] = stateSnapshot.motor.rightObservedRpm;
 
     // Arms: only send the last command if the reading is valid.
     // The current website controls the swing arm; scoop control can be added separately.
@@ -136,7 +136,7 @@ static void sendState()
     if (stateSnapshot.arms.swing.valid) {
         response["arms"]["swing"]["requestedAngleDegrees"] = stateSnapshot.arms.swing.requestedAngleDegrees;
         response["arms"]["swing"]["pulseWidthUs"] = stateSnapshot.arms.swing.pulseWidthUs;
-        response["arms"]["swing"]["last_update_ms"] = stateSnapshot.arms.swing.last_update_ms;
+        response["arms"]["swing"]["last_update_ms"] = stateSnapshot.arms.swing.lastUpdateMs;
     }
     response["arms"]["scoop"]["requestedAngleDegrees"] = nullptr;
     response["arms"]["scoop"]["pulseWidthUs"] = nullptr;
@@ -144,12 +144,12 @@ static void sendState()
     if (stateSnapshot.arms.scoop.valid) {
         response["arms"]["scoop"]["requestedAngleDegrees"] = stateSnapshot.arms.scoop.requestedAngleDegrees;
         response["arms"]["scoop"]["pulseWidthUs"] = stateSnapshot.arms.scoop.pulseWidthUs;
-        response["arms"]["scoop"]["last_update_ms"] = stateSnapshot.arms.scoop.last_update_ms;
+        response["arms"]["scoop"]["last_update_ms"] = stateSnapshot.arms.scoop.lastUpdateMs;
     }
 
     // Top Hat: keep missing readings distinct from an actual zero stamina.
     response["tophat"]["is_mobile"] = nullptr;
-    response["tophat"]["received_packets"] = received_packets;
+    response["tophat"]["received_packets"] = receivedPackets;
     response["tophat"]["stamina"] = nullptr;
     if (stateSnapshot.stamina.valid) {
         response["tophat"]["stamina"] = stateSnapshot.stamina.points;
@@ -170,20 +170,20 @@ static void sendState()
         response["vive"]["vive_back_position_x_y"][1] = stateSnapshot.position.back.y;
     }
     response["vive"]["heading"] = nullptr;
-    if (stateSnapshot.position.all_readings_valid && isfinite(stateSnapshot.position.heading)) {
+    if (stateSnapshot.position.allReadingsValid && isfinite(stateSnapshot.position.heading)) {
         response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
     // Distance: report the front and right sensors separately, in millimeters.
     response["distance"]["front"] = nullptr;
     if (stateSnapshot.distance.front.valid &&
-        stateSnapshot.distance.front.status == TimeOfFlightStatus::WallDetected) {
-        response["distance"]["front"] = stateSnapshot.distance.front.distance_mm;
+        stateSnapshot.distance.front.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["front"] = stateSnapshot.distance.front.distanceMm;
     }
     response["distance"]["right"] = nullptr;
     if (stateSnapshot.distance.right.valid &&
-        stateSnapshot.distance.right.status == TimeOfFlightStatus::WallDetected) {
-        response["distance"]["right"] = stateSnapshot.distance.right.distance_mm;
+        stateSnapshot.distance.right.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["right"] = stateSnapshot.distance.right.distanceMm;
     }
 
     // Navigator: mode, planned cell IDs, and raw/grid coordinates for this search.
@@ -193,17 +193,17 @@ static void sendState()
     for (const int id : stateSnapshot.navigator.path) {
         navigatorPath.add(id);
     }
-    response["navigator"]["startPosXY"][0] = stateSnapshot.navigator.startPosXY.first;
-    response["navigator"]["startPosXY"][1] = stateSnapshot.navigator.startPosXY.second;
-    response["navigator"]["startCellXY"][0] = stateSnapshot.navigator.startCellXY.first;
-    response["navigator"]["startCellXY"][1] = stateSnapshot.navigator.startCellXY.second;
-    response["navigator"]["goalPosXY"][0] = stateSnapshot.navigator.goalPosXY.first;
-    response["navigator"]["goalPosXY"][1] = stateSnapshot.navigator.goalPosXY.second;
-    response["navigator"]["goalCellXY"][0] = stateSnapshot.navigator.goalCellXY.first;
-    response["navigator"]["goalCellXY"][1] = stateSnapshot.navigator.goalCellXY.second;
+    response["navigator"]["startPosXY"][0] = stateSnapshot.navigator.startPosXy.first;
+    response["navigator"]["startPosXY"][1] = stateSnapshot.navigator.startPosXy.second;
+    response["navigator"]["startCellXY"][0] = stateSnapshot.navigator.startCellXy.first;
+    response["navigator"]["startCellXY"][1] = stateSnapshot.navigator.startCellXy.second;
+    response["navigator"]["goalPosXY"][0] = stateSnapshot.navigator.goalPosXy.first;
+    response["navigator"]["goalPosXY"][1] = stateSnapshot.navigator.goalPosXy.second;
+    response["navigator"]["goalCellXY"][0] = stateSnapshot.navigator.goalCellXy.first;
+    response["navigator"]["goalCellXY"][1] = stateSnapshot.navigator.goalCellXy.second;
 
     // Metadata: milliseconds since the ESP32 started.
-    response["metadata"]["timestamp"] = timestamp;
+    response["metadata"]["timestamp"] = timestampMs;
 
     // Sent the JSON to the caller
     sendJson(200, response);
@@ -214,7 +214,7 @@ static void receiveState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data:
     // count one incoming request per handler call, not TCP ACKs or resends.
-    ++received_packets;
+    ++receivedPackets;
 
     // First, let's read the JSON command we just received.
     JsonDocument command;
@@ -281,9 +281,9 @@ static void receiveState()
     }
 
     // Grab the speeds and check that neither is infinite or NaN.
-    const float leftRPM = command["motor"]["leftRPM"].as<float>();
-    const float rightRPM = command["motor"]["rightRPM"].as<float>();
-    if (!isfinite(leftRPM) || !isfinite(rightRPM)) {
+    const float leftRpm = command["motor"]["leftRPM"].as<float>();
+    const float rightRpm = command["motor"]["rightRPM"].as<float>();
+    if (!isfinite(leftRpm) || !isfinite(rightRpm)) {
         sendError(400, "Motor RPM values must be finite");
         return;
     }
@@ -350,14 +350,14 @@ static void receiveState()
 
     // A null goal is allowed in other states, but not during navigation.
     const bool hasGoal = !command["vive"]["goal"].isNull();
-    if (static_cast<RobotState>(requestedStateIdx) == RobotState::AutonomousNavigate && !hasGoal) {
+    if (static_cast<RobotState>(requestedStateIdx) == RobotState::AUTONOMOUS_NAVIGATE && !hasGoal) {
         sendError(400, "vive.goal cannot be null for autonomous navigation");
         return;
     }
 
     // Read the supplied goal into its coordinate pair.
-    std::pair<int, int> goalPosXY{};
-    if (hasGoal && !readViveEndpoint(command["vive"]["goal"], goalPosXY)) {
+    std::pair<int, int> goalPosXy{};
+    if (hasGoal && !readViveEndpoint(command["vive"]["goal"], goalPosXy)) {
         sendError(400, "vive.goal must be [x, y]: exactly two integers within the configured Vive bounds");
         return;
     }
@@ -384,11 +384,11 @@ static void receiveState()
 
     // If everything checks out, update the next command.
     // We wait until here so a bad request cannot partially change it.
-    nextCommand.leftRPM = leftRPM;
-    nextCommand.rightRPM = rightRPM;
+    nextCommand.leftRpm = leftRpm;
+    nextCommand.rightRpm = rightRpm;
     nextCommand.requestedStateIdx = static_cast<RobotState>(requestedStateIdx);
-    nextCommand.timestamp = command["metadata"]["timestamp"];
-    nextCommand.goalPosXY = goalPosXY;
+    nextCommand.timestampMs = command["metadata"]["timestamp"];
+    nextCommand.goalPosXy = goalPosXy;
     nextCommand.arms = armsInput;
     nextCommand.valid = true;
 

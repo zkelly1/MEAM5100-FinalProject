@@ -4,7 +4,7 @@
 #include <utility>
 #include "tophat.h"
 
-uint8_t received_packets = 0;
+uint8_t receivedPackets = 0;
 
 // Send the packet count. A zero I2C result means the send succeeded.
 static bool tophat_send(uint8_t data)
@@ -52,21 +52,21 @@ void setupTophat()
 StaminaReading readStamina()
 {
     // Let's store the last read time of when we polled the Top Hat.
-    static uint32_t lastReadTime = 0;
+    static uint32_t lastReadTimeMs = 0;
 
     // This is updated in measurement intervals.
     // Outside of an interval, the most recent reading is returned.
     static StaminaReading reading{};
 
     // Then, let's get the current time.
-    const uint32_t currentTime = millis();
+    const uint32_t currentTimeMs = millis();
 
 
     // Let's get the current reading when the measurement interval has elapsed.
-    if (currentTime - lastReadTime >= TOPHAT_MEASUREMENT_INTERVAL_MS) {
+    if (currentTimeMs - lastReadTimeMs >= TOPHAT_MEASUREMENT_INTERVAL_MS) {
         // Only access the hardware when it is connected.
         if (ROBOT_TOPHAT_IS_CONNECTED) {
-            const uint8_t packets = received_packets;
+            const uint8_t packets = receivedPackets;
             const bool sendSucceeded = tophat_send(packets);
 
             // Start with an invalid reading unless everything works
@@ -91,10 +91,10 @@ StaminaReading readStamina()
 
         // Start a new packet-count interval, including when simulating
         // with the Top Hat disconnected.
-        received_packets = 0; 
+        receivedPackets = 0;
 
         // Advance the interval even when the sensor is disconnected.
-        lastReadTime = currentTime;
+        lastReadTimeMs = currentTimeMs;
     }
 
     return reading;

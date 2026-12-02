@@ -29,8 +29,8 @@ void setupVive()
 }
 
 struct ViveHistory {
-    uint16_t x0 = 0, oldx1 = 0, oldx2 = 0;
-    uint16_t y0 = 0, oldy1 = 0, oldy2 = 0;
+    uint16_t x0 = 0, oldX1 = 0, oldX2 = 0;
+    uint16_t y0 = 0, oldY1 = 0, oldY2 = 0;
 };
 
 static void readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &reading)
@@ -39,15 +39,15 @@ static void readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
     // in the demo code
     if (vive.status() == VIVE_RECEIVING) {
         // Shift the previous coordinates back before taking the newest sample.
-        history.oldx2 = history.oldx1;
-        history.oldy2 = history.oldy1;
-        history.oldx1 = history.x0;
-        history.oldy1 = history.y0;
+        history.oldX2 = history.oldX1;
+        history.oldY2 = history.oldY1;
+        history.oldX1 = history.x0;
+        history.oldY1 = history.y0;
         history.x0 = vive.xCoord();
         history.y0 = vive.yCoord();
 
-        reading.x = med3filt(history.x0, history.oldx1, history.oldx2);
-        reading.y = med3filt(history.y0, history.oldy1, history.oldy2);
+        reading.x = med3filt(history.x0, history.oldX1, history.oldX2);
+        reading.y = med3filt(history.y0, history.oldY1, history.oldY2);
         reading.valid = reading.x >= VIVE_MIN_COORD && reading.x <= VIVE_MAX_COORD &&
                         reading.y >= VIVE_MIN_COORD && reading.y <= VIVE_MAX_COORD;
 
@@ -72,7 +72,7 @@ static void readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
     }
 
     // Save the last time we updated this sensor
-    reading.last_update_ms = millis();
+    reading.lastUpdateMs = millis();
 }
 
 // Point from the back receiver toward the front receiver to get orientation.
@@ -92,7 +92,7 @@ static float calculate_heading(const ViveReading &front, const ViveReading &back
 PositionReading readPosition()
 {
     // Let's store the last read time of when we polled the vive
-    static uint32_t lastReadTime = 0;
+    static uint32_t lastReadTimeMs = 0;
 
     // Structs to store previous reading so we can do denoising
     static ViveHistory frontHistory{};
@@ -103,12 +103,12 @@ PositionReading readPosition()
     static PositionReading reading{};
 
     // Then, let's get the current time
-    const uint32_t currentTime = millis();
+    const uint32_t currentTimeMs = millis();
 
 
 
     // Let's get the current reading
-    if (currentTime - lastReadTime >= VIVE_MEASUREMENT_INTERVAL_MS) {
+    if (currentTimeMs - lastReadTimeMs >= VIVE_MEASUREMENT_INTERVAL_MS) {
 
         // Only access the hardware when it is connected.
         if (ROBOT_VIVE_IS_CONNECTED) {
@@ -119,18 +119,18 @@ PositionReading readPosition()
 
         // Get the heading of the sensor if both positions are valid, otherwise
         // mark it as NAN
-        reading.all_readings_valid = reading.front.valid && reading.back.valid;
-        if (reading.all_readings_valid) {
+        reading.allReadingsValid = reading.front.valid && reading.back.valid;
+        if (reading.allReadingsValid) {
             reading.heading = calculate_heading(reading.front, reading.back);
         } else {
             reading.heading = NAN;
         }
 
         // Save the combined update time after both reads and the heading update.
-        reading.last_update_ms = millis();
+        reading.lastUpdateMs = millis();
 
         // Advance the interval even when the sensors are disconnected.
-        lastReadTime = currentTime;
+        lastReadTimeMs = currentTimeMs;
     }
 
     return reading;

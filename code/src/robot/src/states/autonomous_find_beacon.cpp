@@ -16,12 +16,12 @@ const char *const BEACON_SEARCH_STATUS_STRS[BEACON_SEARCH_STATUS_COUNT] = {
 // the current position we are at first before
 // going through the waypoints.
 static int currentWaypointIdx = -1;
-static BeaconSearchStatus detectionStatus = BeaconSearchStatus::Navigating;
+static BeaconSearchStatus detectionStatus = BeaconSearchStatus::NAVIGATING;
 
 void resetBeaconSearch()
 {
     currentWaypointIdx = -1;
-    detectionStatus = BeaconSearchStatus::Navigating;
+    detectionStatus = BeaconSearchStatus::NAVIGATING;
     resetBeaconSweep();
     resetNav();
 }
@@ -33,13 +33,13 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     const bool called_as_substate)
+                     const bool calledAsSubstate)
 {
    
     switch (detectionStatus) {
         // If we are navigating to a waypoint before doing a 360 degree sweep at that point 
         // (we "navigate" to the current starting position too as a hack)
-        case BeaconSearchStatus::Navigating: {
+        case BeaconSearchStatus::NAVIGATING: {
             // First, to do anything, we need a valid front position sensor reading
             if (!position.front.valid) {
                 return detectionStatus;
@@ -57,18 +57,18 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             // point
             WebReading navigationCommand;
             navigationCommand.valid = true;
-            navigationCommand.goalPosXY = nextNavPoint;
+            navigationCommand.goalPosXy = nextNavPoint;
             const NavigationStatus navStatus = autonomous_navigate(
                 navigationCommand, position, stamina, beacon, motor, arms, distance, true);
 
             // If the navigation couldn't find a path to a waypoint, we need to throw an error
-            if (navStatus == NavigationStatus::NoPathFound) {
-                detectionStatus = BeaconSearchStatus::NoPathFound;
+            if (navStatus == NavigationStatus::NO_PATH_FOUND) {
+                detectionStatus = BeaconSearchStatus::NO_PATH_FOUND;
                 break;
             
             // If we arrived at the destination, we can do a 360 degree sweep
-            } else if (navStatus == NavigationStatus::ArrivedAtDestination) {
-                detectionStatus = BeaconSearchStatus::Sweeping;
+            } else if (navStatus == NavigationStatus::ARRIVED_AT_DESTINATION) {
+                detectionStatus = BeaconSearchStatus::SWEEPING;
             
             // Otherwise, we are still navigating
             } else {
@@ -78,26 +78,26 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
 
         // Once we arrive at a target destination, 
         // we will 360 degree sweep at that destination
-        case BeaconSearchStatus::Sweeping: {
+        case BeaconSearchStatus::SWEEPING: {
             // Otherwise, we've now arrived at the location
             // let's do a rotation to see if we can find it
             const BeaconDetectionStatus beaconStatus = autonomous_turn_to_beacon(
                 webInput, position, stamina, beacon, motor, arms, distance, true);
 
             // If we found the beacon, we can immediately just stop
-            if (beaconStatus == BeaconFound) {
-                detectionStatus = BeaconSearchStatus::BeaconFound;
+            if (beaconStatus == BeaconDetectionStatus::BEACON_FOUND) {
+                detectionStatus = BeaconSearchStatus::BEACON_FOUND;
                 break; 
             
             // Otherwise, if we didn't find the beacon on this sweep
-            } else if (beaconStatus == NoBeaconFound) {
+            } else if (beaconStatus == BeaconDetectionStatus::NO_BEACON_FOUND) {
                 // If we haven't found the beacon, move to the next waypoint
                 // and then rotate there
                 ++currentWaypointIdx;
 
                 // If we are out of waypoints, then we did not find the beacon at all, this is a problem
                 if (currentWaypointIdx >= static_cast<int>(AUTONOMOUS_FIND_BEACON_WAYPOINTS.size())) {
-                    detectionStatus = BeaconSearchStatus::NoBeaconFound;
+                    detectionStatus = BeaconSearchStatus::NO_BEACON_FOUND;
                     break; 
                 
                 // Otherwise, simply reset the navigation and we will head 
@@ -105,17 +105,17 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                 } else {
                     resetNav();
                     resetBeaconSweep();
-                    detectionStatus = BeaconSearchStatus::Navigating;
+                    detectionStatus = BeaconSearchStatus::NAVIGATING;
                 }
             }
             break;
         }
 
-        case BeaconSearchStatus::BeaconFound: {
+        case BeaconSearchStatus::BEACON_FOUND: {
             break; 
         }
 
-        case BeaconSearchStatus::NoPathFound: {
+        case BeaconSearchStatus::NO_PATH_FOUND: {
             break; 
         }
     }
@@ -124,14 +124,14 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
     const BeaconSearchStatus status = detectionStatus;
 
     // Handle the terminal states
-    if (status == BeaconSearchStatus::BeaconFound ||
-        status == BeaconSearchStatus::NoPathFound ||
-        status == BeaconSearchStatus::NoBeaconFound) {
+    if (status == BeaconSearchStatus::BEACON_FOUND ||
+        status == BeaconSearchStatus::NO_PATH_FOUND ||
+        status == BeaconSearchStatus::NO_BEACON_FOUND) {
         resetBeaconSearch();
         
-        if (!called_as_substate) {
-            PREVIOUS_STATE = CURRENT_STATE;
-            CURRENT_STATE = RobotState::ManualControl; // maybe add an error state here?
+        if (!calledAsSubstate) {
+            previousState = currentState;
+            currentState = RobotState::MANUAL_CONTROL; // maybe add an error state here?
         }
     }
     

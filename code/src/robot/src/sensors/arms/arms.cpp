@@ -30,18 +30,18 @@ void setupArms()
 ArmsReading readArms()
 {
     // Let's store the last read time of when we checked the arms.
-    static uint32_t lastReadTime = 0;
+    static uint32_t lastReadTimeMs = 0;
 
     // This is updated in measurement intervals.
     // Outside of an interval, the most recent reading is returned.
     static ArmsReading reading{};
 
     // Then, let's get the current time.
-    const uint32_t currentTime = millis();
+    const uint32_t currentTimeMs = millis();
 
 
     // Let's get the current reading when the measurement interval has elapsed.
-    if (currentTime - lastReadTime >= ARMS_MEASUREMENT_INTERVAL_MS) {
+    if (currentTimeMs - lastReadTimeMs >= ARMS_MEASUREMENT_INTERVAL_MS) {
         // There is no position feedback from the servo, so
         // we use the last command we sent if it is connected.
         if (ROBOT_ARMS_IS_CONNECTED) {
@@ -50,11 +50,11 @@ ArmsReading readArms()
         }
 
         // The combined reading is valid only if both arm readings are valid.
-        reading.all_readings_valid = reading.swing.valid && reading.scoop.valid;
-        reading.last_update_ms = millis();
+        reading.allReadingsValid = reading.swing.valid && reading.scoop.valid;
+        reading.lastUpdateMs = millis();
 
         // Advance the interval even when the arms are disconnected.
-        lastReadTime = currentTime;
+        lastReadTimeMs = currentTimeMs;
     }
 
     return reading;
@@ -90,9 +90,9 @@ static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armRead
         + fraction * (ARMS_MAX_PULSE_US - ARMS_MIN_PULSE_US) + 0.5f);
 
     // Then, convert the pulse width to the duty cycle for LEDC.
-    constexpr uint32_t maxDuty = (1UL << ARMS_PWM_RESOLUTION_BITS) - 1;
+    constexpr uint32_t MAX_DUTY = (1UL << ARMS_PWM_RESOLUTION_BITS) - 1;
     const uint32_t duty = static_cast<uint32_t>(
-        (static_cast<uint64_t>(pulseWidthUs) * ARMS_PWM_FREQUENCY_HZ * maxDuty
+        (static_cast<uint64_t>(pulseWidthUs) * ARMS_PWM_FREQUENCY_HZ * MAX_DUTY
          + 500000) / 1000000);
 
     // Send the command to the servo.
@@ -106,7 +106,7 @@ static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armRead
     armReading.requestedAngleDegrees = angleDegrees;
     armReading.pulseWidthUs = pulseWidthUs;
     armReading.valid = true;
-    armReading.last_update_ms = millis();
+    armReading.lastUpdateMs = millis();
 }
 
 void updateArms(const ArmsInput &armsInput)

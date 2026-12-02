@@ -36,14 +36,17 @@ const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 const int MAX_WHEEL_SPEED_RPM = 100;
 const int MAX_MOTOR_DUTY_PERCENT = 100;
 
+// Shared limit for stale motor commands and autonomous sensor-dropout holds.
+extern const unsigned long MOTOR_COMMAND_TIMEOUT_MS;
+
 // PI supplies the full drive duty without feed-forward.
 constexpr float MOTOR_INTEGRAL_LIMIT_PERCENT = 100.0f;
 constexpr int MOTOR_DUTY_STEP_PERCENT = 4; // Per control update; stops bypass this.
-constexpr float MOTOR_SPEED_FILTER_ALPHA = 0.3f;
+constexpr float MOTOR_SPEED_FILTER_ALPHA = 0.6f;
 
 // Apply a brief startup pulse before returning to the normal PI duty.
 constexpr uint32_t MOTOR_STARTUP_BOOST_MS = 80;
-constexpr int MOTOR_STARTUP_BOOST_DUTY_PERCENT = 35;
+constexpr int MOTOR_STARTUP_BOOST_DUTY_PERCENT = 18;
 
 // Time between encoder measurements and PI updates, in milliseconds.
 constexpr uint32_t MOTOR_UPDATE_INTERVAL_MS = 50;
@@ -57,30 +60,30 @@ const int LEFT_MOTOR_POLARITY = 1;
 const int RIGHT_MOTOR_POLARITY = 1;
 
 // PI gains. Kp responds to the current speed error (% duty per RPM).
-const float Kp = 0.5;
+const float MOTOR_KP = 0.25;
 
 // Ki corrects accumulated speed error (% duty per RPM-second).
-const float Ki = 1.5;
+const float MOTOR_KI = 2.5;
 
 // A state supplies motor targets independently of the web request.
 struct MotorInput {
-    float leftRPM = 0.0f;
-    float rightRPM = 0.0f;
+    float leftRpm = 0.0f;
+    float rightRpm = 0.0f;
     bool valid = false;
 };
 
 // Readings returned to the controller.
 struct MotorReading {
-    float leftRequestedRPM = 0.0f;
-    float rightRequestedRPM = 0.0f;
+    float leftRequestedRpm = 0.0f;
+    float rightRequestedRpm = 0.0f;
 
     // Cumulative rising edges since boot, sampled with the RPM measurement.
     uint32_t leftEncoderCount = 0;
     uint32_t rightEncoderCount = 0;
 
     // Single-channel encoders measure speed magnitude, not direction.
-    float leftObservedRPM = 0.0f;
-    float rightObservedRPM = 0.0f;
+    float leftObservedRpm = 0.0f;
+    float rightObservedRpm = 0.0f;
 };
 
 // Function declarations

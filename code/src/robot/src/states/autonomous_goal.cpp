@@ -9,7 +9,7 @@ void autonomous_goal(const WebReading &webInput,
                      const MotorReading &motor,
                      const ArmsReading &arms,
                      const DistanceReading &distance,
-                     const bool called_as_substate)
+                     const bool calledAsSubstate)
 {
     
     
@@ -27,8 +27,8 @@ void autonomous_goal(const WebReading &webInput,
 
     // If we have no stamina, stop even if there is no new web input.
     if (stamina.valid && stamina.points == 0) {
-        motorInput.leftRPM = 0.0f;
-        motorInput.rightRPM = 0.0f;
+        motorInput.leftRpm = 0.0f;
+        motorInput.rightRpm = 0.0f;
         motorInput.valid = true;
     }
 

@@ -31,6 +31,13 @@ def distance_sample(value, maximum_mm):
     return round(value)
 
 
+def vive_heading(front, back):
+    # Match the hardware driver's atan2 in raw Vive coordinates. Physical yaw
+    # differs because the field's X and Y axes have different coordinate scales.
+    dx, dy = front[0] - back[0], front[1] - back[1]
+    return math.degrees(math.atan2(dy, dx)) if dx or dy else None
+
+
 def main():
     robot = Robot()
     step = int(robot.getBasicTimeStep())
@@ -89,7 +96,8 @@ def main():
                 x, y = position[0]+offset*math.cos(yaw), position[1]+offset*math.sin(yaw)
                 return [round(1000+(x/0.0254+72)*7000/144), round(1000+(y/0.0254+30)*7000/60)]
             if all(math.isfinite(v) for v in (*position, yaw)):
-                inputs['vive'] = {'front': vive_point(.04), 'back': vive_point(-.04), 'heading': math.degrees(yaw)}
+                front, back = vive_point(.04), vive_point(-.04)
+                inputs['vive'] = {'front': front, 'back': back, 'heading': vive_heading(front, back)}
             else:
                 inputs['vive'] = {'front': None, 'back': None, 'heading': None}
             request = exchange.take()

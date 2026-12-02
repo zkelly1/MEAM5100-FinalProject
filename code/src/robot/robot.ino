@@ -44,33 +44,33 @@ void setup()
 
 void manuallyChangeState(const WebReading &webInput)
 {
-    PREVIOUS_STATE = CURRENT_STATE;
-    CURRENT_STATE = webInput.requestedStateIdx;
+    previousState = currentState;
+    currentState = webInput.requestedStateIdx;
 
-    switch (CURRENT_STATE) {
+    switch (currentState) {
         // If we are entering an the autonomous beacon finding state, let's clear it
         // to prepare for this search
-        case RobotState::AutonomousFindBeacon: {
+        case RobotState::AUTONOMOUS_FIND_BEACON: {
             resetBeaconSearch();
             break;
         }
 
         // If we are entering an the autonomous beacon finding state, let's clear it
         // to prepare for this search
-        case RobotState::AutonomousTurnToBeacon: {
+        case RobotState::AUTONOMOUS_TURN_TO_BEACON: {
             resetBeaconSweep();
             break;
         }
 
         // If we are entering the navigation state, let's clear it to prepare for this
         // search
-        case RobotState::AutonomousNavigate: {
+        case RobotState::AUTONOMOUS_NAVIGATE: {
             resetNav();
             break;
         }
 
-        // Start wall following with a fresh status, position poll, and turn timer.
-        case RobotState::AutonomousWallFollow: {
+        // Start wall following with a fresh status, motor cache, and turn timer.
+        case RobotState::AUTONOMOUS_WALL_FOLLOW: {
             resetWallFollow();
             break;
         }
@@ -98,7 +98,7 @@ void loop()
     const WebReading webInput = communicateWithController(position, stamina, beacon, motor, arms, navigator, distance);
 
     // Manually changed state if users desired it
-    if (webInput.valid && CURRENT_STATE != webInput.requestedStateIdx) {
+    if (webInput.valid && currentState != webInput.requestedStateIdx) {
         manuallyChangeState(webInput);
     }
 
@@ -111,8 +111,8 @@ void loop()
 
     // Run the behavior for the current state.
     // States without a returned status use UNKNOWN instead of the previous status.
-    ROBOT_STATUS = "UNKNOWN";
-    switch (CURRENT_STATE) {
+    robotStatus = "UNKNOWN";
+    switch (currentState) {
 
         /* We will accomplish the following with manual control:
            1. Pick up and score cube
@@ -122,7 +122,7 @@ void loop()
 
            // DONE
         */
-        case RobotState::ManualControl: {
+        case RobotState::MANUAL_CONTROL: {
             manual_control(webInput, position, stamina, beacon, motor, arms, distance);
             break;
         }
@@ -131,9 +131,9 @@ void loop()
             5. Visit 3 vive locations
             // TODO
         */
-        case RobotState::AutonomousNavigate: {
+        case RobotState::AUTONOMOUS_NAVIGATE: {
             const NavigationStatus status = autonomous_navigate(webInput, position, stamina, beacon, motor, arms, distance);
-            ROBOT_STATUS = NAVIGATION_STATUS_STRS[static_cast<uint8_t>(status)];
+            robotStatus = NAVIGATION_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -141,9 +141,9 @@ void loop()
             6. Complete a full wall following circuit
             // TODO
         */
-        case RobotState::AutonomousWallFollow: {
+        case RobotState::AUTONOMOUS_WALL_FOLLOW: {
             const WallFollowStatus status = autonomous_wall_follow(webInput, position, stamina, beacon, motor, arms, distance);
-            ROBOT_STATUS = WALL_FOLLOW_STATUS_STRS[static_cast<uint8_t>(status)];
+            robotStatus = WALL_FOLLOW_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -152,7 +152,7 @@ void loop()
             9. Score in the high goal
             // TODO
         */
-        case RobotState::AutonomousGoal: {
+        case RobotState::AUTONOMOUS_GOAL: {
             autonomous_goal(webInput, position, stamina, beacon, motor, arms, distance);
             break;
         }
@@ -161,9 +161,9 @@ void loop()
             10. Find and read beacon
             // TODO
         */
-        case RobotState::AutonomousFindBeacon: {
+        case RobotState::AUTONOMOUS_FIND_BEACON: {
             const BeaconSearchStatus status = autonomous_find_beacon(webInput, position, stamina, beacon, motor, arms, distance);
-            ROBOT_STATUS = BEACON_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
+            robotStatus = BEACON_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -173,11 +173,11 @@ void loop()
             to think about / fix
 
         */
-        case RobotState::AutonomousTurnToBeacon: {
+        case RobotState::AUTONOMOUS_TURN_TO_BEACON: {
             // Turn until we find the beacon, then stop
             // and go back to manual control
             const BeaconDetectionStatus status = autonomous_turn_to_beacon(webInput, position, stamina, beacon, motor, arms, distance);
-            ROBOT_STATUS = BEACON_DETECTION_STATUS_STRS[static_cast<uint8_t>(status)];
+            robotStatus = BEACON_DETECTION_STATUS_STRS[static_cast<uint8_t>(status)];
 
             break;
         }

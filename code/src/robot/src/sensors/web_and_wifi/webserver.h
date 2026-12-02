@@ -19,11 +19,11 @@ struct NavigatorReading;
 struct WebReading {
     bool valid = false;
     // An unused goal keeps its default coordinates; navigation goals are validated on receipt.
-    std::pair<int, int> goalPosXY{};
-    float leftRPM = 0.0f;
-    float rightRPM = 0.0f;
-    RobotState requestedStateIdx = RobotState::ManualControl;
-    uint32_t timestamp = 0;
+    std::pair<int, int> goalPosXy{};
+    float leftRpm = 0.0f;
+    float rightRpm = 0.0f;
+    RobotState requestedStateIdx = RobotState::MANUAL_CONTROL;
+    uint32_t timestampMs = 0;
     ArmsInput arms;
 };
 

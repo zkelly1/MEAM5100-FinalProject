@@ -18,7 +18,7 @@ static PositionReading position;
 static DistanceReading distance;
 static StaminaReading stamina;
 static BeaconReading beacon;
-uint8_t received_packets = 0;
+uint8_t receivedPackets = 0;
 SimulatorSerial Serial;
 void SimulatorSerial::println(const char* text) { std::fprintf(stderr, "%s\n", text); }
 uint32_t millis() { return now_ms; }
@@ -56,12 +56,13 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
             point[0].as<int>() >= VIVE_MIN_COORD && point[0].as<int>() <= VIVE_MAX_COORD &&
             point[1].as<int>() >= VIVE_MIN_COORD && point[1].as<int>() <= VIVE_MAX_COORD;
         if (reading.valid) { reading.x = point[0]; reading.y = point[1]; }
-        reading.last_update_ms = now_ms;
+        reading.lastUpdateMs = now_ms;
     };
     fill_vive(position.front, "front"); fill_vive(position.back, "back");
-    position.all_readings_valid = position.front.valid && position.back.valid;
-    position.heading = position.all_readings_valid ? data["vive"]["heading"].as<float>() : NAN;
-    position.last_update_ms = now_ms;
+    position.allReadingsValid = position.front.valid && position.back.valid;
+    position.heading = position.allReadingsValid && data["vive"]["heading"].is<float>()
+        ? data["vive"]["heading"].as<float>() : NAN;
+    position.lastUpdateMs = now_ms;
     auto fill_distance = [&](TimeOfFlightReading& reading, const char* name) {
         const auto sample = data["distance"][name];
         const bool detected = sample.is<uint16_t>();
@@ -69,22 +70,22 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
                             sample["status"].is<const char*>() &&
                             std::string(sample["status"].as<const char*>()) == "NoWallDetected";
         reading.valid = detected || noWall;
-        reading.distance_mm = detected ? sample.as<uint16_t>() : 0;
-        reading.status = detected ? TimeOfFlightStatus::WallDetected
-                                 : TimeOfFlightStatus::NoWallDetected;
-        reading.last_update_ms = now_ms;
+        reading.distanceMm = detected ? sample.as<uint16_t>() : 0;
+        reading.status = detected ? TimeOfFlightStatus::WALL_DETECTED
+                                 : TimeOfFlightStatus::NO_WALL_DETECTED;
+        reading.lastUpdateMs = now_ms;
     };
     fill_distance(distance.front, "front"); fill_distance(distance.right, "right");
-    distance.all_readings_valid = distance.front.valid && distance.right.valid;
-    distance.last_update_ms = now_ms;
+    distance.allReadingsValid = distance.front.valid && distance.right.valid;
+    distance.lastUpdateMs = now_ms;
     stamina.valid = data["stamina"].is<uint8_t>();
     stamina.points = data["stamina"] | 0;
     beacon.valid = data["beacon"].is<JsonObject>();
-    beacon.raw_25hz = data["beacon"]["raw_25hz"] | 0.f;
-    beacon.clamped_25hz = data["beacon"]["clamped_25hz"] | -1.f;
-    beacon.raw_662hz = data["beacon"]["raw_662hz"] | 0.f;
-    beacon.clamped_662hz = data["beacon"]["clamped_662hz"] | -1.f;
-    beacon.last_update_ms = now_ms;
+    beacon.raw25Hz = data["beacon"]["raw_25hz"] | 0.f;
+    beacon.clamped25Hz = data["beacon"]["clamped_25hz"] | -1.f;
+    beacon.raw662Hz = data["beacon"]["raw_662hz"] | 0.f;
+    beacon.clamped662Hz = data["beacon"]["clamped_662hz"] | -1.f;
+    beacon.lastUpdateMs = now_ms;
     const int pins[] = {LEFT_ENCODER_PIN, RIGHT_ENCODER_PIN};
     for (int i = 0; i < 2; ++i) {
         const uint32_t edges = data["encoder_counts"][i] | previous_edges[i];
@@ -108,8 +109,8 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     const auto arms = readArms();
     if (arms.swing.valid) out["servo_degrees"]["swing"] = arms.swing.requestedAngleDegrees;
     if (arms.scoop.valid) out["servo_degrees"]["scoop"] = arms.scoop.requestedAngleDegrees;
-    out["current_state"] = static_cast<int>(CURRENT_STATE);
-    out["status"] = ROBOT_STATUS;
+    out["current_state"] = static_cast<int>(currentState);
+    out["status"] = robotStatus;
     out["encoder_edges_per_turn"][0] = LEFT_ENCODER_EDGES_PER_WHEEL_TURN;
     out["encoder_edges_per_turn"][1] = RIGHT_ENCODER_EDGES_PER_WHEEL_TURN;
     result.clear(); serializeJson(out, result);

@@ -111,7 +111,7 @@ update `ROBOT_ADDRESS` in [`index.html`](code/src/desktop_controller/index.html)
 
 Two maps are available: `full_game_map.wbt` contains the complete game course;
 [`wall_following_map.wbt`](code/sim/world/worlds/wall_following_map.wbt) is the
-empty enclosure for isolated wall-following laps.
+enclosure with the course's ramps, raised platform, and railings for isolated wall-following laps.
 
 Open [`full_game_map.wbt`](code/sim/world/worlds/full_game_map.wbt) in Webots R2025a
 and run in real-time mode. The robot controller builds the shared firmware and

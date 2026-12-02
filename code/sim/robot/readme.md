@@ -69,7 +69,7 @@ python3 code/sim/world/generate_world.py
 ```
 
 The world generator regenerates the robot PROTO, adds its contact properties,
-and spawns it in `../world/worlds/full_game_map.wbt`. A separate `wall_following_map.wbt` provides a flat perimeter regression circuit.
+and spawns it in `../world/worlds/full_game_map.wbt`. A separate `wall_following_map.wbt` provides a perimeter circuit with the same ramps, raised platform, and railings.
 `generate_robot.py` can also run independently to regenerate just the PROTO.
 Edit configuration or generators rather than generated assets.
 
@@ -240,11 +240,13 @@ motor command follows the original simulation-time watchdog on resume.
 
 All state selections are enabled. Wall following runs the latest shared C++
 state code, including side-distance correction and stopping on invalid sensors.
-Goal control remains a placeholder, and navigation plans a path but does not yet
-drive it. Restart the controller after source edits to rebuild the firmware.
+Goal control remains a placeholder. Navigation plans and follows a path through
+the padded obstacle grid. Restart the controller after source edits to rebuild
+the firmware.
 
 Position is ideal GPS/attitude mapped into the dashboard's 1000–8000 coordinate
-range, with virtual receivers 40 mm ahead/behind the axle. Range readings are
+range, with virtual receivers 40 mm ahead/behind the axle. Heading is calculated
+from those raw receiver coordinates, matching the hardware Vive driver. Range readings are
 ideal front/right rays. `simulation_inputs` in `config/robot.json` supplies stamina
 (default 100, or null for an invalid reading).
 
@@ -327,7 +329,8 @@ physical calibration.
 Run `python3 code/sim/world/generate_wall_following_map.py` after regenerating the
 main world, then open `code/sim/world/worlds/wall_following_map.wbt`. It uses the same
 robot, native firmware and contact parameters, with four uninterrupted walls and
-no ramps or loose objects. This is an isolated controller test, not a substitute
+the full course's two ramps, 8.5-inch-high platform, and railings. Goals, obstacles,
+beacon, and loose cubes are omitted. This is an isolated controller test, not a substitute
 for the competition world. The robot drives at 30/30 RPM and steers at 21/30 or
 30/21 RPM. Blocked-path recovery counter-rotates at -30/30 RPM, with a minimum
 800 ms turn and a 300 mm clear-path threshold. Any front obstacle within 200 mm
@@ -344,6 +347,9 @@ the robot remain limitations of this simple recovery behavior.
 
 The zero-command brake uses the DRV8833 both-inputs-high mode documented in
 [TI's datasheet](https://www.ti.com/lit/ds/symlink/drv8833.pdf).
+
+The lap results below describe the earlier flat enclosure, before the hill was
+added; they do not validate a lap on the current map.
 
 December 1 validation: the flat test completed ordered east/north/west/south
 checkpoints and returned past the starting position in 77.1 simulated seconds,
