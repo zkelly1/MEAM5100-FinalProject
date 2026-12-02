@@ -125,7 +125,9 @@ class FirmwareTests(unittest.TestCase):
     def test_wall_follow_resets_when_reentering_from_manual(self):
         self.inputs['distance'] = {'front': 50, 'right': 100}
         self.post(command(2))
-        self.tick(ticks=140)
+        for _ in range(140):
+            self.inputs['vive']['heading'] += 1
+            self.tick()
         self.assertEqual(self.get()['state']['status'], 'PATH_BLOCKED')
         self.post(command(0, left=0, right=0))
         self.tick(ticks=150)
@@ -136,34 +138,23 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(data['state']['status'], 'FOLLOWING')
         self.assertEqual(data['motor']['leftRequestedRPM'], 10)
 
-    def test_blocked_turn_timer_counts_sensor_hold_but_pauses_when_stopped(self):
+    def test_blocked_turn_exits_after_sensor_or_stamina_pause(self):
         for pause in ('distance', 'invalid_stamina', 'zero_stamina'):
             with self.subTest(pause=pause):
-                firmware = Firmware()
+                firmware, inputs = Firmware(), readings()
                 self.addCleanup(firmware.close)
-                inputs = readings()
                 inputs['distance'] = {'front': 50, 'right': 100}
-                firmware.step(inputs, 'POST', json.dumps(command(2)))
-                def tick(count):
-                    for _ in range(count):
-                        inputs['time_ms'] += 50
-                        inputs['vive']['front'][0] += 1
-                        result = firmware.step(inputs, 'GET')
-                    return json.loads(result['http_body'])
-                tick(3)
+                self.assertEqual(requested_motor_at(firmware, inputs, 0, command(2)), (-20, 20))
                 if pause == 'distance':
                     inputs['distance']['front'] = None
                 else:
                     inputs['stamina'] = 0 if pause == 'zero_stamina' else None
-                data = tick(20)
-                self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+                for now in range(50, 1050, 50):
+                    speeds = requested_motor_at(firmware, inputs, now)
+                self.assertEqual(speeds, (0, 0))
                 inputs['stamina'] = 100
                 inputs['distance']['front'] = 500
-                self.assertEqual(tick(1)['state']['status'], 'PATH_BLOCKED')
-                # Sensor loss keeps turning during the hold; zero stamina stops immediately.
-                expected = 'PATH_BLOCKED' if pause == 'zero_stamina' else 'FOLLOWING'
-                self.assertEqual(tick(8)['state']['status'], expected)
-                self.assertEqual(tick(25)['state']['status'], 'FOLLOWING')
+                self.assertEqual(requested_motor_at(firmware, inputs, 1050), (10, 10))
 
     def test_side_wall_hysteresis_preserves_state_inside_band(self):
         self.inputs['distance'] = {'front': 900, 'right': 100}
@@ -177,7 +168,7 @@ class FirmwareTests(unittest.TestCase):
                 self.inputs['distance']['right'] = right
                 self.assertEqual(self.tick()['status'], expected)
 
-    def test_front_clearance_ends_blocked_turn_after_minimum_turn(self):
+    def test_front_clearance_ends_blocked_turn_immediately(self):
         self.inputs['distance'] = {'front': 50, 'right': 100}
         self.post(command(2))
 
@@ -189,9 +180,10 @@ class FirmwareTests(unittest.TestCase):
                 result = self.firmware.step(self.inputs)
             return result['status']
 
-        self.assertEqual(sample(50, 40), 'PATH_BLOCKED')
-        # A single clear sample is enough once the minimum turn has elapsed.
-        self.assertEqual(sample(600), 'FOLLOWING')
+        self.assertEqual(sample(50), 'PATH_BLOCKED')
+        self.assertEqual(sample(199), 'PATH_BLOCKED')
+        # No minimum turn time: exit as soon as the clear threshold is reached.
+        self.assertEqual(sample(200), 'FOLLOWING')
 
     def test_wall_follow_stops_after_prolonged_sensor_failure(self):
         self.inputs['distance'] = {'front': 900, 'right': 100}
@@ -284,23 +276,113 @@ class FirmwareTests(unittest.TestCase):
         self.inputs['distance']['front'] = None
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 200), (-20, 20))
 
-    def test_stationary_wall_follow_does_not_enter_stuck(self):
-        for front, right, expected in ((900, 100, 'FOLLOWING'),
-                                       (900, 300, 'FINDING_WALL'),
-                                       (50, 100, 'PATH_BLOCKED')):
-            with self.subTest(state=expected):
+    def test_stall_reverse_turns_then_searches(self):
+        for right, recovery in ((50, (-10, -20)), (100, (-20, -10)), (300, (-20, -10))):
+            with self.subTest(right=right):
                 firmware, inputs = Firmware(), readings()
                 self.addCleanup(firmware.close)
-                inputs['distance'] = {'front': front, 'right': right}
+                inputs['distance'] = {'front': 900, 'right': right}
                 requested_motor_at(firmware, inputs, 0, command(2))
-                for now in range(50, 6050, 50):
-                    inputs['time_ms'] = now
-                    self.assertEqual(firmware.step(inputs)['status'], expected)
+                for now in range(50, 1000, 50):
+                    self.assertNotEqual(requested_motor_at(firmware, inputs, now), recovery)
+                for now in range(1000, 4000, 50):
+                    self.assertEqual(requested_motor_at(firmware, inputs, now), recovery)
+                self.assertEqual(requested_motor_at(firmware, inputs, 4000), (10, 8))
+
+    def test_moving_or_turning_does_not_trigger_position_stall(self):
+        for turning in (False, True):
+            firmware, inputs = Firmware(), readings()
+            self.addCleanup(firmware.close)
+            inputs['distance'] = {'front': 50 if turning else 900, 'right': 100}
+            requested_motor_at(firmware, inputs, 0, command(2))
+            for now in range(50, 6050, 50):
+                if turning:
+                    inputs['vive']['heading'] = (170 + now * .04 + 180) % 360 - 180
+                else:
+                    inputs['vive']['front'][0] += 3
+                self.assertEqual(requested_motor_at(firmware, inputs, now),
+                                 (-20, 20) if turning else (10, 10))
+
+    def test_stalled_turn_recovers_in_opposite_direction(self):
+        self.inputs['distance'] = {'front': 50, 'right': 100}
+        requested_motor_at(self.firmware, self.inputs, 0, command(2))
+        for now in range(50, 1000, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-20, 20))
+        for now in range(1000, 4000, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (20, -20))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 4000), (10, 8))
+
+    def test_small_heading_wrap_is_still_a_stalled_turn(self):
+        self.inputs['distance'] = {'front': 50, 'right': 100}
+        self.inputs['vive']['heading'] = 179
+        requested_motor_at(self.firmware, self.inputs, 0, command(2))
+        self.inputs['vive']['heading'] = -179
+        for now in range(50, 1050, 50):
+            speeds = requested_motor_at(self.firmware, self.inputs, now)
+        self.assertEqual(speeds, (20, -20))
+
+    def test_heading_loss_restarts_turn_progress_window(self):
+        self.inputs['distance'] = {'front': 50, 'right': 100}
+        requested_motor_at(self.firmware, self.inputs, 0, command(2))
+        for now in range(50, 500, 50):
+            requested_motor_at(self.firmware, self.inputs, now)
+        self.inputs['vive']['heading'] = None
+        for now in range(500, 2500, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-20, 20))
+        self.inputs['vive']['heading'] = 0
+        for now in range(2500, 3500, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-20, 20))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 3500), (20, -20))
+
+    def test_forward_to_turn_starts_new_progress_window(self):
+        self.inputs['distance'] = {'front': 900, 'right': 100}
+        requested_motor_at(self.firmware, self.inputs, 0, command(2))
+        for now in range(50, 500, 50):
+            requested_motor_at(self.firmware, self.inputs, now)
+        self.inputs['distance']['front'] = 50
+        for now in range(500, 1500, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-20, 20))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1500), (20, -20))
+
+    def test_stall_window_restarts_after_stamina_or_position_loss(self):
+        for missing in ('position', 'stamina'):
+            firmware, inputs = Firmware(), readings()
+            self.addCleanup(firmware.close)
+            inputs['distance'] = {'front': 900, 'right': 100}
+            requested_motor_at(firmware, inputs, 0, command(2))
+            for now in range(50, 500, 50):
+                requested_motor_at(firmware, inputs, now)
+            if missing == 'position':
+                inputs['vive']['front'] = None
+            else:
+                inputs['stamina'] = 0
+            for now in range(500, 2500, 50):
+                self.assertNotEqual(requested_motor_at(firmware, inputs, now), (-20, -10))
+            inputs['vive']['front'] = [2000, 2000]
+            inputs['stamina'] = 100
+            for now in range(2500, 3000, 50):
+                self.assertEqual(requested_motor_at(firmware, inputs, now), (10, 10))
+
+    def test_recovery_pauses_when_stamina_stops_motors(self):
+        self.inputs['distance'] = {'front': 900, 'right': 100}
+        requested_motor_at(self.firmware, self.inputs, 0, command(2))
+        for now in range(50, 1100, 50):
+            speeds = requested_motor_at(self.firmware, self.inputs, now)
+        self.assertEqual(speeds, (-20, -10))
+        self.inputs['stamina'] = 0
+        for now in range(1100, 3100, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (0, 0))
+        self.inputs['stamina'] = 100
+        for now in range(3100, 6000, 50):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-20, -10))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 6000), (10, 8))
 
     def test_close_obstacle_keeps_turning_until_front_clears(self):
         self.inputs['distance'] = {'front': 30, 'right': 50}
         self.post(command(2))
-        self.tick(ticks=240)
+        for _ in range(240):
+            self.inputs['vive']['heading'] = (self.inputs['vive']['heading'] + 1 + 180) % 360 - 180
+            self.tick()
         data = self.get()
         self.assertEqual(data['state']['status'], 'PATH_BLOCKED')
         self.assertEqual((data['motor']['leftRequestedRPM'],

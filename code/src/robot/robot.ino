@@ -70,7 +70,7 @@ void manuallyChangeState(const WebReading &webInput)
             break;
         }
 
-        // Start wall following with a fresh status, motor cache, and turn timer.
+        // Start wall following with a fresh status and motor cache.
         case RobotState::AUTONOMOUS_WALL_FOLLOW: {
             resetWallFollow();
             break;

@@ -16,8 +16,13 @@ constexpr uint16_t WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM = 200;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM = 80;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 150;
 
-// Minimum time spent turning in PATH_BLOCKED, in milliseconds.
-constexpr uint32_t WALL_FOLLOWING_BLOCKED_TURN_TIME_MS = 1200;
+// Check displacement or heading over one second of the same commanded motion.
+// Vive positions are raw coordinate units, not millimeters.
+constexpr uint32_t WALL_FOLLOWING_BECOME_STUCK_CHECK_INTERVAL_MS = 1000;
+constexpr float WALL_FOLLOWING_STUCK_CHECK_MIN_DISPLACEMENT = 30.0f;
+constexpr float WALL_FOLLOWING_STUCK_CHECK_MIN_HEADING_CHANGE_DEGREES = 10.0f;
+constexpr uint32_t WALL_FOLLOWING_RECOVERY_TIME_MS = 3000;
+constexpr std::pair<float, float> WALL_FOLLOWING_RECOVERY_SPEED{-20.0f, -10.0f};
 
 enum class WallFollowStatus : uint8_t {
     FOLLOWING,
