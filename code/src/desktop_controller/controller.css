@@ -337,3 +337,20 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .robot_stage .distance_right { grid-column:2; grid-row:3; justify-self:center; }
     .robot_stage .rpm_track { height:120px; }
 }
+
+/* Anchor range readings to the chassis inside the asymmetric SVG viewBox,
+   not to the surrounding grid (which also reserves space for the whisker). */
+.robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage { padding-top:72px; }
+.cad_robot_body .distance_sensor { position:absolute; z-index:1; width:52px; }
+.cad_robot_body .distance_front {
+    left:39.1111%; top:-8px; transform:translate(-50%,-100%);
+}
+.cad_robot_body .distance_right {
+    left:76%; top:54.3333%; transform:translateY(-50%);
+    flex-direction:column;
+}
+.robot_stage .cad_robot_body,.robot_stage .motor_left,.robot_stage .motor_right { grid-row:1; }
+@media(max-width:800px) {
+    .robot_stage .motor_left,.robot_stage .motor_right { grid-row:2; }
+    .cad_robot_body .distance_right { justify-self:auto; }
+}

@@ -76,14 +76,6 @@
         </section>
         </div>
         <div class="robot_stage">
-            <div class="distance_sensor distance_front" id="distance_front_sensor" data-valid="false" role="group" aria-label="Front time-of-flight distance">
-                <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M32 27 L8 3 M32 27 L56 3 M32 27 V3"/><path d="M8 3 H56" class="distance_target"/><circle cx="32" cy="27" r="3"/></svg>
-                <span class="distance_value"><output id="distance_front">—</output> <span>mm</span></span>
-            </div>
-            <div class="distance_sensor distance_right" id="distance_right_sensor" data-valid="false" role="group" aria-label="Right time-of-flight distance">
-                <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M5 15 L55 3 M5 15 L55 27 M5 15 H55"/><path d="M55 3 V27" class="distance_target"/><circle cx="5" cy="15" r="3"/></svg>
-                <span class="distance_value"><output id="distance_right">—</output> <span>mm</span></span>
-            </div>
             <section class="motor motor_left" aria-label="Left Motor">
         <h3>Left Motor <span>RPM</span></h3>
         <div class="rpm_track" role="group" aria-label="Left Motor RPM Comparison">
@@ -98,6 +90,14 @@
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="leftRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="leftObservedRPM">—</output></span></div>
     </section>
             <div class="robot_body cad_robot_body" role="group" aria-label="Robot mechanisms at their CAD mounting locations">
+            <div class="distance_sensor distance_front" id="distance_front_sensor" data-valid="false" role="group" aria-label="Front time-of-flight distance">
+                <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M32 27 L8 3 M32 27 L56 3 M32 27 V3"/><path d="M8 3 H56" class="distance_target"/><circle cx="32" cy="27" r="3"/></svg>
+                <span class="distance_value"><output id="distance_front">—</output> <span>mm</span></span>
+            </div>
+            <div class="distance_sensor distance_right" id="distance_right_sensor" data-valid="false" role="group" aria-label="Right time-of-flight distance">
+                <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M5 15 L55 3 M5 15 L55 27 M5 15 H55"/><path d="M55 3 V27" class="distance_target"/><circle cx="5" cy="15" r="3"/></svg>
+                <span class="distance_value"><output id="distance_right">—</output> <span>mm</span></span>
+            </div>
                 <svg class="robot_plan" viewBox="-88 -174 225 330" role="group" aria-label="Top view: scoop across the front; whisker on the rear right upper deck">
                     <text class="plan_direction" x="0" y="-165" text-anchor="middle">FRONT</text>
                     <path class="plan_chassis" d="M-65 -109 H65 V119.6 H-65 Z"/>
