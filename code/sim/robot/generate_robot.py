@@ -48,8 +48,8 @@ def generate():
             records=b''.join((ROOT/'meshes/cad'/m['file']).read_bytes()[84:] for m in parts[i]['meshes'])
             filename=f'part_{i:02d}.stl'
             (directory/filename).write_bytes(b'Team12 closed CAD collision'.ljust(80,b'\0')+struct.pack('<I',len(records)//50)+records)
-            # Primitive collision envelopes avoid dense triangle contact manifolds.
-            # Keep the original mesh archive and detailed visual geometry.
+            # CAD meshes preserve through-openings and concave component profiles.
+            # The optional boxes mode is only a coarse performance fallback.
             if cad.get('collision_model') == 'boxes':
                 result.append(box_bound(i))
             else:
@@ -85,11 +85,11 @@ def generate():
 }}''')
     for name,cfg in c['servos'].items():
         pivot=cfg['pivot']
-        # The CAD pose is the firmware's neutral command, without changing its geometry.
+        # Preserve CAD coordinates; rotate the endpoint to the startup command pose.
         initial=math.radians((90-cfg['zero_degrees'])*cfg['scale'])
-        assert initial==0
+        assert cfg['min_position'] <= initial <= cfg['max_position']
         ids=groups[name]
-        # STEP kicker stays intact; the missing upper servo arm is a separate fitted model.
+        # Both moving mechanisms retain their CAD profiles and joint frames.
         visible=visuals(ids)
         collision=''
         if ids:
@@ -100,27 +100,27 @@ def generate():
             else:
                 collision=f'boundingObject Pose {{ translation {vec(-x for x in pivot)} children [ {archived_bounds} ] }}'
         extra_visual = ''
-        if name == 'swing':
+        if name == 'swing' and not ids:
             extra_visual,arm_bounds=swing_arm(c)
             collision='boundingObject '+arm_bounds
         inertia = ''
-        if name == 'swing':
+        if name == 'swing' and not ids:
             # Provisional arm/output inertia: avoid the solver's thin-body edge case.
             inertia = f'centerOfMass [ 0 {-c["supplemental_hardware"]["arm_size"][0]/2} 0 ] inertiaMatrix [ .000006 .000001 .000006, 0 0 0 ]'
         children.append(f'''HingeJoint {{
-  jointParameters HingeJointParameters {{ axis {vec(cfg['axis'])} anchor {vec(pivot)} dampingConstant .01 }}
+  jointParameters HingeJointParameters {{ axis {vec(cfg['axis'])} anchor {vec(pivot)} position {initial} dampingConstant .01 }}
   device [ RotationalMotor {{ name "{name}_servo" minPosition {cfg['min_position']} maxPosition {cfg['max_position']} maxVelocity {cfg['max_velocity']} maxTorque {cfg['max_torque']} }} PositionSensor {{ name "{name}_position" }} ]
   endPoint Solid {{
-    translation {vec(pivot)} name "{name}_arm"
+    translation {vec(pivot)} rotation {vec(cfg['axis'])} {initial} name "{name}_arm"
     children [ Pose {{ translation {vec(-x for x in pivot)} children [ {visible} ] }} {extra_visual} ]
     {collision}
     physics Physics {{ density -1 mass {cfg['mass']} {inertia} }}
   }}
 }}''')
-    for side,yaw in [('front',0),('right',-math.pi/2)]:
+    for side,yaw in [('front_bottom',0),('front_top',0),('front_right',-math.pi/2),('back_right',-math.pi/2)]:
         children.append(f'''DistanceSensor {{
   translation {vec(a[side+'_sensor'])} rotation 0 0 1 {yaw}
-  name "distance_{side}" type "generic" numberOfRays 1
+  name "{side.replace('_', ' ')}" type "generic" numberOfRays 1
   lookupTable [ 0 0 0, {a['sensor_max_range']} {a['sensor_max_range']*1000} 0 ]
 }}''')
     children.append(f'''Receiver {{
@@ -140,6 +140,7 @@ PROTO Team12Robot [
   field MFString controllerArgs []
 ] {
   Robot {
+    supervisor TRUE
     translation IS translation
     rotation IS rotation
     name IS name

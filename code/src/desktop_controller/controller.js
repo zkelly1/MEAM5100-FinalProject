@@ -3,6 +3,8 @@ const SIMULATOR_MODE = new URLSearchParams(window.location.search).get('sim') ==
     && ['127.0.0.1', 'localhost'].includes(window.location.hostname);
 const ROBOT_ADDRESS = SIMULATOR_MODE ? window.location.origin : "http://192.168.1.131:8080";
 // Keep state IDs aligned with robot.h and timing aligned with the motor watchdog.
+// The simulated scoop uses December 2 tucked CAD pose at command 0.
+const SCOOP_CAD_ZERO_DEGREES = SIMULATOR_MODE ? 151.298319 : 90;
 const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
 // Keep these raw-coordinate bounds aligned with vive_detection.h.
@@ -11,7 +13,7 @@ const VIVE_MAX_COORD = 8000;
 const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
 const GAMEPAD_MAX_RPM = 100;
-const AUTO_REFRESH_INTERVAL_MS = 250;
+const AUTO_REFRESH_INTERVAL_MS = SIMULATOR_MODE ? 100 : 250;
 let demoOnly = false;
 let requestGeneration = 0;
 const activeRequests = new Set();
@@ -70,6 +72,8 @@ let gamepadArmed = false;
 let gamepadIndex = null;
 let gamepadLastSend = 0;
 let gamepadWasMoving = false;
+let gamepadLastPoll = null;
+let gamepadWhiskerAngle = ARMS_DEFAULT_ANGLE;
 
 let mouseRPM = [0, 0];
 let mouseSpeed = 0;
@@ -373,7 +377,7 @@ function drawScoop(id, angle)
     // The scoop pitches about the front transverse shaft; it does not sweep sideways.
     element(id).setAttribute('transform', id === 'control_scoop'
         ? `rotate(${90 - angle} 30 100)`
-        : `scale(1 ${Math.cos((angle - 90) * Math.PI / 180)})`);
+        : `scale(1 ${Math.cos((angle - SCOOP_CAD_ZERO_DEGREES) * Math.PI / 180)})`);
     const radians = angle * Math.PI / 180;
     return { x: 30 + 70 * Math.sin(radians), y: 100 + 70 * Math.cos(radians) };
 }
@@ -382,7 +386,7 @@ function setRequestedScoopAngle(angle)
 {
     requestedScoopAngle = Math.round(Math.max(0, Math.min(180, angle)));
     drawScoop('requested_scoop', requestedScoopAngle);
-    element('requested_scoop_side').setAttribute('transform', `rotate(${90 - requestedScoopAngle})`);
+    element('requested_scoop_side').setAttribute('transform', `rotate(${SCOOP_CAD_ZERO_DEGREES - requestedScoopAngle})`);
     element('requested_scoop_side_angle').textContent = `${requestedScoopAngle}°`;
     const point = drawScoop('control_scoop', requestedScoopAngle);
     element('scoop_handle').setAttribute('cx', point.x);
@@ -398,7 +402,7 @@ function updateObservedScoop(angle)
     const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
     drawScoop('observed_scoop', valid ? angle : ARMS_DEFAULT_ANGLE);
     element('observed_scoop').style.opacity = valid ? '1' : '0';
-    element('observed_scoop_side').setAttribute('transform', `rotate(${90 - (valid ? angle : ARMS_DEFAULT_ANGLE)})`);
+    element('observed_scoop_side').setAttribute('transform', `rotate(${SCOOP_CAD_ZERO_DEGREES - (valid ? angle : ARMS_DEFAULT_ANGLE)})`);
     element('observed_scoop_side').style.opacity = valid ? '1' : '0';
     element('observed_scoop_side_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
     element('observed_scoop_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
@@ -491,8 +495,8 @@ element('field_map').addEventListener('goal-selected', event => {
         element('map_goal_status').textContent = 'That map location is outside the configured Vive bounds.';
         return;
     }
-    element('goal_x').value = x;
-    element('goal_y').value = y;
+    element('goal_x').value = String(x);
+    element('goal_y').value = String(y);
     updateGoalMarker();
 });
 updateGoalMarker();
@@ -501,7 +505,7 @@ updateGoalMarker();
 function updateDistanceReadings(distance)
 {
     for (const side of ['front', 'right']) {
-        const value = distance?.[side];
+        const value = distance?.[side === 'front' ? 'front_bottom' : 'front_right'];
         const valid = typeof value === 'number' && Number.isFinite(value) && value >= 0;
         element(`distance_${side}`).textContent = valid ? Math.round(value) : '—';
         element(`distance_${side}_sensor`).dataset.valid = String(valid);
@@ -533,12 +537,23 @@ function updateBeaconDisplay(beacon)
     element('beacon_wave_secondary').setAttribute('d', dual ? wave(frequencies[1], 47, 11) : '');
 }
 
+function updateObservedTelemetry(response, simulated = SIMULATOR_MODE)
+{
+    const servo = name => simulated ? response.simulation?.servo_angle_degrees?.[name]
+        : response.arms?.[name]?.requestedAngleDegrees;
+    updateObservedArms(servo('swing'));
+    updateObservedScoop(servo('scoop'));
+    for (const side of ['left', 'right']) {
+        updateMotorGauge(`${side}ObservedRPM`, simulated ? response.simulation?.motor_rpm?.[side]
+            : response.motor?.[`${side}ObservedRPM`]);
+    }
+}
+
 async function refreshState()
 {
     const response = await requestState();
     window.robotMap?.update(response);
-    updateObservedArms(response.arms?.swing?.requestedAngleDegrees);
-    updateObservedScoop(response.arms?.scoop?.requestedAngleDegrees);
+    updateObservedTelemetry(response);
     updateDistanceReadings(response.distance);
     const state = response.state;
     element('current_idx').textContent = state.current_state_idx;
@@ -552,9 +567,6 @@ async function refreshState()
     element('mobility').textContent = mobile == null ? 'Unknown Mobility' : mobile ? 'Mobile' : 'Immobilized';
     element('mobility').dataset.status = mobile == null ? '' : mobile ? 'good' : 'bad';
     updateBeaconDisplay(response.beacon);
-    for (const field of ['leftObservedRPM', 'rightObservedRPM']) {
-        updateMotorGauge(field, response.motor[field]);
-    }
     const front = response.vive.vive_front_position_x_y;
     const back = response.vive.vive_back_position_x_y;
     element('front_position').textContent = `(${front[0] ?? '—'}, ${front[1] ?? '—'})`;
@@ -639,7 +651,7 @@ function toggleDemoOnly()
     element('mobility').textContent = 'Unknown Mobility';
     element('mobility').dataset.status = '';
     demoOnly = enabled;
-    updateDistanceReadings(enabled ? { front: 450, right: 280 } : null);
+    updateDistanceReadings(enabled ? { front_bottom: 450, front_right: 280 } : null);
     updateManualControlOptions();
     element('demo_only').setAttribute('aria-pressed', String(enabled));
     element('demo_only').textContent = `Demo Only: ${enabled ? 'On' : 'Off'}`;
@@ -686,6 +698,7 @@ element('state_form').addEventListener('submit', event => {
         previewNavigation();
         return;
     }
+    if (Number(element('requested_state').value) === STATE_AUTONOMOUS_NAVIGATE && autoRefreshTimer === null) toggleAutoRefresh();
     sendDriveCommand();
 });
 
@@ -698,6 +711,7 @@ function stopGamepad(sendStop = true)
     gamepadRPM = [0, 0];
     gamepadWasMoving = false;
     gamepadArmed = false;
+    gamepadWhiskerAngle = requestedArmsAngle;
     updateDriveControls();
     if (sendStop && wasMoving) sendDriveCommand();
 }
@@ -816,21 +830,51 @@ function keyboardUp(event)
 
 window.addEventListener('keydown', keyboardDown, true);
 window.addEventListener('keyup', keyboardUp, true);
+// Show why an input source is waiting instead of silently ignoring controls.
+function updateInputStatus(controllers = [], error = '')
+{
+    const status = element('input_status');
+    status.hidden = controlSource === 'screen'
+        || Number(element('requested_state').value) !== STATE_MANUAL_CONTROL;
+    if (status.hidden) return;
+    let message;
+    if (document.hidden || !document.hasFocus()) {
+        message = 'Controls paused: click this website to focus it. Keep this window focused while driving.';
+    } else if (controlSource === 'keyboard') {
+        const editing = document.activeElement?.closest('input, select, textarea, [contenteditable="true"]');
+        message = editing ? 'Click Keyboard Controls again to leave the text field, then hold W/A/S/D.'
+            : 'Keyboard ready: hold W/A/S/D to drive; release to stop.';
+    } else {
+        const connected = controllers.filter(pad => pad && pad.connected);
+        const supported = connected.find(pad => pad.mapping === 'standard' && pad.buttons.length >= 8);
+        if (error) message = error;
+        else if (!connected.length) message = 'No controller detected: connect it, then press and release a controller button while this page is focused.';
+        else if (!supported) message = 'Controller detected, but its button mapping is unsupported. Use Xbox/XInput mode.';
+        else if (!gamepadArmed) message = 'Controller detected: release both triggers, bumpers, sticks, D-pad and A/B/X/Y to enable driving.';
+        else message = 'Controller ready: RT/LT drive, left stick steers, D-pad left/right spins, LB/RB sweep whisker.';
+    }
+    if (status.textContent !== message) status.textContent = message;
+}
+
 function pollGamepad(now)
 {
     requestAnimationFrame(pollGamepad);
+    const elapsedSeconds = gamepadLastPoll === null ? 0 : Math.max(0, Math.min(.05, (now-gamepadLastPoll)/1000));
+    gamepadLastPoll = now;
     let controllers;
     try {
         if (!navigator.getGamepads) throw new Error('Gamepad input unavailable in this browser.');
         controllers = Array.from(navigator.getGamepads());
     } catch (error) {
         if (controlSource === 'gamepad') stopGamepad();
+        updateInputStatus([], error.message);
         return;
     }
     const controller = controllers.find(pad => pad && pad.connected && pad.mapping === 'standard' && pad.buttons.length >= 8);
     if (controller && !controlSourceSelectedByUser && controlSource !== 'gamepad') {
         selectControlSource('gamepad', false);
     }
+    updateInputStatus(controllers);
     if (controlSource !== 'gamepad') return;
     const active = !document.hidden && document.hasFocus()
         && Number(element('requested_state').value) === STATE_MANUAL_CONTROL;
@@ -843,12 +887,16 @@ function pollGamepad(now)
         stopGamepad();
         gamepadIndex = controller.index;
     }
-    const neutral = [GAMEPAD_A, GAMEPAD_B, GAMEPAD_X, GAMEPAD_Y, 4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE)
+    const neutral = [GAMEPAD_A, GAMEPAD_B, GAMEPAD_X, GAMEPAD_Y, 4, 5, 6, 7, GAMEPAD_DPAD_LEFT, GAMEPAD_DPAD_RIGHT].every(index => !controller.buttons[index]?.pressed && (controller.buttons[index]?.value ?? 0) <= GAMEPAD_TRIGGER_DEADZONE)
         && Math.hypot(controller.axes[0] ?? 0, controller.axes[1] ?? 0) < GAMEPAD_STICK_DEADZONE
         && Math.hypot(controller.axes[2] ?? 0, controller.axes[3] ?? 0) < GAMEPAD_STICK_DEADZONE;
     if (!gamepadArmed && neutral) gamepadArmed = true;
-    gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, GAMEPAD_MAX_RPM) : [0, 0];
-    if (gamepadArmed) setRequestedArmsAngle(mapGamepadArms(controller.axes, requestedArmsAngle, controller.buttons));
+    updateInputStatus(controllers);
+    gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, GAMEPAD_MAX_RPM, controller.axes) : [0, 0];
+    if (gamepadArmed) {
+        gamepadWhiskerAngle = mapGamepadWhisker(controller.buttons, gamepadWhiskerAngle, elapsedSeconds);
+        setRequestedArmsAngle(gamepadWhiskerAngle);
+    }
     if (gamepadArmed) setRequestedScoopAngle(mapGamepadScoop(controller.axes, requestedScoopAngle, controller.buttons));
     updateDriveControls();
     const moving = gamepadRPM.some(rpm => rpm !== 0);

@@ -6,6 +6,7 @@ or modifying the world. Boxes and meshes use conservative projected bounds;
 upright cylinders use circle/rectangle intersection. Terrain stays traversable.
 """
 import itertools
+import json
 import math
 from pathlib import Path
 import re
@@ -20,11 +21,12 @@ VIVE_MIN_COORD = 1000
 VIVE_MAX_COORD = 8000
 VIVE_UNITS_PER_CELL = 100
 TERRAIN = {'FIELD_FLOOR', 'RED_RAMP', 'BLUE_RAMP', 'CENTRAL_PLATFORM'}
-# Navigation tracks the front Vive point, 40 mm ahead of the axle in Webots.
-# The CAD chassis reaches 176 mm from that point; the swinging arm's full
-# sweep reaches about 186 mm. Round up so the robot can turn at any heading.
-ROBOT_RADIUS_MM = 190
-CLEARANCE_MARGIN_MM = 20
+# Passage clearance uses half the documented 203.2 mm robot width, rounded
+# up, plus 5 mm. This deliberately allows narrow aligned passages instead
+# of requiring the full chassis/arm turning circle at every waypoint.
+# The 2D planner does not guarantee clearance during turns or arm sweeps.
+ROBOT_RADIUS_MM = 102
+CLEARANCE_MARGIN_MM = 5
 OBSTACLE_PADDING_M = (ROBOT_RADIUS_MM + CLEARANCE_MARGIN_MM) / 1000
 NUMBER = r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?'
 
@@ -158,14 +160,13 @@ def make_map(world_text, padding=OBSTACLE_PADDING_M):
     cells = []
     for y in range(count):
         for x in range(count):
-            # Use the full cell footprint, not just its center. Clamp the last
-            # row and column, which contain only the maximum Vive coordinate.
-            x0, y0 = x * cell_size, y * cell_size
-            x1, y1 = min(x0 + cell_size, maximum-minimum), min(y0 + cell_size, maximum-minimum)
-            bounds = (center_x - length/2 + x0/(maximum-minimum)*length,
-                      center_y - width/2 + y0/(maximum-minimum)*width,
-                      center_x - length/2 + x1/(maximum-minimum)*length,
-                      center_y - width/2 + y1/(maximum-minimum)*width)
+            # Navigation targets cell centers. Testing the entire tile adds up to
+            # half a cell of unintended clearance (26 mm along the long axis).
+            cx = min((x + .5) * cell_size, maximum-minimum)
+            cy = min((y + .5) * cell_size, maximum-minimum)
+            px = center_x - length/2 + cx/(maximum-minimum)*length
+            py = center_y - width/2 + cy/(maximum-minimum)*width
+            bounds = (px, py, px, py)
             # Work in meters so padding has the same physical size on both axes,
             # even though an X cell is wider than a Y cell in this field.
             if any(intersects(bounds, shape, padding) for shape in shapes):
@@ -188,8 +189,8 @@ def render(world_text):
         '// Includes static walls, rails, goal bins, and fixed obstacles.',
         '// Floor, ramps, and platform are traversable; dynamic objects are omitted.',
         f'// Inflated by {ROBOT_RADIUS_MM} mm robot radius + {CLEARANCE_MARGIN_MM} mm clearance.',
-        '// Radius is measured around the front Vive point; covers turning in place.',
-        '// Every cell touching an inflated footprint is blocked, including walls.',
+        '// Width-based passage envelope; does not cover full turns or arm sweeps.',
+        '// Cell centers inside inflated footprints are blocked, including walls.',
         f'// {len(shapes)} static collision shapes occupy {len(cells)} cells.', '',
         '// Shared coordinate bounds for Vive validation and navigation.',
         f'constexpr int MAP_VIVE_MIN_COORD = {minimum};',
@@ -223,4 +224,11 @@ def render(world_text):
 if __name__ == '__main__':
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(render(WORLD.read_text()), encoding='utf-8', newline='\n')
+    cells, _, (minimum, maximum, cell_size, count) = make_map(WORLD.read_text())
+    browser_grid = {'width': count, 'height': count, 'origin': [minimum, minimum],
+                    'unitsPerCell': cell_size, 'blockedCells': cells}
+    dashboard = ROOT.parents[1]/'src/desktop_controller/navigation-grid.js'
+    dashboard.write_text('// Generated with firmware mapInfo.h; do not edit by hand.\n'
+                         'window.ROBOT_MAP_CONFIG.navigationGrid = '+json.dumps(browser_grid)+';\n',
+                         encoding='utf-8')
     print(OUTPUT)

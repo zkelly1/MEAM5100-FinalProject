@@ -174,16 +174,26 @@ static void sendState()
         response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
-    // Distance: report the front and right sensors separately, in millimeters.
-    response["distance"]["front"] = nullptr;
-    if (stateSnapshot.distance.front.valid &&
-        stateSnapshot.distance.front.status == TimeOfFlightStatus::WALL_DETECTED) {
-        response["distance"]["front"] = stateSnapshot.distance.front.distanceMm;
+    // Report all four distance sensors in millimeters; unavailable returns null.
+    response["distance"]["front_bottom"] = nullptr;
+    if (stateSnapshot.distance.frontBottom.valid &&
+        stateSnapshot.distance.frontBottom.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["front_bottom"] = stateSnapshot.distance.frontBottom.distanceMm;
     }
-    response["distance"]["right"] = nullptr;
-    if (stateSnapshot.distance.right.valid &&
-        stateSnapshot.distance.right.status == TimeOfFlightStatus::WALL_DETECTED) {
-        response["distance"]["right"] = stateSnapshot.distance.right.distanceMm;
+    response["distance"]["front_top"] = nullptr;
+    if (stateSnapshot.distance.frontTop.valid &&
+        stateSnapshot.distance.frontTop.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["front_top"] = stateSnapshot.distance.frontTop.distanceMm;
+    }
+    response["distance"]["front_right"] = nullptr;
+    if (stateSnapshot.distance.frontRight.valid &&
+        stateSnapshot.distance.frontRight.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["front_right"] = stateSnapshot.distance.frontRight.distanceMm;
+    }
+    response["distance"]["back_right"] = nullptr;
+    if (stateSnapshot.distance.backRight.valid &&
+        stateSnapshot.distance.backRight.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["back_right"] = stateSnapshot.distance.backRight.distanceMm;
     }
 
     // Navigator: mode, planned cell IDs, and raw/grid coordinates for this search.

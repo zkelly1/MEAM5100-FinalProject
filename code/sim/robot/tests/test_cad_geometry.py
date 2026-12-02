@@ -2,6 +2,7 @@
 import hashlib
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import struct
 import unittest
@@ -19,7 +20,7 @@ class CadGeometryTests(unittest.TestCase):
     def test_complete_source_and_mesh_bundle(self):
         source = ROOT.parents[2]/self.manifest['source']
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), self.manifest['source_sha256'])
-        self.assertEqual(len(self.parts), 38)
+        self.assertEqual(len(self.parts), 39)
         assigned = [i for group in self.config['cad']['groups'].values() for i in group]
         self.assertEqual(sorted(assigned), sorted(self.parts))
         proto = (ROOT/'protos/Team12Robot.proto').read_text()
@@ -37,7 +38,7 @@ class CadGeometryTests(unittest.TestCase):
                 self.assertEqual(proto.count('../meshes/cad/'+mesh['file']+'"'), 1)
                 files.add(mesh['file'])
                 total += count
-        self.assertEqual(total, 687204)  # No geometry lost by splitting large shapes.
+        self.assertEqual(total, 687948)  # No geometry lost by splitting large shapes.
         self.assertEqual(files, {p.name for p in (ROOT/'meshes/cad').glob('*.stl')})
 
     def test_cad_units_frame_and_ground_support(self):
@@ -68,8 +69,8 @@ class CadGeometryTests(unittest.TestCase):
             data=(ROOT/'meshes/collision'/filename).read_bytes()
             self.assertEqual(len(data),84+50*struct.unpack_from('<I',data,80)[0])
             self.assertEqual(Counter(data[i:i+50] for i in range(84,len(data),50)),expected)
-            self.assertNotIn('../meshes/collision/'+filename,proto)
-        self.assertEqual(self.config['cad']['collision_model'], 'boxes')
+            self.assertIn('../meshes/collision/'+filename,proto)
+        self.assertEqual(self.config['cad']['collision_model'], 'cad_meshes')
 
     def test_chassis_mass_properties_are_independent_of_collision_envelopes(self):
         assumed = self.config['assumed']
@@ -83,6 +84,30 @@ class CadGeometryTests(unittest.TestCase):
         proto = (ROOT/'protos/Team12Robot.proto').read_text()
         self.assertIn('centerOfMass [ -0.035 0 0.085 ]', proto)
 
+    def test_scoop_tucks_out_and_up_without_clipping_the_floor(self):
+        cfg = self.config['servos']['scoop']
+        pivot = cfg['pivot']
+        vertices = []
+        for mesh in self.parts[24]['meshes']:
+            data = (ROOT/'meshes/cad'/mesh['file']).read_bytes()
+            for offset in range(84, len(data), 50):
+                values = struct.unpack_from('<12fH', data, offset)[3:12]
+                vertices.extend(tuple(values[i:i+3]) for i in (0, 3, 6))
+        tip = min(vertices, key=lambda p: p[0])
+        def rotated(point, command):
+            angle = math.radians((command-cfg['zero_degrees'])*cfg['scale'])
+            x, z = point[0]-pivot[0], point[2]-pivot[2]
+            return (pivot[0]+x*math.cos(angle)+z*math.sin(angle),
+                    pivot[2]-x*math.sin(angle)+z*math.cos(angle))
+        self.assertLess(rotated(tip, 0)[0], pivot[0])
+        self.assertGreater(rotated(tip, 150)[0], pivot[0])
+        self.assertGreater(rotated(tip, 180)[1], pivot[2])
+        for command in range(181):
+            angle = math.radians((command-cfg['zero_degrees'])*cfg['scale'])
+            self.assertGreaterEqual(angle+1e-10, cfg['min_position'])
+            self.assertLessEqual(angle-1e-10, cfg['max_position'])
+            self.assertGreater(min(rotated(p, command)[1] for p in vertices), 0)
+
     def test_kicker_axis_matches_cad_and_upper_axis_is_horizontal_sweep(self):
         scoop = self.config['servos']['scoop']
         for part_id, radius in ((21, .006), (29, .003683)):
@@ -91,7 +116,7 @@ class CadGeometryTests(unittest.TestCase):
             self.assertAlmostEqual(cylinder['point'][2], scoop['pivot'][2], places=7)
             self.assertAlmostEqual(abs(cylinder['axis'][1]), 1, places=7)
         self.assertEqual(scoop['axis'], [0,1,0])
-        self.assertEqual(scoop['zero_degrees'], 90)
+        self.assertEqual(scoop['zero_degrees'], 0)
         swing = self.config['servos']['swing']
         self.assertEqual(swing['axis'], [0,0,1])
         lo, hi = self.parts[5]['bbox_m']
@@ -99,15 +124,14 @@ class CadGeometryTests(unittest.TestCase):
             self.assertGreater(swing['pivot'][axis], lo[axis])
             self.assertLess(swing['pivot'][axis], hi[axis])
         self.assertGreater(swing['pivot'][2], hi[2])
-        self.assertEqual(self.config['cad']['groups']['swing'], [])  # Supplement is not mislabeled as CAD.
+        self.assertEqual(self.config['cad']['groups']['swing'], [38])
         hardware = self.config['supplemental_hardware']
         self.assertEqual(len(hardware['standoffs']), 12)
-        self.assertGreater(hardware['arm_size'][0], .06)
 
     def test_december_revision_retains_supplemental_hardware_at_mount_holes(self):
-        self.assertIn('WholeCar1201.STEP', self.manifest['source'])
-        self.assertEqual(self.parts[36]['name'], 'Part3^WholeCar1201')
-        self.assertEqual(self.parts[37]['name'], 'MirrorTopHatMount^WholeCar1201')
+        self.assertIn('WholeCar1202.STEP', self.manifest['source'])
+        self.assertEqual(self.parts[36]['name'], 'Part3^WholeCar1202')
+        self.assertEqual(self.parts[37]['name'], 'MirrorTopHatMount^WholeCar1202')
         for part in (36, 37):
             self.assertIn(part, self.config['cad']['groups']['body'])
             self.assertIn(part, self.config['cad']['body_collision_mesh_parts'])
@@ -116,8 +140,8 @@ class CadGeometryTests(unittest.TestCase):
         hardware = self.config['supplemental_hardware']
         for x, y, bottom, top in hardware['standoffs'][8:]:
             self.assertTrue(any(abs(x-h[0]) < 1e-7 and abs(y-h[1]) < 1e-7 for h in holes))
-        self.assertEqual(hardware['arm_size'], [.075, .006, .003])
-        self.assertAlmostEqual(self.config['servos']['swing']['pivot'][0], -.04884070976491875)
+        self.assertNotIn('arm_size', hardware)
+        self.assertAlmostEqual(self.config['servos']['swing']['pivot'][0], -.05934070976491876)
         self.assertAlmostEqual(self.config['servos']['swing']['pivot'][1], -.044)
 
 

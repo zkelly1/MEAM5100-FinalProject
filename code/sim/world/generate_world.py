@@ -253,9 +253,9 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.7 castShadows FALSE }}
             box(obstacle['name'], pos, (D['obstacle_footprint'], D['obstacle_footprint'], A['obstacle_height']), obstacle['color'])
         else:
             cylinder(obstacle['name'], pos, D['obstacle_footprint'], A['obstacle_height'], obstacle['color'])
-    # Beacon cylinder and emitter markers form one dynamic rigid body.
-    cylinder('beacon', (*A['beacon_center'], D['beacon_height']/2), D['beacon_diameter'], D['beacon_height'], 'beacon', material='beacon', mass=A['beacon_mass_kg'])
-    # Append emitter shapes inside the beacon's children so they follow it if pushed.
+    # Beacon and goal structures are fixed; only purple cubes are movable.
+    cylinder('beacon', (*A['beacon_center'], D['beacon_height']/2), D['beacon_diameter'], D['beacon_height'], 'beacon', material='beacon')
+    # Append emitter shapes to the fixed beacon.
     beacon = parts.pop().replace('DEF BEACON Solid {', 'DEF BEACON Robot {', 1)
     beacon = beacon.replace('  name "beacon"', '  controller "beacon_emitter"\n  name "beacon"', 1)
     markers = []
@@ -338,9 +338,9 @@ def build_plan():
     line(-5,0,-5,W)
     for y in (0,W): line(-3,y,-7,y)
     svg.append(f'<text x="{px(-9)}" y="{py(W/2)}" class="label" text-anchor="middle" transform="rotate(-90 {px(-9)} {py(W/2)})">60 in / 1.524 m</text>')
-    text(ox,695,'Purple: twelve 2-inch cubes · Brown circle: 6-inch beacon · Colored squares/circles: 3-inch obstacles','label','start')
+    text(ox,695,'Purple: twelve 2-inch cubes · Brown circle: 6-inch beacon','label','start')
     text(ox,723,'Low goals: 5-inch notch, 2.5-inch sill · High goals: 5 × 5-inch opening, 2-inch drop · Goal boxes: 10 × 25 inches','small','start')
-    text(ox,751,'Obstacle and cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.','small','start')
+    text(ox,751,'Cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.','small','start')
     text(ox,777,'Source: SportsBall rules v3, page 7 and G1–G16. Written dimensions take precedence over the illustrative scale.','small','start')
     svg.append('</svg>')
     (ROOT/'previews/field_plan.svg').write_text('\n'.join(svg), encoding='utf-8')

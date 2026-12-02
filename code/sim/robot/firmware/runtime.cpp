@@ -75,8 +75,12 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
                                  : TimeOfFlightStatus::NO_WALL_DETECTED;
         reading.lastUpdateMs = now_ms;
     };
-    fill_distance(distance.front, "front"); fill_distance(distance.right, "right");
-    distance.allReadingsValid = distance.front.valid && distance.right.valid;
+    fill_distance(distance.frontBottom, "front_bottom");
+    fill_distance(distance.frontTop, "front_top");
+    fill_distance(distance.frontRight, "front_right");
+    fill_distance(distance.backRight, "back_right");
+    distance.allReadingsValid = distance.frontBottom.valid && distance.frontTop.valid &&
+                                distance.frontRight.valid && distance.backRight.valid;
     distance.lastUpdateMs = now_ms;
     stamina.valid = data["stamina"].is<uint8_t>();
     stamina.points = data["stamina"] | 0;
@@ -110,6 +114,18 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     if (arms.swing.valid) out["servo_degrees"]["swing"] = arms.swing.requestedAngleDegrees;
     if (arms.scoop.valid) out["servo_degrees"]["scoop"] = arms.scoop.requestedAngleDegrees;
     out["current_state"] = static_cast<int>(currentState);
+    const auto navigation = readNavigator();
+    auto route = out["navigation"]["points"].to<JsonArray>();
+    if (currentState == RobotState::AUTONOMOUS_NAVIGATE) {
+        for (int id : navigation.path) {
+            if (id < 0 || id >= MAP_CELL_COUNT) continue;
+            auto point = route.add<JsonArray>();
+            point.add(std::min(int(VIVE_MAX_COORD), MAP_VIVE_ORIGIN_X +
+                (id % MAP_GRID_WIDTH) * MAP_VIVE_UNITS_PER_CELL + MAP_VIVE_UNITS_PER_CELL / 2));
+            point.add(std::min(int(VIVE_MAX_COORD), MAP_VIVE_ORIGIN_Y +
+                (id / MAP_GRID_WIDTH) * MAP_VIVE_UNITS_PER_CELL + MAP_VIVE_UNITS_PER_CELL / 2));
+        }
+    }
     out["status"] = robotStatus;
     out["encoder_edges_per_turn"][0] = LEFT_ENCODER_EDGES_PER_WHEEL_TURN;
     out["encoder_edges_per_turn"][1] = RIGHT_ENCODER_EDGES_PER_WHEEL_TURN;

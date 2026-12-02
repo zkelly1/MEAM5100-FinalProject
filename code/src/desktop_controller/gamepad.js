@@ -8,7 +8,10 @@ const GAMEPAD_LEFT_BUMPER = 4;
 const GAMEPAD_RIGHT_BUMPER = 5;
 const GAMEPAD_LEFT_TRIGGER = 6;
 const GAMEPAD_RIGHT_TRIGGER = 7;
-const GAMEPAD_TURN_RPM = 10;
+const GAMEPAD_TURN_RPM = 15;
+const GAMEPAD_DPAD_LEFT = 14;
+const GAMEPAD_DPAD_RIGHT = 15;
+const GAMEPAD_WHISKER_DEGREES_PER_SECOND = 60;
 const GAMEPAD_TRIGGER_DEADZONE = 0.01;
 const GAMEPAD_STICK_DEADZONE = 0.3;
 
@@ -39,21 +42,40 @@ function mapGamepadArms(axes, previousAngle, buttons = [])
     return Math.round(Math.atan2(Math.max(0, -y), -x) * 180 / Math.PI);
 }
 
-// Pure conversion shared by live output and demo. Bumpers take priority;
-// opposing bumpers stop, and opposing triggers subtract. Preserve analog RPM.
-function mapGamepadRPM(buttons, maximumRPM)
+// D-pad turns in place; left-stick steering mixes trigger-driven wheel speeds.
+function mapGamepadRPM(buttons, maximumRPM, axes = [])
 {
-    const left = buttons[GAMEPAD_LEFT_BUMPER].pressed;
-    const right = buttons[GAMEPAD_RIGHT_BUMPER].pressed;
+    const left = buttons[GAMEPAD_DPAD_LEFT]?.pressed;
+    const right = buttons[GAMEPAD_DPAD_RIGHT]?.pressed;
     if (left && right) return [0, 0];
     if (left) return [-GAMEPAD_TURN_RPM, GAMEPAD_TURN_RPM];
     if (right) return [GAMEPAD_TURN_RPM, -GAMEPAD_TURN_RPM];
     const trigger = index => {
-        const value = Math.max(0, Math.min(1, buttons[index].value));
+        const raw = buttons[index]?.value;
+        const value = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
         return value <= GAMEPAD_TRIGGER_DEADZONE ? 0 : value;
     };
-    const rpm = (trigger(GAMEPAD_RIGHT_TRIGGER) - trigger(GAMEPAD_LEFT_TRIGGER)) * maximumRPM;
-    return [rpm, rpm];
+    const throttle = trigger(GAMEPAD_RIGHT_TRIGGER) - trigger(GAMEPAD_LEFT_TRIGGER);
+    const x = Number.isFinite(axes[0]) ? Math.max(-1, Math.min(1, axes[0])) : 0;
+    const steering = Math.abs(x) <= GAMEPAD_STICK_DEADZONE ? 0
+        : Math.sign(x) * (Math.abs(x)-GAMEPAD_STICK_DEADZONE)/(1-GAMEPAD_STICK_DEADZONE);
+    const scale = 1 + Math.abs(steering);
+    return [throttle * maximumRPM * (1+steering)/scale,
+            throttle * maximumRPM * (1-steering)/scale];
+}
+
+// Bumpers sweep at a frame-rate-independent speed; release holds the angle.
+function mapGamepadWhisker(buttons, previousAngle, elapsedSeconds)
+{
+    const extend = buttons[GAMEPAD_X]?.pressed;
+    const retract = buttons[GAMEPAD_Y]?.pressed;
+    if (extend && retract) return previousAngle;
+    if (extend) return 180;
+    if (retract) return 0;
+    const direction = Number(!!buttons[GAMEPAD_RIGHT_BUMPER]?.pressed)
+        - Number(!!buttons[GAMEPAD_LEFT_BUMPER]?.pressed);
+    return Math.max(0, Math.min(180,
+        previousAngle + direction * GAMEPAD_WHISKER_DEGREES_PER_SECOND * elapsedSeconds));
 }
 
 // Right semicircle matches the side view: down 0°, right 90°, up 180°.

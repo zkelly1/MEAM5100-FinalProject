@@ -31,7 +31,7 @@ from OCP.TopoDS import TopoDS
 from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ColorSurf, XCAFDoc_ColorGen
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT.parents[2]/'admin/project_documents/robot_building/WholeCar1201.STEP'
+SOURCE = ROOT.parents[2]/'admin/project_documents/robot_building/WholeCar1202.STEP'
 OUT = ROOT/'meshes/cad'
 DEFLECTION_MM = .15
 ANGLE_RAD = .22

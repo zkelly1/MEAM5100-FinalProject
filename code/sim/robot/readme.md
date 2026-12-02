@@ -41,8 +41,8 @@ port. The bridge listens on loopback, so it is accessed from this computer.
 The page explicitly labels the simulator connection. The usual dashboard opened
 elsewhere, without `?sim=1` on localhost, still targets the physical robot.
 
-The visible robot is converted from `WholeCar1201.STEP`, exported by SolidWorks
-2026 as STEP AP214. All 38 leaf component instances and their assembly placements
+The visible robot is converted from `WholeCar1202.STEP`, exported by SolidWorks
+2026 as STEP AP214. All 39 leaf component instances and their assembly placements
 are retained. The original source and provenance are in
 `../../../admin/project_documents/robot_building/`. Dynamics and some collision
 shapes remain approximations; CAD appearance does not imply calibrated physics.
@@ -91,7 +91,7 @@ remain ideal continuous measurements, not electrical interrupt signals).
 | --- | --- |
 | `left_motor`, `right_motor` | Torque-driven plant receiving PWM from the original motor PI controller |
 | `left_encoder`, `right_encoder` | Wheel angle in radians |
-| `distance_front`, `distance_right` | Ideal single-ray distance, lookup table returns millimeters |
+| `front bottom`, `front top`, `front right`, `back right` | Ideal single-ray distance, lookup table returns millimeters |
 | `ground_truth_position` | GPS at robot origin, meters; enable in a future controller |
 | `ground_truth_attitude` | Ideal attitude; enable in a future controller |
 | `scoop_servo`, `scoop_position` | CAD kicker joint and actual joint angle |
@@ -143,44 +143,74 @@ outer-radius band of the rounded tire; complete 11 mm hub/tire geometry remains
 visible. The earlier 10 x 8 inch footprint in `documented` is retained only as
 historical planning data and no longer sizes the rendered robot.
 
-The kicker, servo output shaft, horn and retaining screw move together. Its axis
-is the measured common axis of the MG996R shaft/horn and opposite bearing:
-robot x=89.2875 mm, z=66.1 mm, parallel to +y. The small servo belongs in the upper
-rectangular opening and turns around +z, sweeping horizontally off the side,
-as confirmed by the user. The STEP includes that mounting plate but not the small
-servo or arm. At the user's request, `supplemental_hardware.py` adds a fitted blue
-9g servo body (23 x 12 x 23 mm), a 75 x 6 x 3 mm light plastic arm, and twelve gray
-metal standoffs at shared CAD mounting holes. These are **supplemental approximations**,
-kept separate from the 38 STEP-derived instances. The upper joint is placed at
-(-48.8407, -44, 176.05 mm); its shaft offset and 12 mm height above the plate are
-assumptions. At 90 commanded degrees the arm extends along robot -y, off the right
-side; its +z hinge makes the sweep horizontal. Dimensions and zero orientation
-can be calibrated in `config/robot.json` when actual hardware/CAD is available.
+The kicker, servo output shaft, horn and retaining screw move together about the
+CAD shaft/bearing axis: x=89.2875 mm, z=66.1 mm, parallel to +y. December 2 CAD
+exports the scoop tucked inside. Command 0 matches this pose; increasing the
+command rotates outward through the low point and upward, ending at joint
+-pi for command 180. Startup command 90 is joint -pi/2. The complete CAD mesh
+stays above the floor across this sweep. This checks ground clearance, not
+all self-collisions or a calibrated physical servo limit. The 180-degree travel
+and physical horn indexing remain provisional.
 
-The front/right virtual ToF devices are placed just beyond the corresponding
-CAD sensor packages; all four exported packages remain visible, but the firmware
-continues to use two channels. IR/Vive mounting and sensor models remain idealized.
-The website and physical firmware are unchanged.
+The December 2 assembly includes the T-shaped upper whisker (Part4), replacing
+the earlier 75 mm placeholder. Its central 4 mm hole defines the pivot at
+(-59.3407, -44, 168.2425 mm). Command 0 matches its forward-facing CAD pose,
+90 points right, and 180 points rearward. The +z hinge uses negative rotation.
+The upper servo body and twelve mounting standoffs remain supplemental fitted
+geometry; the arm itself and its collision surface use the original CAD profile.
+Its full sweep reaches approximately 269 mm from the front Vive point. The
+existing 190 mm navigation-radius assumption does not cover every extended
+whisker pose; autonomous clearance planning still needs calibration for this arm.
+
+All four virtual ToF devices are active just beyond their corresponding CAD
+sensor packages. DistanceReading contains frontBottom, frontTop, frontRight and
+backRight. Existing wall-following logic uses only frontBottom and frontRight;
+allReadingsValid requires all four, and is not used to gate that behavior.
+The physical driver still reads only its two documented wired sensors. IR/Vive mounting and sensor models remain idealized.
+Dashboard telemetry exposes all four channels using snake_case keys; the two
+displayed readings use front_bottom and front_right.
 
 ## Collision geometry and dynamics assumptions
 
-Chassis/mount plate and kicker collisions use CAD-aligned bounding boxes to
-avoid dense triangle contact manifolds that caused physics-step failures.
-These envelopes fill small holes and concavities; they are unsuitable for
-validating detailed kicker capture clearances. Original CAD visuals and archived
-collision meshes are retained. Batteries and the servo case also use boxes.
-Chassis center of mass and inertia are explicit provisional values in
-`assumed.body_center_of_mass` and `assumed.body_inertia`, independent of the
-collision envelopes. Their values require hardware measurement. Fine
-fasteners/electrical details are visual only. Tire contacts use cylinders and the
-multidirectional rear wheel uses a low-friction sphere at its CAD center; its
-individual rollers are not simulated. Body self-collision remains disabled.
+Structural collisions now use the complete rejoined CAD surfaces: chassis and
+mount plates, motor/caster brackets, sensor packages/holder, bearing, battery
+holders, scoop and whisker. The front mouth and all CAD cutouts remain open;
+there is no enclosing box across the cube bay. Each moving mesh stays in its
+servo's joint frame. Batteries and the servo case retain close-fitting boxes.
+Wheels use cylindrical contacts and the rear caster uses a low-friction sphere.
+Fasteners and internal motor details remain visual only; body self-collision is
+still disabled. Mesh contacts cost more than the old boxes and are still a
+rigid-body approximation (no foam deformation or flexible printed parts).
 
-Total mass is provisionally 1.2 kg: 0.941 kg body, 0.13 kg kicker assembly, 0.009 kg
-upper servo endpoint, two 0.05 kg wheels, and 0.02 kg rear support. These are not
-CAD material-derived or measured masses. Inertias are estimated from complete collision geometry.
-The thin upper arm uses a provisional explicit inertia (including output-shaft inertia)
-to avoid Webots' thin-body solver edge case. These values still need physical calibration.
+Chassis center of mass and inertia remain explicit provisional values in
+`assumed.body_center_of_mass` and `assumed.body_inertia`, independent of the
+collision surface. Total provisional mass is 1.206 kg: 0.941 kg body, 0.13 kg
+scoop assembly, 0.015 kg whisker, two 0.05 kg wheels, and 0.02 kg rear support.
+Moving arm inertias are estimated from their CAD collision geometry.
+
+Both servos are MG996R, confirmed by the user, modeled at 4.8 V. The
+[TowerPro specification](https://towerpro.com.tw/product/mg996r/) paragraph gives
+0.19 s/60 degrees and 9.4 kg-cm stall torque: `maxVelocity` = 5.511566 rad/s,
+`maxTorque` = 0.921825 N m. The product page's summary table differs (0.17 s/60);
+we use the voltage-specific paragraph. Ideal unloaded 180-degree travel is
+0.57 s. Actual Webots motion includes inertia, damping, and contact loads;
+wall-clock time also depends on simulation speed. These limits do not reproduce
+the complete real torque-speed curve, supply sag, backlash, deadband or control
+electronics. Measure the installed servos to calibrate further. Endpoint buttons
+send the target angle directly; LB/RB intentionally sweep the requested whisker
+angle at 60 degrees/s for manual control.
+
+An opt-in Webots integration check sweeps a 50.8 mm cube into the front mouth
+with the scoop raised and checks that solid chassis surfaces still collide:
+
+```sh
+python code/sim/robot/tests/run_webots_collision_check.py --webots /path/to/webots
+```
+
+It builds an isolated fixture under `firmware/build/collision-check`, using the
+same generated collision geometry and a fixed chassis to isolate clearance.
+It does not alter the open full map or use its dashboard port.
+
 Wheel torque is capped at 0.196 N m. The original firmware PI loop produces PWM;
 the provisional DC motor plant applies `stall_torque * (duty - velocity/free_speed)`
 with 220 RPM free speed, clamped to stall torque. The adapter distinguishes
@@ -244,13 +274,13 @@ Goal control remains a placeholder. Navigation plans and follows a path through
 the padded obstacle grid. Restart the controller after source edits to rebuild
 the firmware.
 
-Position is ideal GPS/attitude mapped into the dashboard's 1000–8000 coordinate
+Position is ideal GPS/attitude mapped into the dashboard's 1000â€“8000 coordinate
 range, with virtual receivers 40 mm ahead/behind the axle. Heading is calculated
 from those raw receiver coordinates, matching the hardware Vive driver. Range readings are
-ideal front/right rays. `simulation_inputs` in `config/robot.json` supplies stamina
+four ideal ToF rays. `simulation_inputs` in `config/robot.json` supplies stamina
 (default 100, or null for an invalid reading).
 
-The movable beacon is a Webots `Robot` with an omnidirectional `infra-red`
+The fixed beacon is a Webots `Robot` with an omnidirectional `infra-red`
 Emitter at the ring's 3.75-inch height. Its `beacon_emitter` controller broadcasts
 25 Hz during simulation seconds [0, 30), 662 Hz during [30, 60), then repeats.
 Pausing freezes this schedule; resetting the world restarts it at 25 Hz.
@@ -259,7 +289,7 @@ channel 12 is an identifier, not the modulation frequency.
 
 The robot's forward-facing infrared Receiver accepts packets within a provisional
 60-degree full cone. Webots checks the emitter's 4 m range and collision geometry
-blocking the sightline; the emitter moves with the beacon when pushed. Receiver
+blocking the sightline; the beacon stays fixed in place. Receiver
 position `[0.118, 0, 0.09525]` m and aperture are in `config/robot.json`; range is
 in `../world/config/field.json`. These are assumptions to calibrate against hardware.
 Webots does not use either participating robot's own body to block its IR link.
@@ -340,7 +370,7 @@ movement-expecting status) enters `STUCK`. That status backs up at -21/-21 RPM u
 poll confirms movement, then enters `FINDING_WALL` to reassess the front and right walls. Polling resets
 on status changes or invalid Vive data and does not track stamina. Zero stamina
 still stops the motors; the robot can remain `STUCK` until movement resumes.
-The entire behavior waits for valid front/right distances, front Vive position,
+The entire behavior waits for valid front-bottom/front-right distances, front Vive position,
 and stamina. Missing readings send a stop and reset the movement poll.
 There is no rear sensor or backup timeout: rear clearance and a blockage behind
 the robot remain limitations of this simple recovery behavior.
@@ -358,7 +388,7 @@ than nine simulated minutes with recovery, but did not establish a full
 perimeter lap. The 25-test suite passed. Local traces are stored under the
 ignored `firmware/build/reports/` directory.
 
-PI-only follow-up: all 25 tests passed, including 7–100 RPM tracking. The flat
+PI-only follow-up: all 25 tests passed, including 7â€“100 RPM tracking. The flat
 perimeter lap completed in 78.5 simulated seconds. Dynamic braking uses
 `MOTOR_BRAKE` on both inputs; the existing startup boost is retained.
 
@@ -395,3 +425,41 @@ upper supports follow those holes; the other eight standoffs remain in place.
 These supplemental pieces are still absent from STEP and remain approximations.
 Motor parameters, servo zero/direction/travel, masses, inertia and controller
 behavior are preserved. Both worlds reference the same updated robot PROTO.
+
+## December 2 controller layout
+
+RT sets forward speed; LT sets reverse speed. Left-stick horizontal input steers
+while a trigger is held. D-pad left/right turns in place at 15 RPM. Hold LB/RB
+to sweep the whisker toward 0/180 degrees at 60 degrees per second; releasing
+holds the angle. X/Y still select whisker endpoints. Right stick and A/B still
+control the scoop. Focus loss stops driving and requires neutral controls again.
+
+## Simulated observed dashboard feedback
+
+The simulator GET `/state` adds `simulation.servo_angle_degrees` (scoop/swing),
+`simulation.motor_rpm` (left/right), raw `servo_joint_radians`, and
+`observed_at_ms`. Servo readings invert each joint calibration; wheel RPM uses
+signed encoder-angle differences each physics step. These are ideal simulated
+measurements, so they reflect motion and stalls, not just the target command.
+Invalid samples are null. Existing firmware telemetry remains unchanged.
+In simulator mode the dashboard uses this feedback for Obs. and refreshes every
+100 ms with Auto Refresh on; missing feedback displays a dash. Physical mode
+retains its existing telemetry and 250 ms refresh interval.
+
+## Navigation display
+
+Select Navigate, click an unshaded goal (or enter coordinates), then Apply State.
+Selecting a point never starts movement. Applying Navigate enables telemetry
+refresh; the website shows planning failures explicitly. `navigation-grid.js`
+is generated together with firmware `mapInfo.h`, including clearance-inflated
+blocked cells. The default spawn puts the front Vive point in free cell (12,12),
+connected to the central field. Driving into a shaded clearance area can prevent
+a new plan: move back to unshaded space before applying another goal.
+
+The Webots controller is a Supervisor solely to draw a non-colliding teal route
+from firmware waypoints. Both displays use cell centers, as the path follower
+does. The world overlay clears when navigation stops or has no valid path.
+
+The Webots navigation overlay shows a teal ribbon and destination dot after Apply State.
+It follows ramp/platform height and adds no collision geometry. Returning to Manual
+or clearing the active route removes the overlay.

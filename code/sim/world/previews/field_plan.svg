@@ -24,10 +24,6 @@
 <rect x="527.0" y="266.0" width="44.0" height="42.0" fill="#bd2738" stroke="#714f2f" stroke-width="1"/>
 <rect x="771.0" y="266.0" width="44.0" height="42.0" fill="#2456a5" stroke="#714f2f" stroke-width="1"/>
 <line x1="671.0" y1="584.0" x2="671.0" y2="266.0" stroke="#827256" stroke-width="1" stroke-dasharray="6 4"/>
-<circle cx="207" cy="430" r="12.0" fill="rgb(194,61,26)" stroke="#714f2f"/>
-<rect x="387.0" y="458.0" width="24" height="24" fill="rgb(15,122,115)" stroke="#714f2f" stroke-width="1"/>
-<rect x="931.0" y="458.0" width="24" height="24" fill="rgb(102,166,184)" stroke="#714f2f" stroke-width="1"/>
-<circle cx="1135" cy="430" r="12.0" fill="rgb(107,191,189)" stroke="#714f2f"/>
 <circle cx="671" cy="454" r="24.0" fill="#713d20" stroke="#41200b"/>
 <rect x="567" y="406" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(0 575 414)"/>
 <rect x="551" y="486" width="16" height="16" fill="#7134a0" stroke="#482465" transform="rotate(-35 559 494)"/>
@@ -57,8 +53,8 @@
 <line x1="71" y1="590" x2="39" y2="590" stroke="#233047" stroke-width="1" stroke-dasharray=""/>
 <line x1="71" y1="110" x2="39" y2="110" stroke="#233047" stroke-width="1" stroke-dasharray=""/>
 <text x="23" y="350.0" class="label" text-anchor="middle" transform="rotate(-90 23 350.0)">60 in / 1.524 m</text>
-<text x="95" y="695" class="label" text-anchor="start">Purple: twelve 2-inch cubes · Brown circle: 6-inch beacon · Colored squares/circles: 3-inch obstacles</text>
+<text x="95" y="695" class="label" text-anchor="start">Purple: twelve 2-inch cubes · Brown circle: 6-inch beacon</text>
 <text x="95" y="723" class="small" text-anchor="start">Low goals: 5-inch notch, 2.5-inch sill · High goals: 5 × 5-inch opening, 2-inch drop · Goal boxes: 10 × 25 inches</text>
-<text x="95" y="751" class="small" text-anchor="start">Obstacle and cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.</text>
+<text x="95" y="751" class="small" text-anchor="start">Cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.</text>
 <text x="95" y="777" class="small" text-anchor="start">Source: SportsBall rules v3, page 7 and G1–G16. Written dimensions take precedence over the illustrative scale.</text>
 </svg>

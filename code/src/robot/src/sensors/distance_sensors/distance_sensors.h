@@ -35,10 +35,13 @@ struct TimeOfFlightReading {
 };
 
 struct DistanceReading {
-    // Keep a reading from each of the two distance sensors.
-    // The front sensor uses XSHUT 40, and the right sensor uses XSHUT 41.
-    TimeOfFlightReading front;
-    TimeOfFlightReading right;
+    // Webots populates all four. Hardware currently populates frontBottom
+    // (XSHUT 40) and frontRight (XSHUT 41); the others remain invalid.
+    TimeOfFlightReading frontBottom;
+    TimeOfFlightReading frontTop;
+    TimeOfFlightReading frontRight;
+    TimeOfFlightReading backRight;
+    // True only when all four are valid; behaviors check their required pair.
     bool allReadingsValid = false;
 
     // Time of the latest combined read attempt, including invalid readings.

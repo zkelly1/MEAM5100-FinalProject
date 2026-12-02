@@ -26,33 +26,40 @@ class MapObstacleTests(unittest.TestCase):
         self.assertEqual(self.grid, (1000, 8000, 100, 71))
         self.assertTrue(all(0 <= x < 71 and 0 <= y < 71 for x, y in points))
 
-    def test_fixed_obstacles_and_perimeter_are_blocked(self):
+    def test_removed_colored_obstacles_are_clear_and_perimeter_is_blocked(self):
         # Independent conversion from the documented inch positions to grid cells.
         for x_inches, y_inches in ((14, 20), (38, 15), (106, 15), (130, 20)):
             cell = (int(x_inches * 70 / 144), int(y_inches * 70 / 60))
-            self.assertIn(cell, self.cells)
+            self.assertNotIn(cell, self.cells)
         for index in range(71):
             for cell in ((index, 0), (index, 70), (0, index), (70, index)):
                 self.assertIn(cell, self.cells)
-        self.assertTrue({(x, y) for x in range(17, 20) for y in range(15, 20)} <= self.cells)
+        names = {shape[0] for shape in self.shapes}
+        self.assertFalse(names & {'RED_BOX', 'BLUE_BOX', 'RED_CYLINDER', 'BLUE_CYLINDER'})
 
     def test_rails_and_goals_are_blocked_but_terrain_is_open(self):
         for inches in ((35, 40.75), (72, 40.75), (56.75, 38), (87.25, 38)):
             cell = (int(inches[0] * 70 / 144), int(inches[1] * 70 / 60))
             self.assertIn(cell, self.cells)
-        for cell in ((35, 30), (15, 58), (35, 58), (55, 58)):
+        for cell in ((35, 33), (15, 58), (35, 58), (55, 58)):
             self.assertNotIn(cell, self.cells)
 
     def test_padding_blocks_near_misses_without_erasing_clear_routes(self):
         raw = set(MAP.make_map(self.world, padding=0)[0])
         self.assertTrue(raw < self.cells)
-        # These were the endpoints of the visual run that hit the red box.
-        for cell in ((14, 12), (23, 20)):
+        # Positions near the beacon and perimeter still need robot clearance.
+        for cell in ((31, 19), (1, 20)):
             self.assertNotIn(cell, raw)
             self.assertIn(cell, self.cells)
-        for cell in ((12, 12), (26, 20), (35, 20)):
+        for cell in ((12, 12), (26, 20), (35, 33)):
             self.assertNotIn(cell, self.cells)
-        self.assertAlmostEqual(MAP.OBSTACLE_PADDING_M, .21)
+        self.assertAlmostEqual(MAP.OBSTACLE_PADDING_M, .107)
+
+    def test_cell_center_clearance_does_not_add_half_cell_padding(self):
+        # This waypoint is 112 mm from the west wall: fits the 107 mm
+        # envelope, even though the tile's western edge is only 85 mm away.
+        self.assertNotIn((2, 20), self.cells)
+        self.assertIn((1, 20), self.cells)
 
     def test_padding_uses_physical_distance_and_rounded_corners(self):
         box = ('BOX', 'box', (0, 0, 1, 1))
@@ -67,16 +74,21 @@ class MapObstacleTests(unittest.TestCase):
     def test_dynamic_pieces_do_not_become_static_obstacles(self):
         names = {shape[0] for shape in self.shapes}
         self.assertFalse(names & MAP.TERRAIN)
-        self.assertFalse(any(name.startswith('CUBE_') or name == 'BEACON' for name in names))
-        self.assertNotIn((35, 19), self.cells)  # Beacon at (72,17) inches.
-        self.assertNotIn((29, 25), self.cells)  # Cube at (60,22) inches.
+        self.assertFalse(any(name.startswith('CUBE_') for name in names))
+        self.assertIn('BEACON', names)
+        self.assertIn((35, 19), self.cells)  # Beacon at (72,17) inches.
+        # Moving loose pieces must not alter the compiled static map.
+        changed = re.sub(r'(DEF CUBE_\w+ Solid \{\s+translation )[^\n]+',
+                         r'\g<1>0 0 0.0254', self.world)
+        self.assertNotEqual(changed, self.world)
+        self.assertEqual(set(MAP.make_map(changed)[0]), self.cells)
 
     def test_reads_actual_world_geometry_and_rejects_unknown_solids(self):
-        changed = self.world.replace('translation -0.8636 -0.381 0.0381',
-                                     'translation 0 0 0.0381')
+        changed = self.world.replace('translation 0 -0.3302 0.0508',
+                                     'translation 0 0.3 0.0508')
         cells, _, _ = MAP.make_map(changed)
-        self.assertNotIn((18, 17), cells)  # Original red-box location clears.
-        self.assertIn((35, 35), cells)  # New location is blocked.
+        self.assertNotIn((35, 19), cells)  # Original beacon location clears.
+        self.assertIn((35, 49), cells)  # New beacon location is blocked.
         with self.assertRaisesRegex(ValueError, 'unsupported collision geometry'):
             MAP.footprints('DEF UNKNOWN Solid { boundingObject USE G '
                            'children [ Shape { geometry DEF G Sphere { radius 1 } } ] }')

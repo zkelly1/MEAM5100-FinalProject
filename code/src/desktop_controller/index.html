@@ -10,9 +10,9 @@
 <main>
     <header>
         <div class="header_title"><h1>Controller</h1><button id="demo_only" type="button" aria-pressed="false">Demo Only: Off</button></div>
-        <div class="header_actions"><div class="metadata"><span>Last Refresh <strong id="last_refresh">—</strong></span></div><span id="connection" class="badge">Awaiting Data</span><button id="refresh" type="button">Refresh</button><button id="auto_refresh" type="button" aria-pressed="false" title="Refresh Telemetry Every 250 ms">Auto Refresh: Off</button></div>
+        <div class="header_actions"><div class="metadata"><span>Last Refresh <strong id="last_refresh">—</strong></span></div><span id="connection" class="badge">Awaiting Data</span><button id="refresh" type="button">Refresh</button><button id="auto_refresh" type="button" aria-pressed="false" title="Refresh Telemetry Automatically">Auto Refresh: Off</button></div>
     </header>
-    <p id="simulator_notice" hidden>Connected to Webots running the robot firmware. All state selections are enabled; unfinished firmware behaviors remain unfinished. Pose is ideal ground truth, IR alternates 25/662 Hz every 30 simulation seconds, stamina is configured, and arm telemetry reports commands only. Keep Demo Only off and use real-time speed.</p>
+    <p id="simulator_notice" hidden>Connected to Webots running the robot firmware. All state selections are enabled; unfinished firmware behaviors remain unfinished. Pose is ideal ground truth, IR alternates 25/662 Hz every 30 simulation seconds, stamina is configured, and observed servo angles and motor RPM come from simulated joint sensors (ideal feedback, not physical sensors). Keep Demo Only off and use real-time speed.</p>
     <div class="overview_bar" aria-label="Robot Status">
         <section class="overview_section" aria-labelledby="state_title">
             <h2 id="state_title">State</h2>
@@ -46,9 +46,10 @@
         <div id="manual_map_slot">
         <section id="map_card" class="map_card" aria-labelledby="map_title">
             <div class="card_header"><h2 id="map_title">Field Map</h2><span class="view_label">Top + Side Views</span></div>
-            <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="Field map: click to select a navigation goal, or enter Goal X and Goal Y" aria-describedby="map_goal_status" preserveAspectRatio="xMidYMid meet">
+            <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="Field map: click to select a navigation goal, then Apply State" aria-describedby="map_goal_status" preserveAspectRatio="xMidYMid meet">
                 <g id="map_coordinates" transform="translate(0 60) scale(1 -1)">
-                    <image href="field-map.svg" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
+                    <image href="field-map.svg?v=open-field" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
+                    <path id="map_blocked" fill="#64748b" opacity=".25" pointer-events="none"/>
                     <g id="map_goal_red" class="map_goal red" data-detected="false">
                         <rect x=".75" y="10" width="10" height="25"/>
                         <rect x="0" y="27.5" width=".75" height="5"/>
@@ -97,11 +98,11 @@
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="leftRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="leftObservedRPM">—</output></span></div>
     </section>
             <div class="robot_body cad_robot_body" role="group" aria-label="Robot mechanisms at their CAD mounting locations">
-            <div class="distance_sensor distance_front" id="distance_front_sensor" data-valid="false" role="group" aria-label="Front time-of-flight distance">
+            <div class="distance_sensor distance_front" id="distance_front_sensor" data-valid="false" role="group" aria-label="Front bottom time-of-flight distance">
                 <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M32 27 L8 3 M32 27 L56 3 M32 27 V3"/><path d="M8 3 H56" class="distance_target"/><circle cx="32" cy="27" r="3"/></svg>
                 <span class="distance_value"><output id="distance_front">—</output> <span>mm</span></span>
             </div>
-            <div class="distance_sensor distance_right" id="distance_right_sensor" data-valid="false" role="group" aria-label="Right time-of-flight distance">
+            <div class="distance_sensor distance_right" id="distance_right_sensor" data-valid="false" role="group" aria-label="Front right time-of-flight distance">
                 <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M5 15 L55 3 M5 15 L55 27 M5 15 H55"/><path d="M55 3 V27" class="distance_target"/><circle cx="5" cy="15" r="3"/></svg>
                 <span class="distance_value"><output id="distance_right">—</output> <span>mm</span></span>
             </div>
@@ -241,6 +242,7 @@
                         </svg>
                     </button>
                 </div>
+                <p id="input_status" class="hint" role="status" aria-live="polite" hidden></p>
                 <div id="keyboard_panel" hidden>
                     <dl class="input_guide">
                         <dt>Drive</dt><dd><kbd id="key_w">W</kbd> Forward <span><kbd id="key_s">S</kbd> Reverse</span></dd>
@@ -254,13 +256,14 @@
                 <div id="gamepad_panel" hidden>
                     <dl class="input_guide">
                         <dt>Drive</dt><dd><kbd>RT</kbd> Forward <span><kbd>LT</kbd> Reverse</span></dd>
-                        <dt>Turn</dt><dd><kbd>LB</kbd> Left <span><kbd>RB</kbd> Right</span></dd>
+                        <dt>Steer</dt><dd><kbd>Left Stick</kbd> Left / Right while holding RT or LT</dd>
+                        <dt>Turn in Place</dt><dd><kbd>D-pad Left</kbd> / <kbd>D-pad Right</kbd> · 15 RPM</dd>
                         <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
-                        <dt>Whisker</dt><dd><kbd>Left Stick</kbd> Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
+                        <dt>Whisker</dt><dd>Hold <kbd>LB</kbd> toward 0° or <kbd>RB</kbd> toward 180° · release to hold</dd>
                         <dt>Whisker Endpoints</dt><dd><kbd>X</kbd> Fully Extend (180°)<span><kbd>Y</kbd> Fully Retract (0°)</span></dd>
                     </dl>
 <dl class="input_guide"><dt>Scoop</dt><dd><kbd>Right Stick</kbd> Right Half-Circle <span>Down 0° · Right 90° · Up 180°</span></dd><dt>Scoop Endpoints</dt><dd><kbd>A</kbd> 0° <span><kbd>B</kbd> 180°</span></dd></dl>
-                    <p class="hint">Release Triggers and Bumpers to Stop. Release Both Sticks and A/B/X/Y to Leave the Arm at Its Last Angle.</p>
+                    <p class="hint">Release Triggers and D-pad to Stop. Release LB/RB to Hold the Whisker; Center the Right Stick and Release A/B to Hold the Scoop.</p>
                 </div>
 
                 <div id="screen_hint">
@@ -317,10 +320,11 @@
 
     </section>
 </main>
-    <script src="gamepad.js?v=right-scoop-arc"></script>
+    <script src="gamepad.js?v=steering-whisker-bumpers"></script>
     <script src="map-config.js?v=demo-navigation"></script>
-    <script src="minimap.js?v=nested-arms"></script>
+    <script src="navigation-grid.js?v=narrow-passages"></script>
+    <script src="minimap.js?v=navigation-clearance"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=beacon-waveform"></script>
+    <script src="controller.js?v=click-navigation"></script>
 </body>
 </html>

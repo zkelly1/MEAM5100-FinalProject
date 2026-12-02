@@ -161,11 +161,10 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
                 // Update the navigation path finding state
                 navigationStatus = NavigationStatus::NO_PATH_FOUND;
 
-                // Swap states (back to manual control for now)
-                if(!calledAsSubstate) {
-                    previousState = currentState;
-                    currentState = RobotState::MANUAL_CONTROL;
-                }
+                // If no path is found, we want to stay in this 
+                // state and let the user know about this via the 
+                // status. Otherwise, it will be returned to the 
+                // calling state
 
                 break;
             }

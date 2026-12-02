@@ -35,6 +35,17 @@
         ];
     };
     const goalStatus = document.getElementById('map_goal_status');
+    const grid = config.navigationGrid;
+    const blocked = new Set(grid.blockedCells.map(([x,y]) => `${x},${y}`));
+    const blockedPoint = ([x,y]) => blocked.has(`${Math.floor((x-grid.origin[0])/grid.unitsPerCell)},${Math.floor((y-grid.origin[1])/grid.unitsPerCell)}`);
+    if (calibrationValid()) {
+        const tiles = grid.blockedCells.map(([x,y]) => {
+            const [a,b] = project([grid.origin[0]+x*grid.unitsPerCell,grid.origin[1]+y*grid.unitsPerCell]);
+            const [c,d] = project([Math.min(8000,grid.origin[0]+(x+1)*grid.unitsPerCell),Math.min(8000,grid.origin[1]+(y+1)*grid.unitsPerCell)]);
+            return `M${a} ${b}H${c}V${d}H${a}Z`;
+        }).join(' ');
+        attrs('map_blocked', {d: tiles});
+    }
     const marker = document.getElementById('map_selected_goal');
     const map = document.getElementById('field_map');
     const field = document.getElementById('map_coordinates');
@@ -61,8 +72,8 @@
         const path = navigator?.path;
         label.textContent = 'No planned path received.';
         if (!navigator || navigator.mode_name === 'AutoNAV_OFF') return;
-        if (path?.[0] === -2147483647) {
-            label.textContent = 'No path found.';
+        if (navigator.mode_name === 'NoPathFound' || path?.[0] === -2147483647) {
+            label.textContent = 'No route found: the start or goal may be blocked or disconnected. Move to open space or choose another goal.';
             return;
         }
         if (!Array.isArray(path) || !path.length) {
@@ -79,8 +90,8 @@
             return;
         }
         const points = path.map(id => project([
-            grid.origin[0] + (id % grid.width) * grid.unitsPerCell,
-            grid.origin[1] + Math.floor(id / grid.width) * grid.unitsPerCell
+            Math.min(8000, grid.origin[0] + ((id % grid.width) + .5) * grid.unitsPerCell),
+            Math.min(8000, grid.origin[1] + (Math.floor(id / grid.width) + .5) * grid.unitsPerCell)
         ]));
         attrs('map_path', { points: points.map(p => p.join(',')).join(' ') });
         attrs('map_path_start', { cx: points[0][0], cy: points[0][1] });
@@ -109,6 +120,7 @@
             marker.setAttribute('transform', `translate(${x} ${y})`);
             marker.setAttribute('visibility', 'visible');
             goalStatus.textContent = `Selected goal: X ${coordinates[0]} · Y ${coordinates[1]}`;
+            goalStatus.textContent += blockedPoint(coordinates) ? ' · Blocked by planner clearance—choose an unshaded point.' : ' · Click Apply State to navigate.';
         },
         reset() {
             clearTimeout(staleTimer);

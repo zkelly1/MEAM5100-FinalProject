@@ -38,12 +38,7 @@
     "beacon_center": [72, 17],
     "beacon_mass_kg": 1.0,
     "beacon_ir_range_m": 4.0,
-    "obstacles": [
-      {"name": "red_cylinder", "shape": "cylinder", "center": [14, 20], "color": [0.76, 0.24, 0.10]},
-      {"name": "red_box", "shape": "box", "center": [38, 15], "color": [0.06, 0.48, 0.45]},
-      {"name": "blue_box", "shape": "box", "center": [106, 15], "color": [0.40, 0.65, 0.72]},
-      {"name": "blue_cylinder", "shape": "cylinder", "center": [130, 20], "color": [0.42, 0.75, 0.74]}
-    ],
+    "obstacles": [],
     "cube_centers_xy": [[60, 22], [58, 12], [63, 6], [70, 5], [78, 7], [84, 10], [83, 21], [78, 28], [71, 31], [64, 29], [66, 20], [76, 12]],
     "cube_yaw_degrees": [0, 35, -25, 15, 0, 20, 35, -15, 30, 0, 10, -20],
     "friction": {"foam_field": 0.5, "beacon_field": 0.4, "other": 0.6},

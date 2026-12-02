@@ -48,6 +48,14 @@ void manuallyChangeState(const WebReading &webInput)
     previousState = currentState;
     currentState = webInput.requestedStateIdx;
 
+    // Bring in the servo arms so the robot profile is as small
+    // as possible to reduce the chance of hitting things.
+    const ArmsInput tuckedArmsInput{
+        {0.0f, true}, // Swing: forward, along the chassis.
+        {0.0f, true}  // Scoop: tucked inside the robot.
+    };
+    updateArms(tuckedArmsInput);
+
     switch (currentState) {
         // If we are entering an the autonomous beacon finding state, let's clear it
         // to prepare for this search

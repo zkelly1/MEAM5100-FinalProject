@@ -1,6 +1,6 @@
 {
   "units": "meters, kilograms, radians, seconds",
-  "model_status": "STEP-derived robot with fitted missing upper servo, side arm and standoffs; component material styling; provisional dynamics",
+  "model_status": "December 2 STEP-derived robot including CAD whisker arm; supplemental upper servo body and standoffs; provisional dynamics",
   "documented": {
     "wheel_radius": 0.035,
     "wheel_width": 0.008,
@@ -15,20 +15,10 @@
     "wheel_mass": 0.05,
     "caster_mass": 0.02,
     "motor_max_torque": 0.196,
-    "front_sensor": [
-      0.1175,
-      -0.06437,
-      0.02552
-    ],
-    "right_sensor": [
-      0.09293,
-      -0.0808,
-      0.04254
-    ],
     "sensor_max_range": 2.0,
     "spawn": [
-      -1.1,
-      -0.5,
+      -1.2156571428571428,
+      -0.4898571428571429,
       0.001
     ],
     "motor_free_speed_rpm": 220,
@@ -47,6 +37,26 @@
       0.002,
       0.004,
       0.004
+    ],
+    "front_bottom_sensor": [
+      0.1175,
+      -0.06437,
+      0.02552
+    ],
+    "front_top_sensor": [
+      0.1175,
+      -0.06437,
+      0.07632
+    ],
+    "front_right_sensor": [
+      0.09293,
+      -0.0808,
+      0.04254
+    ],
+    "back_right_sensor": [
+      -0.05959,
+      -0.0808,
+      0.04254
     ]
   },
   "firmware": {
@@ -54,8 +64,10 @@
     "distance_period_ms": 50,
     "encoder_edges_per_turn": 451.74,
     "distance_channels": [
-      "front",
-      "right"
+      "front_bottom",
+      "front_top",
+      "front_right",
+      "back_right"
     ]
   },
   "simulation_inputs": {
@@ -73,32 +85,50 @@
         1,
         0
       ],
-      "zero_degrees": 90,
+      "zero_degrees": 0,
       "scale": -1,
-      "min_position": -1.2,
-      "max_position": 0.55,
-      "max_velocity": 2.5,
-      "max_torque": 0.65,
-      "mass": 0.13
+      "min_position": -3.141592653589793,
+      "max_position": 0,
+      "max_velocity": 5.5115660589294615,
+      "max_torque": 0.9218251000000001,
+      "mass": 0.13,
+      "calibration_note": "December 2 CAD exports the tucked pose: command 0 matches CAD; increasing through 180 rotates outward and up around +y. Full 180-degree servo travel is provisional pending hardware calibration.",
+      "actuator": {
+        "model": "TowerPro MG996R",
+        "voltage": 4.8,
+        "rated_seconds_per_60_degrees": 0.19,
+        "rated_stall_torque_kg_cm": 9.4,
+        "source": "https://towerpro.com.tw/product/mg996r/",
+        "note": "Manufacturer specification paragraph at 4.8 V; unloaded speed and stall torque are limits, not simultaneous operating conditions. User confirmed both servos are MG996R at 4.8 V. Real supply sag, backlash, electronics and torque-speed curve are not calibrated."
+      }
     },
     "swing": {
       "pivot": [
-        -0.04884070976491875,
-        -0.044,
-        0.17605
+        -0.05934070976491876,
+        -0.04399999997500004,
+        0.16824250009999994
       ],
       "axis": [
         0,
         0,
         1
       ],
-      "zero_degrees": 90,
-      "scale": 1,
-      "min_position": -1.570796327,
-      "max_position": 1.570796327,
-      "max_velocity": 4,
-      "max_torque": 0.12,
-      "mass": 0.009
+      "zero_degrees": 0,
+      "scale": -1,
+      "min_position": -3.141592653589793,
+      "max_position": 0,
+      "max_velocity": 5.5115660589294615,
+      "max_torque": 0.9218251000000001,
+      "mass": 0.015,
+      "calibration_note": "Pivot from Part4 central 4 mm mounting hole. Command 0 matches forward CAD pose, 90 points right, 180 points rearward. Servo body is still supplemental.",
+      "actuator": {
+        "model": "TowerPro MG996R",
+        "voltage": 4.8,
+        "rated_seconds_per_60_degrees": 0.19,
+        "rated_stall_torque_kg_cm": 9.4,
+        "source": "https://towerpro.com.tw/product/mg996r/",
+        "note": "Manufacturer specification paragraph at 4.8 V; unloaded speed and stall torque are limits, not simultaneous operating conditions. User confirmed both servos are MG996R at 4.8 V. Real supply sag, backlash, electronics and torque-speed curve are not calibrated."
+      }
     }
   },
   "cad": {
@@ -119,7 +149,9 @@
         22,
         24
       ],
-      "swing": [],
+      "swing": [
+        38
+      ],
       "body": [
         0,
         1,
@@ -191,7 +223,18 @@
       3,
       4,
       5,
+      8,
+      9,
+      12,
       23,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      34,
+      35,
       36,
       37
     ],
@@ -205,26 +248,27 @@
       "scoop": [
         24
       ],
-      "swing": []
+      "swing": [
+        38
+      ]
     },
     "notes": [
       "Rigid part geometry and relative placements come from STEP.",
       "Kicker joint axis extracted from servo horn and matching bearing cylinders.",
-      "Firmware 90 degrees corresponds to the exported kicker pose; travel limits are provisional.",
       "Caster visual is CAD; low-friction spherical contact approximates its multidirectional rollers.",
-      "Four CAD ToF packages are visible; existing firmware still uses only front/right channels.",
-      "Upper 9g servo, side-sweeping arm and gray standoffs are fitted supplemental geometry, clearly separate from STEP-derived parts.",
-      "Collision envelopes use one CAD-aligned box per structural part to stabilize contacts; holes and concavities are not represented. Visual CAD remains intact.",
-      "December 1 STEP adds Part3 and mirrored Top Hat mount; supplemental upper servo/arm and its four supports follow the revised ServoPlate hole pattern (+7.9566 mm forward, +10 mm left). Drive, joint calibration, masses and control behavior are preserved."
+      "All four CAD ToF packages have active Webots sensors; existing behavior uses front bottom and front right.",
+      "Structural collision meshes preserve complete CAD surfaces, front bay, cutouts, brackets, scoop and whisker profile. Wheels/caster retain round primitives; servo case and batteries use close-fitting boxes.",
+      "December 2 scoop CAD pose is tucked and maps to command 0; 180-degree outward/upward travel remains a hardware calibration assumption.",
+      "December 2 Part4 is the articulated upper whisker; only the upper servo body and standoffs remain supplemental."
     ],
-    "collision_model": "boxes"
+    "collision_model": "cad_meshes"
   },
   "supplemental_hardware": {
-    "status": "Fitted approximations, absent from STEP; added at user request. Support centers match CAD holes; servo shaft offset and arm dimensions require physical confirmation.",
+    "status": "Upper servo body and standoffs remain fitted approximations; actual whisker is December 2 CAD Part4. Servo shaft aligned with its central mounting hole.",
     "servo_body_center": [
-      -0.05434070976491875,
-      -0.044,
-      0.15555
+      -0.05384070976491876,
+      -0.04399999997500004,
+      0.15255
     ],
     "servo_body_size": [
       0.023,
@@ -232,11 +276,6 @@
       0.023
     ],
     "servo_mount_z": 0.16455,
-    "arm_size": [
-      0.075,
-      0.006,
-      0.003
-    ],
     "standoffs": [
       [
         -0.1096,

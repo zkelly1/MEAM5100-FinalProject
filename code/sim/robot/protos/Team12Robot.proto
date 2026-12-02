@@ -8,6 +8,7 @@ PROTO Team12Robot [
   field MFString controllerArgs []
 ] {
   Robot {
+    supervisor TRUE
     translation IS translation
     rotation IS rotation
     name IS name
@@ -23,7 +24,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.64 0.47 0.28 roughness 0.84 metalness 0 }
   geometry DEF CAD_0_1 Mesh { url [ "../meshes/cad/part_00_01.stl" ] }
 }
-# MiddlePlate^WholeCar1201
+# MiddlePlate^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_1_0 Mesh { url [ "../meshes/cad/part_01_00.stl" ] }
@@ -32,7 +33,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.64 0.47 0.28 roughness 0.84 metalness 0 }
   geometry DEF CAD_1_1 Mesh { url [ "../meshes/cad/part_01_01.stl" ] }
 }
-# TopPlate^WholeCar1201
+# TopPlate^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_2_0 Mesh { url [ "../meshes/cad/part_02_00.stl" ] }
@@ -41,7 +42,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.64 0.47 0.28 roughness 0.84 metalness 0 }
   geometry DEF CAD_2_1 Mesh { url [ "../meshes/cad/part_02_01.stl" ] }
 }
-# WhiskerPlate^WholeCar1201
+# WhiskerPlate^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_3_0 Mesh { url [ "../meshes/cad/part_03_00.stl" ] }
@@ -50,7 +51,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.64 0.47 0.28 roughness 0.84 metalness 0 }
   geometry DEF CAD_3_1 Mesh { url [ "../meshes/cad/part_03_01.stl" ] }
 }
-# TopHatMount^WholeCar1201
+# TopHatMount^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_4_0 Mesh { url [ "../meshes/cad/part_04_00.stl" ] }
@@ -59,7 +60,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.64 0.47 0.28 roughness 0.84 metalness 0 }
   geometry DEF CAD_4_1 Mesh { url [ "../meshes/cad/part_04_01.stl" ] }
 }
-# ServoPlate^WholeCar1201
+# ServoPlate^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_5_0 Mesh { url [ "../meshes/cad/part_05_00.stl" ] }
@@ -267,7 +268,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.035 0.042 0.05 roughness 0.48 metalness 0 }
   geometry DEF CAD_35_0 Mesh { url [ "../meshes/cad/part_35_00.stl" ] }
 }
-# Part3^WholeCar1201
+# Part3^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_36_0 Mesh { url [ "../meshes/cad/part_36_00.stl" ] }
@@ -276,7 +277,7 @@ Shape {
   appearance PBRAppearance { baseColor 0.64 0.47 0.28 roughness 0.84 metalness 0 }
   geometry DEF CAD_36_1 Mesh { url [ "../meshes/cad/part_36_01.stl" ] }
 }
-# MirrorTopHatMount^WholeCar1201
+# MirrorTopHatMount^WholeCar1202
 Shape {
   appearance PBRAppearance { baseColor 0.24 0.13 0.055 roughness 0.95 metalness 0 }
   geometry DEF CAD_37_0 Mesh { url [ "../meshes/cad/part_37_00.stl" ] }
@@ -309,12 +310,12 @@ Pose { translation -0.0343407098 -0.05 0.154875 children [ Shape { appearance PB
 Pose { translation -0.0343407098 -0.05 0.161675 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.2 0.22 metalness 0.65 roughness 0.35 } geometry Cylinder { radius .0027 height .0016 subdivision 12 } } ] }
 Pose { translation -0.0343407098 -0.038 0.154875 children [ Shape { appearance PBRAppearance { baseColor 0.57 0.61 0.65 metalness 0.65 roughness 0.3 } geometry Cylinder { radius .0035 height 0.012 subdivision 6 } } ] }
 Pose { translation -0.0343407098 -0.038 0.161675 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.2 0.22 metalness 0.65 roughness 0.35 } geometry Cylinder { radius .0027 height .0016 subdivision 12 } } ] }
-Pose { translation -0.0543407098 -0.044 0.15555 children [ Shape { appearance PBRAppearance { baseColor 0.025 0.1 0.38 metalness 0 roughness 0.45 } geometry Box { size 0.023 0.012 0.023 } } ] }
-Pose { translation -0.0543407098 -0.044 0.16455 children [ Shape { appearance PBRAppearance { baseColor 0.025 0.1 0.38 metalness 0 roughness 0.45 } geometry Box { size .032 .012 .002 } } ] }
-Pose { translation -0.0488407098 -0.044 0.17005 children [ Shape { appearance PBRAppearance { baseColor 0.025 0.1 0.38 metalness 0 roughness 0.45 } geometry Cylinder { radius .0055 height .008 subdivision 32 } } ] }
-Pose { translation -0.0543407098 -0.0501 0.15555 children [ Shape { appearance PBRAppearance { baseColor 0.74 0.48 0.07 metalness 0.1 roughness 0.6 } geometry Box { size .017 .0003 .012 } } ] }
-Pose { translation -0.0688407098 -0.044 0.16625 children [ Shape { appearance PBRAppearance { baseColor 0.57 0.61 0.65 metalness 0.65 roughness 0.3 } geometry Cylinder { radius .002 height .0014 subdivision 12 } } ] }
-Pose { translation -0.0398407098 -0.044 0.16625 children [ Shape { appearance PBRAppearance { baseColor 0.57 0.61 0.65 metalness 0.65 roughness 0.3 } geometry Cylinder { radius .002 height .0014 subdivision 12 } } ] }
+Pose { translation -0.0538407098 -0.044 0.15255 children [ Shape { appearance PBRAppearance { baseColor 0.025 0.1 0.38 metalness 0 roughness 0.45 } geometry Box { size 0.023 0.012 0.023 } } ] }
+Pose { translation -0.0538407098 -0.044 0.16455 children [ Shape { appearance PBRAppearance { baseColor 0.025 0.1 0.38 metalness 0 roughness 0.45 } geometry Box { size .032 .012 .002 } } ] }
+Pose { translation -0.0593407098 -0.044 0.1622425 children [ Shape { appearance PBRAppearance { baseColor 0.025 0.1 0.38 metalness 0 roughness 0.45 } geometry Cylinder { radius .0055 height .008 subdivision 32 } } ] }
+Pose { translation -0.0538407098 -0.0501 0.15255 children [ Shape { appearance PBRAppearance { baseColor 0.74 0.48 0.07 metalness 0.1 roughness 0.6 } geometry Box { size .017 .0003 .012 } } ] }
+Pose { translation -0.0683407098 -0.044 0.16625 children [ Shape { appearance PBRAppearance { baseColor 0.57 0.61 0.65 metalness 0.65 roughness 0.3 } geometry Cylinder { radius .002 height .0014 subdivision 12 } } ] }
+Pose { translation -0.0393407098 -0.044 0.16625 children [ Shape { appearance PBRAppearance { baseColor 0.57 0.61 0.65 metalness 0.65 roughness 0.3 } geometry Cylinder { radius .002 height .0014 subdivision 12 } } ] }
 HingeJoint {
   jointParameters HingeJointParameters { axis 0 1 0 anchor 0 0.0727500021 0.035 }
   device [ RotationalMotor { name "left_motor" maxVelocity 10.471975511965978 maxTorque 0.196 } PositionSensor { name "left_encoder" } ]
@@ -406,10 +407,10 @@ Shape {
   physics Physics { density -1 mass 0.02 }
 }
 HingeJoint {
-  jointParameters HingeJointParameters { axis 0 1 0 anchor 0.0892875 0 0.0661000001 dampingConstant .01 }
-  device [ RotationalMotor { name "scoop_servo" minPosition -1.2 maxPosition 0.55 maxVelocity 2.5 maxTorque 0.65 } PositionSensor { name "scoop_position" } ]
+  jointParameters HingeJointParameters { axis 0 1 0 anchor 0.0892875 0 0.0661000001 position -1.5707963267948966 dampingConstant .01 }
+  device [ RotationalMotor { name "scoop_servo" minPosition -3.141592653589793 maxPosition 0 maxVelocity 5.5115660589294615 maxTorque 0.9218251000000001 } PositionSensor { name "scoop_position" } ]
   endPoint Solid {
-    translation 0.0892875 0 0.0661000001 name "scoop_arm"
+    translation 0.0892875 0 0.0661000001 rotation 0 1 0 -1.5707963267948966 name "scoop_arm"
     children [ Pose { translation -0.0892875 0 -0.0661000001 children [ # User Library-MG996R Servo Motor_Output Shaft
 Shape {
   appearance PBRAppearance { baseColor 0.57 0.61 0.65 roughness 0.32 metalness 0.65 }
@@ -430,28 +431,42 @@ Shape {
   appearance PBRAppearance { baseColor 0.035 0.042 0.05 roughness 0.48 metalness 0 }
   geometry DEF CAD_24_0 Mesh { url [ "../meshes/cad/part_24_00.stl" ] }
 } ] }  ]
-    boundingObject Group { children [ Pose { translation 0.023039516 0.009725 0.000384316503 children [ Box { size 0.0779256805 0.1143 0.0435733304 } ] } ] }
+    boundingObject Pose { translation -0.0892875 0 -0.0661000001 children [ Mesh { url [ "../meshes/collision/part_24.stl" ] } ] }
     physics Physics { density -1 mass 0.13  }
   }
 }
 HingeJoint {
-  jointParameters HingeJointParameters { axis 0 0 1 anchor -0.0488407098 -0.044 0.17605 dampingConstant .01 }
-  device [ RotationalMotor { name "swing_servo" minPosition -1.570796327 maxPosition 1.570796327 maxVelocity 4 maxTorque 0.12 } PositionSensor { name "swing_position" } ]
+  jointParameters HingeJointParameters { axis 0 0 1 anchor -0.0593407098 -0.044 0.1682425 position -1.5707963267948966 dampingConstant .01 }
+  device [ RotationalMotor { name "swing_servo" minPosition -3.141592653589793 maxPosition 0 maxVelocity 5.5115660589294615 maxTorque 0.9218251000000001 } PositionSensor { name "swing_position" } ]
   endPoint Solid {
-    translation -0.0488407098 -0.044 0.17605 name "swing_arm"
-    children [ Pose { translation 0.0488407098 0.044 -0.17605 children [  ] } Pose { translation 0 -0.0375 0 children [ Shape { appearance PBRAppearance { baseColor 0.85 0.87 0.84 metalness 0 roughness 0.65 } geometry Box { size 0.006 0.075 0.003 } } ] }Pose { translation 0 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.85 0.87 0.84 metalness 0 roughness 0.6 } geometry Cylinder { radius .006 height .004 subdivision 32 } } ] }Pose { translation 0 0 0.0025 children [ Shape { appearance PBRAppearance { baseColor 0.5 0.55 0.6 metalness 0.7 roughness 0.3 } geometry Cylinder { radius .002 height .001 subdivision 12 } } ] } ]
-    boundingObject Group { children [ Pose { translation 0 -0.0375 0 children [ Box { size 0.006 0.075 0.003 } ] } Cylinder { radius .006 height .004 subdivision 32 } ] }
-    physics Physics { density -1 mass 0.009 centerOfMass [ 0 -0.0375 0 ] inertiaMatrix [ .000006 .000001 .000006, 0 0 0 ] }
+    translation -0.0593407098 -0.044 0.1682425 rotation 0 0 1 -1.5707963267948966 name "swing_arm"
+    children [ Pose { translation 0.0593407098 0.044 -0.1682425 children [ # Part4^WholeCar1202
+Shape {
+  appearance PBRAppearance { baseColor 0.035 0.042 0.05 roughness 0.48 metalness 0 }
+  geometry DEF CAD_38_0 Mesh { url [ "../meshes/cad/part_38_00.stl" ] }
+} ] }  ]
+    boundingObject Pose { translation 0.0593407098 0.044 -0.1682425 children [ Mesh { url [ "../meshes/collision/part_38.stl" ] } ] }
+    physics Physics { density -1 mass 0.015  }
   }
 }
 DistanceSensor {
   translation 0.1175 -0.06437 0.02552 rotation 0 0 1 0
-  name "distance_front" type "generic" numberOfRays 1
+  name "front bottom" type "generic" numberOfRays 1
+  lookupTable [ 0 0 0, 2.0 2000.0 0 ]
+}
+DistanceSensor {
+  translation 0.1175 -0.06437 0.07632 rotation 0 0 1 0
+  name "front top" type "generic" numberOfRays 1
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 DistanceSensor {
   translation 0.09293 -0.0808 0.04254 rotation 0 0 1 -1.5707963267948966
-  name "distance_right" type "generic" numberOfRays 1
+  name "front right" type "generic" numberOfRays 1
+  lookupTable [ 0 0 0, 2.0 2000.0 0 ]
+}
+DistanceSensor {
+  translation -0.05959 -0.0808 0.04254 rotation 0 0 1 -1.5707963267948966
+  name "back right" type "generic" numberOfRays 1
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 Receiver {
@@ -462,7 +477,7 @@ Receiver {
 GPS { name "ground_truth_position" }
 InertialUnit { name "ground_truth_attitude" }
     ]
-    boundingObject Group { children [ Pose { translation -0.1096 -0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation -0.1096 0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation 0.024 -0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation 0.024 0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation -0.0916 -0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0916 0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0326 -0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0326 0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0743407098 -0.05 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0743407098 -0.038 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0343407098 -0.05 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0343407098 -0.038 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0543407098 -0.044 0.15555 children [ Box { size 0.023 0.012 0.023 } ] } Pose { translation -0.0053 -0.004572 0.0431750001 children [ Box { size 0.2286 0.139144 0.00635 } ] } Pose { translation -0.0101 0 0.0925250001 children [ Box { size 0.219 0.13 0.00635 } ] } Pose { translation -0.0636 0 0.1472875 children [ Box { size 0.082 0.13 0.003175 } ] } Pose { translation -0.1130125 0 0.0761750001 children [ Box { size 0.003175 0.04 0.07235 } ] } Pose { translation -0.0091 0.0584125 0.1266125 children [ Box { size 0.177 0.003175 0.074525 } ] } Pose { translation -0.0543407098 -0.0435 0.1624625 children [ Box { size 0.05 0.025 0.003175 } ] } Pose { translation 0.0812171435 -0.06325 0.0509658201 children [ Box { size 0.0650842871 0.027 0.0606183601 } ] } Pose { translation -0.055365 0.001 0.0988750001 children [ Box { size 0.06662 0.071 0.00635 } ] } Pose { translation -0.0091 -0.0584125 0.1266125 children [ Box { size 0.177 0.003175 0.074525 } ] } Pose { translation 0.0788375 -0.05705 0.0661000001 children [ Box { size 0.054 0.039 0.02 } ] } Pose { translation -0.079175 0.00100000005 0.0907000001 children [ Box { size 0.019 0.033 0.076 } ] } Pose { translation -0.039055 0.001 0.0982000001 children [ Box { size 0.014 0.061 0.091 } ] } Pose { translation -0.057865 0.001 0.0982000001 children [ Box { size 0.014 0.061 0.091 } ] } ] }
+    boundingObject Group { children [ Pose { translation -0.1096 -0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation -0.1096 0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation 0.024 -0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation 0.024 0.055 0.06785 children [ Cylinder { radius .0035 height 0.043 subdivision 6 } ] } Pose { translation -0.0916 -0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0916 0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0326 -0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0326 0.05 0.1207 children [ Cylinder { radius .0035 height 0.05 subdivision 6 } ] } Pose { translation -0.0743407098 -0.05 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0743407098 -0.038 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0343407098 -0.05 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0343407098 -0.038 0.154875 children [ Cylinder { radius .0035 height 0.012 subdivision 6 } ] } Pose { translation -0.0538407098 -0.044 0.15255 children [ Box { size 0.023 0.012 0.023 } ] } Mesh { url [ "../meshes/collision/part_00.stl" ] } Mesh { url [ "../meshes/collision/part_01.stl" ] } Mesh { url [ "../meshes/collision/part_02.stl" ] } Mesh { url [ "../meshes/collision/part_03.stl" ] } Mesh { url [ "../meshes/collision/part_04.stl" ] } Mesh { url [ "../meshes/collision/part_05.stl" ] } Mesh { url [ "../meshes/collision/part_08.stl" ] } Mesh { url [ "../meshes/collision/part_09.stl" ] } Mesh { url [ "../meshes/collision/part_12.stl" ] } Mesh { url [ "../meshes/collision/part_23.stl" ] } Mesh { url [ "../meshes/collision/part_25.stl" ] } Mesh { url [ "../meshes/collision/part_26.stl" ] } Mesh { url [ "../meshes/collision/part_27.stl" ] } Mesh { url [ "../meshes/collision/part_28.stl" ] } Mesh { url [ "../meshes/collision/part_29.stl" ] } Mesh { url [ "../meshes/collision/part_30.stl" ] } Mesh { url [ "../meshes/collision/part_34.stl" ] } Mesh { url [ "../meshes/collision/part_35.stl" ] } Mesh { url [ "../meshes/collision/part_36.stl" ] } Mesh { url [ "../meshes/collision/part_37.stl" ] } Pose { translation 0.0788375 -0.05705 0.0661000001 children [ Box { size 0.054 0.039 0.02 } ] } Pose { translation -0.079175 0.00100000008 0.0907000001 children [ Box { size 0.019 0.033 0.076 } ] } Pose { translation -0.039055 0.00100000002 0.0982000001 children [ Box { size 0.014 0.061 0.091 } ] } Pose { translation -0.057865 0.00100000002 0.0982000001 children [ Box { size 0.014 0.061 0.091 } ] } ] }
     physics Physics { density -1 mass 0.941 centerOfMass [ -0.035 0 0.085 ] inertiaMatrix [ 0.002 0.004 0.004, 0 0 0 ] }
   }
 }

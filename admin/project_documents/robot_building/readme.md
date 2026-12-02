@@ -28,3 +28,16 @@ Older CAD archives and duplicate draft presentations were omitted.
 - `WholeCar1201.STEP`: December 1 complete AP214 assembly from Team 12's CAD folder.
   This is the current Webots geometry source (38 component instances). The
   supplemental small servo, side arm and standoffs are retained separately.
+
+December 2 check: the Drive CAD folder still lists WholeCar1201.STEP as its
+newest full-assembly STEP. Its MD5 matches the local file. WholeCar1201.zip
+has now also been downloaded, its size and archive CRC verified, and its
+SHA-256 recorded in sources.json. It contains WholeCar1201.SLDASM and the
+SolidWorks parts; it is preserved intact. STEP provides static geometry,
+not a verified servo command-to-angle calibration or mechanical travel limit.
+
+A later December 2 refresh found WholeCar1202.STEP and WholeCar1202.zip,
+uploaded at 2:08 PM Eastern. Both are downloaded and verified; source hashes
+are recorded in sources.json. WholeCar1202.STEP is now the Webots source:
+39 instances including the T-shaped Part4 whisker, with the scoop exported
+in its tucked pose. December 1 files remain archived unchanged.

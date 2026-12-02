@@ -4,7 +4,7 @@ import math
 import os
 from pathlib import Path
 import sys
-from controller import Robot
+from controller import Supervisor as Robot
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -13,6 +13,8 @@ sys.path.insert(0, str(HERE.parents[2]))
 from beacon_signal import BeaconReceiver
 from dashboard_bridge import Exchange, start_server
 from native import Firmware
+from simulation_feedback import snapshot
+from path_overlay import PathOverlay
 
 
 def motor_torque(duty, velocity, stall_torque, free_speed, brake=False):
@@ -40,6 +42,7 @@ def vive_heading(front, back):
 
 def main():
     robot = Robot()
+    path_overlay = PathOverlay(robot)
     step = int(robot.getBasicTimeStep())
     config = json.loads((HERE.parents[1] / 'config/robot.json').read_text())
     period = math.ceil(config['firmware']['distance_period_ms'] / step)*step
@@ -52,7 +55,8 @@ def main():
         cfg = config['servos'][name]
         servos[name].setPosition(math.radians((90-cfg['zero_degrees'])*cfg['scale']))
     encoders = [robot.getDevice(f'{side}_encoder') for side in ('left', 'right')]
-    sensors = {side: robot.getDevice(f'distance_{side}') for side in ('front', 'right')}
+    sensors = {side: robot.getDevice(side.replace('_', ' '))
+               for side in config['firmware']['distance_channels']}
     gps, attitude = robot.getDevice('ground_truth_position'), robot.getDevice('ground_truth_attitude')
     ir_receiver = robot.getDevice('beacon_ir_receiver')
     ir_receiver.enable(step)
@@ -68,18 +72,20 @@ def main():
                           int(os.environ.get('TEAM12_SIM_PORT', '8080')))
     print(f'Firmware simulator dashboard: http://127.0.0.1:{server.server_port}/?sim=1', flush=True)
     print('Running robot.ino + original states, HTTP handlers, motor PI and arm driver. Use real-time speed.', flush=True)
-    previous_angles = [0.0, 0.0]
+    previous_angles = [None, None]
     travel = [0.0, 0.0]
     calibration = [config['firmware']['encoder_edges_per_turn']]*2
     free_speed = config['assumed']['motor_free_speed_rpm']*math.pi/30
-    inputs = {'time_ms': 0, 'distance': {'front': None, 'right': None},
+    inputs = {'time_ms': 0, 'distance': {side: None for side in sensors},
               'vive': {'front': None, 'back': None, 'heading': None},
               'encoder_counts': [0, 0], **config['simulation_inputs']}
     try:
         while robot.step(step) != -1:
             now = robot.getTime()
             angles = [e.getValue() for e in encoders]
-            deltas = [a-b if math.isfinite(a) and math.isfinite(b) else 0 for a, b in zip(angles, previous_angles)]
+            feedback = snapshot({name: sensor.getValue() for name, sensor in servo_positions.items()},
+                                angles, previous_angles, step/1000, config['servos'], round(now*1000))
+            deltas = [a-b if b is not None and math.isfinite(a) and math.isfinite(b) else 0 for a, b in zip(angles, previous_angles)]
             previous_angles = angles
             travel = [total+abs(delta) for total, delta in zip(travel, deltas)]
             inputs['encoder_counts'] = [int(t/(2*math.pi)*edges) for t, edges in zip(travel, calibration)]
@@ -102,6 +108,7 @@ def main():
                 inputs['vive'] = {'front': None, 'back': None, 'heading': None}
             request = exchange.take()
             result = firmware.step(inputs, request['method'] if request else '', request['body'] if request else '')
+            path_overlay.update(result.get('navigation', {}).get('points', []))
             for name, degrees in result.get('servo_degrees', {}).items():
                 cfg = config['servos'][name]
                 target = math.radians((degrees-cfg['zero_degrees'])*cfg['scale'])
@@ -109,8 +116,7 @@ def main():
             # Keep actual simulated joint feedback separate from firmware's last-command telemetry.
             if request and request['method'] == 'GET' and result['http_status'] == 200:
                 payload = json.loads(result['http_body'])
-                payload['simulation'] = {'servo_joint_radians': {
-                    name: sensor.getValue() for name, sensor in servo_positions.items()}}
+                payload['simulation'] = feedback
                 result['http_body'] = json.dumps(payload, allow_nan=False)
             if request:
                 exchange.complete(request, (result['http_status'], result['http_body']))

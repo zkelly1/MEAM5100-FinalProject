@@ -56,25 +56,26 @@ from these points once at startup. No runtime filesystem is needed. A fixed look
 table makes A* obstacle checks constant-time. Navigation and Vive validation both
 use this shared header so their coordinate bounds stay consistent.
 
-Every cell intersecting a padded static obstacle footprint is blocked. This includes
-perimeter walls, low-goal sills, railings, high-goal bins, and the four fixed field
-obstacles. Boxes and meshes use conservative XY bounding rectangles; upright
+Every cell whose waypoint center lies inside a padded static obstacle footprint is
+blocked. This includes perimeter walls, low-goal sills, railings, high-goal bins,
+and the fixed beacon. The four colored field obstacles are removed. Boxes and meshes use conservative XY bounding rectangles; upright
 cylinders use circle intersections. Padding is applied in meters before rasterizing,
 so its physical distance is equal on both axes. Floor, ramp, and platform surfaces stay
-traversable. Dynamic cubes, the beacon, and the robot are excluded. The file is for
+traversable. The fixed beacon is included; dynamic cubes and the robot are excluded. The file is for
 the **full game map**, so it retains the obstacles omitted from the wall-follow
 test map.
 
-The generator expands obstacles by **210 mm**: a **190 mm robot radius** plus
-**20 mm clearance**. The radius is centered on the front Vive point tracked by
-navigation, 40 mm ahead of the axle in Webots. The CAD chassis extends about
-176 mm from this point, and the modeled swing arm's full sweep reaches about
-186 mm. A circular envelope leaves room to rotate at any heading. Rectangular
-obstacles get rounded corner padding; cylinders get a larger radius. Adjust
-`ROBOT_RADIUS_MM` and `CLEARANCE_MARGIN_MM` in `generate_map_obstacles.py`, then
-regenerate the header if the robot geometry or desired clearance changes.
+The generator expands obstacles by **107 mm**: half the documented 203.2 mm
+robot width rounded up to **102 mm**, plus **5 mm clearance**. This allows
+narrow passages with the robot aligned to them. It deliberately does not reserve
+the full turning circle or arm sweep at every point. The planner has no heading
+dimension, so a route through a tight space is not a guarantee that every turn
+or servo position will clear. Physical collision geometry is unchanged.
+Adjust `ROBOT_RADIUS_MM` and `CLEARANCE_MARGIN_MM` in
+`generate_map_obstacles.py` and regenerate to change this passage envelope.
 
-Walls are padded too, so narrow passages and endpoints close to obstacles can be
+Cells are classified at their waypoint centers, avoiding the extra half-cell inflation
+from testing the whole tile. Walls are padded too, so narrow passages and endpoints close to obstacles can be
 blocked even when a particular robot orientation would fit. Navigation rejects
 blocked start/goal cells instead of silently removing their padding. This remains
 a 2D map without height-aware or dynamic-obstacle planning. The current map also
@@ -162,12 +163,9 @@ kept explicit so they can be corrected after measuring the actual field.
    share these rear panels. The 19.5 in strip includes rail widths,
    not a guaranteed clear driving width. The ramp and platform are solid volumes;
    no under-ramp passage is modeled.
-5. **Obstacles.** Four fixed obstacles reproduce the illustrated mix of two boxes
-   and two cylinders. Their positions are inferred, their heights are provisionally
-   3 in, and their true mass/mobility is unspecified. The rules say layouts change
-   each match; this is one editable example, not an official fixed arrangement.
-   Their depicted size is exaggerated relative to the stated 3 in footprint, so
-   the stated footprint takes precedence.
+5. **Obstacles.** The four colored pillars/boxes from the illustrated course are
+   removed for the current demo, as requested. `assumed.obstacles` is empty;
+   the website background, world, and navigation grid all omit them.
 6. **Spawn layout.** Twelve cubes are placed in a repeatable non-overlapping central
    arrangement. Their exact coordinates and the beacon start at (72, 17) in are
    examples; G13 calls for approximately twelve cubes at random central locations.
@@ -176,14 +174,12 @@ kept explicit so they can be corrected after measuring the actual field.
    internal electronics and the cup-like recess in the illustration are omitted.
    Twelve emitter markers show the specified height; their count is assumed.
 7. **Materials.** Neither friction, mass, restitution, nor material composition is
-   quantified in the handout. Cube mass is measured at 0.010 kg (10 g) per cube; beacon mass
-   is provisionally 1 kg. Friction coefficients are 0.5 for cube/field, 0.4 for beacon/field, and 0.6
+   quantified in the handout. Cube mass is measured at 0.010 kg (10 g) per cube; the beacon is fixed. Friction coefficients are 0.5 for cube/field, 0.4 for beacon/field, and 0.6
    for other pairs, with zero bounce. Except for the measured cube mass, these are editable starting values, not
    measured competition properties. Avoid drawing traction, torque, or pushing-force
    conclusions until these have been calibrated.
 
-Physical solids have collision geometry; floor markings do not. Cubes, the beacon,
-and the robot have dynamic physics. The robot spawns near the south wall facing
+Physical solids have collision geometry; floor markings do not. Cubes and the robot have dynamic physics. The beacon and goal structures are fixed. The robot spawns near the south wall facing
 +x. Tire/field friction is provisionally 0.8 and rear-support/field friction 0.01.
 The beacon has an infrared Emitter and the robot has a directional Receiver.
 The decoded signal alternates between 25 Hz and 662 Hz every 30 simulation seconds,
