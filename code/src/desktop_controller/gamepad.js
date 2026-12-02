@@ -1,3 +1,5 @@
+const GAMEPAD_A = 0;
+const GAMEPAD_B = 1;
 // W3C standard gamepad indices. Raw indices remain visible in the demo for
 // verification on the connected controller before enabling robot output.
 const GAMEPAD_X = 2;
@@ -52,4 +54,13 @@ function mapGamepadRPM(buttons, maximumRPM)
     };
     const rpm = (trigger(GAMEPAD_RIGHT_TRIGGER) - trigger(GAMEPAD_LEFT_TRIGGER)) * maximumRPM;
     return [rpm, rpm];
+}
+
+// Right stick uses the same upper arc. A = 0°, B = 180°.
+function mapGamepadScoop(axes, previousAngle, buttons = [])
+{
+    const endpoints = [];
+    endpoints[GAMEPAD_X] = buttons[GAMEPAD_B];
+    endpoints[GAMEPAD_Y] = buttons[GAMEPAD_A];
+    return mapGamepadArms(axes.slice(2, 4), previousAngle, endpoints);
 }

@@ -41,8 +41,8 @@ port. The bridge listens on loopback, so it is accessed from this computer.
 The page explicitly labels the simulator connection. The usual dashboard opened
 elsewhere, without `?sim=1` on localhost, still targets the physical robot.
 
-The visible robot is converted from `WholeCar1129.STEP`, exported by SolidWorks
-2026 as STEP AP214. All 36 leaf component instances and their assembly placements
+The visible robot is converted from `WholeCar1201.STEP`, exported by SolidWorks
+2026 as STEP AP214. All 38 leaf component instances and their assembly placements
 are retained. The original source and provenance are in
 `../../../admin/project_documents/robot_building/`. Dynamics and some collision
 shapes remain approximations; CAD appearance does not imply calibrated physics.
@@ -129,7 +129,7 @@ gearboxes brass, motor cans and fasteners silver, sensor boards blue, cases blac
 and the LiPo silver. These material choices are visual styling, not CAD material
 properties used for mass. Tessellation uses a 0.15 mm linear deflection setting and
 0.22 rad angular deflection. These are meshing settings, not a certification of
-physical manufacturing accuracy. The 681,512 triangles are split into 75 material-separated meshes
+physical manufacturing accuracy. The 687,204 triangles are split into 79 material-separated meshes
 of at most 20,000 triangles so Webots can cast shadows without its per-shape
 triangle-limit warnings. Splitting does not simplify or discard geometry.
 
@@ -151,8 +151,8 @@ as confirmed by the user. The STEP includes that mounting plate but not the smal
 servo or arm. At the user's request, `supplemental_hardware.py` adds a fitted blue
 9g servo body (23 x 12 x 23 mm), a 75 x 6 x 3 mm light plastic arm, and twelve gray
 metal standoffs at shared CAD mounting holes. These are **supplemental approximations**,
-kept separate from the 36 STEP-derived instances. The upper joint is placed at
-(-56.797, -54, 176.05 mm); its shaft offset and 12 mm height above the plate are
+kept separate from the 38 STEP-derived instances. The upper joint is placed at
+(-48.8407, -44, 176.05 mm); its shaft offset and 12 mm height above the plate are
 assumptions. At 90 commanded degrees the arm extends along robot -y, off the right
 side; its +z hinge makes the sweep horizontal. Dimensions and zero orientation
 can be calibrated in `config/robot.json` when actual hardware/CAD is available.
@@ -384,3 +384,14 @@ Status changes reset the movement window, and local rocking can exceed the
 20-unit threshold without useful overall progress. A full-game circuit and
 natural recovery are therefore NOT validated by the enclosure pass. All 33
 regression tests pass; detailed traces/logs are in `firmware/build/reports/`.
+
+## December 1 assembly update
+
+The new STEP adds `Part3` (a horizontal plate above the middle deck) and a mirrored
+Top Hat support. The drivetrain and scoop placements are unchanged. The upper
+servo plate changes outline and moves its mounting holes 7.9566 mm forward and
+10 mm left. The existing supplemental small servo, 75 mm whisker arm and four
+upper supports follow those holes; the other eight standoffs remain in place.
+These supplemental pieces are still absent from STEP and remain approximations.
+Motor parameters, servo zero/direction/travel, masses, inertia and controller
+behavior are preserved. Both worlds reference the same updated robot PROTO.

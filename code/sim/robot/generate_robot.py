@@ -93,10 +93,12 @@ def generate():
         visible=visuals(ids)
         collision=''
         if ids:
+            # Refresh the archived collision mesh even when using box contacts.
+            archived_bounds = mesh_bounds(cad['servo_collision_parts'][name])
             if cad.get('collision_model') == 'boxes':
                 collision='boundingObject Group { children [ '+ ' '.join(box_bound(i, pivot) for i in cad['servo_collision_parts'][name])+' ] }'
             else:
-                collision=f'boundingObject Pose {{ translation {vec(-x for x in pivot)} children [ {mesh_bounds(cad["servo_collision_parts"][name])} ] }}'
+                collision=f'boundingObject Pose {{ translation {vec(-x for x in pivot)} children [ {archived_bounds} ] }}'
         extra_visual = ''
         if name == 'swing':
             extra_visual,arm_bounds=swing_arm(c)

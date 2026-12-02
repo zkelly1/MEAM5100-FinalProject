@@ -83,8 +83,8 @@
     },
     "swing": {
       "pivot": [
-        -0.056797,
-        -0.054,
+        -0.04884070976491875,
+        -0.044,
         0.17605
       ],
       "axis": [
@@ -149,7 +149,9 @@
         32,
         33,
         34,
-        35
+        35,
+        36,
+        37
       ]
     },
     "wheels": {
@@ -189,7 +191,9 @@
       3,
       4,
       5,
-      23
+      23,
+      36,
+      37
     ],
     "body_collision_box_parts": [
       14,
@@ -210,15 +214,16 @@
       "Caster visual is CAD; low-friction spherical contact approximates its multidirectional rollers.",
       "Four CAD ToF packages are visible; existing firmware still uses only front/right channels.",
       "Upper 9g servo, side-sweeping arm and gray standoffs are fitted supplemental geometry, clearly separate from STEP-derived parts.",
-      "Collision envelopes use one CAD-aligned box per structural part to stabilize contacts; holes and concavities are not represented. Visual CAD remains intact."
+      "Collision envelopes use one CAD-aligned box per structural part to stabilize contacts; holes and concavities are not represented. Visual CAD remains intact.",
+      "December 1 STEP adds Part3 and mirrored Top Hat mount; supplemental upper servo/arm and its four supports follow the revised ServoPlate hole pattern (+7.9566 mm forward, +10 mm left). Drive, joint calibration, masses and control behavior are preserved."
     ],
     "collision_model": "boxes"
   },
   "supplemental_hardware": {
     "status": "Fitted approximations, absent from STEP; added at user request. Support centers match CAD holes; servo shaft offset and arm dimensions require physical confirmation.",
     "servo_body_center": [
-      -0.062297,
-      -0.054,
+      -0.05434070976491875,
+      -0.044,
       0.15555
     ],
     "servo_body_size": [
@@ -282,26 +287,26 @@
         0.1457
       ],
       [
-        -0.082297,
-        -0.06,
+        -0.07434070976491874,
+        -0.049999999999999996,
         0.148875,
         0.160875
       ],
       [
-        -0.082297,
-        -0.048,
+        -0.07434070976491874,
+        -0.038,
         0.148875,
         0.160875
       ],
       [
-        -0.042297,
-        -0.06,
+        -0.03434070976491875,
+        -0.049999999999999996,
         0.148875,
         0.160875
       ],
       [
-        -0.042297,
-        -0.048,
+        -0.03434070976491875,
+        -0.038,
         0.148875,
         0.160875
       ]

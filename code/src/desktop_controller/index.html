@@ -97,22 +97,50 @@
         </div>
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="leftRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="leftObservedRPM">—</output></span></div>
     </section>
-            <div class="robot_body" role="group" aria-label="Robot with front and back Vive receivers">
-                <span class="front_label">Front</span>
-                <div class="receiver"><span class="sensor_dot"></span><span class="label">Front Vive</span><p id="front_position" class="receiver_position">(—, —)</p></div>
-                <div class="servo_display">
-                    <svg viewBox="0 0 200 120" aria-label="Arms Angles" role="img">
-                        <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
-                        <line id="observed_arm" class="servo_arm observed_arm" x1="100" y1="100" x2="100" y2="20"/>
-                        <line id="requested_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
-                        <circle class="servo_pivot" cx="100" cy="100" r="6"/>
-                    </svg>
-                    <div class="arm_legend"><span class="requested_angle" title="Requested Arms Angle">Req. <output id="requested_angle">90°</output></span><span class="observed_angle" title="Observed Arms Angle">Obs. <output id="observed_angle">90°</output></span></div>
-                </div>
-                <div class="orientation"><span class="label">Heading</span><p><span id="heading">—</span><span class="unit">°</span></p></div>
-                <div class="robot_axis" aria-hidden="true"></div>
-                <div class="receiver"><span class="sensor_dot"></span><span class="label">Back Vive</span><p id="back_position" class="receiver_position">(—, —)</p></div>
-                <span class="back_label">Back</span>
+            <div class="robot_body cad_robot_body" role="group" aria-label="Robot mechanisms at their CAD mounting locations">
+                <svg class="robot_plan" viewBox="-88 -174 225 330" role="group" aria-label="Top view: scoop across the front; whisker on the rear right upper deck">
+                    <text class="plan_direction" x="0" y="-165" text-anchor="middle">FRONT</text>
+                    <path class="plan_chassis" d="M-65 -109 H65 V119.6 H-65 Z"/>
+                    <rect class="plan_wheel" x="-77" y="-35" width="11" height="70" rx="4"/>
+                    <rect class="plan_wheel" x="66" y="-35" width="11" height="70" rx="4"/>
+                    <rect class="plan_deck" x="-65" y="22.6" width="130" height="82" rx="4"/>
+                    <path class="plan_axle" d="M-65 0 H65"/>
+                    <rect class="plan_servo" x="37.5" y="-105.8" width="39" height="54" rx="3"/>
+                    <path class="plan_axle" d="M-60 -89.2875 H60"/>
+                    <g transform="translate(0 -89.2875)">
+                        <g id="observed_scoop" class="scoop_shape scoop_observed"><path d="M-60 0 V-52 Q-60 -62 -50 -62 H40 Q50 -62 50 -52 V0 M-60 -48 H50 M-60 -48 L-50 -62 M50 -48 L40 -62"/></g>
+                        <g id="requested_scoop" class="scoop_shape scoop_requested"><path d="M-60 0 V-52 Q-60 -62 -50 -62 H40 Q50 -62 50 -52 V0 M-60 -48 H50 M-60 -48 L-50 -62 M50 -48 L40 -62"/></g>
+                        <circle class="servo_pivot" cx="60" cy="0" r="3"/>
+                    </g>
+                    <g class="onboard_readout" transform="translate(-5 -80)" aria-label="Scoop angles">
+                        <text class="onboard_label" text-anchor="middle">Scoop</text>
+                        <text class="onboard_requested" y="12" text-anchor="middle">Req. <tspan id="requested_scoop_angle">90°</tspan></text>
+                        <text class="onboard_observed" y="24" text-anchor="middle">Obs. <tspan id="observed_scoop_angle">—</tspan></text>
+                    </g>
+                    <g class="onboard_readout" transform="translate(-5 -35)" aria-label="Front Vive position">
+                        <text class="onboard_label" text-anchor="middle">Front Vive</text>
+                        <text id="front_position" class="onboard_position" y="13" text-anchor="middle">(—, —)</text>
+                    </g>
+                    <g class="onboard_readout" transform="translate(-5 -1)" aria-label="Heading">
+                        <text class="onboard_label" text-anchor="middle">Heading</text>
+                        <text class="onboard_position" y="13" text-anchor="middle"><tspan id="heading">—</tspan>°</text>
+                    </g>
+                    <g class="onboard_readout" transform="translate(-5 33)" aria-label="Back Vive position">
+                        <text class="onboard_label" text-anchor="middle">Back Vive</text>
+                        <text id="back_position" class="onboard_position" y="13" text-anchor="middle">(—, —)</text>
+                    </g>
+                    <rect class="plan_servo" x="38" y="42.8407" width="12" height="23" rx="2"/>
+                    <path class="servo_arc" d="M44 -26.1593 A75 75 0 0 1 44 123.8407"/>
+                    <line id="observed_arm" class="servo_arm observed_arm" x1="44" y1="48.8407" x2="119" y2="48.8407"/>
+                    <line id="requested_arm" class="servo_arm requested_arm" x1="44" y1="48.8407" x2="119" y2="48.8407"/>
+                    <circle class="servo_pivot" cx="44" cy="48.8407" r="4"/>
+                    <g class="onboard_readout" transform="translate(-5 77)" aria-label="Whisker angles">
+                        <text class="onboard_label" text-anchor="middle">Whisker</text>
+                        <text class="onboard_requested" y="12" text-anchor="middle">Req. <tspan id="requested_angle">90°</tspan></text>
+                        <text class="onboard_observed" y="24" text-anchor="middle">Obs. <tspan id="observed_angle">—</tspan></text>
+                    </g>
+                    <text class="plan_direction" x="0" y="146" text-anchor="middle">BACK</text>
+                </svg>
             </div>
             <section class="motor motor_right" aria-label="Right Motor">
         <h3>Right Motor <span>RPM</span></h3>
@@ -181,8 +209,9 @@
                         <dt>Drive</dt><dd><kbd id="key_w">W</kbd> Forward <span><kbd id="key_s">S</kbd> Reverse</span></dd>
                         <dt>Turn</dt><dd><kbd id="key_a">A</kbd> Left <span><kbd id="key_d">D</kbd> Right</span></dd>
                         <dt>Throttle</dt><dd><kbd>Left Shift</kbd> Increase <span><kbd>Left Ctrl</kbd> Decrease</span></dd>
-                        <dt>Arms</dt><dd><kbd>←</kbd> / <kbd>↓</kbd> Lower Angle <span><kbd>→</kbd> / <kbd>↑</kbd> Raise Angle</span></dd>
+                        <dt>Whisker</dt><dd><kbd>←</kbd> / <kbd>↓</kbd> Lower Angle <span><kbd>→</kbd> / <kbd>↑</kbd> Raise Angle</span></dd>
                     </dl>
+                    <dl class="input_guide"><dt>Scoop</dt><dd><kbd>Q</kbd> Lower Angle <span><kbd>E</kbd> Raise Angle</span></dd></dl>
                     <p class="hint">Release Movement Keys to Stop.</p>
                 </div>
                 <div id="gamepad_panel" hidden>
@@ -190,10 +219,11 @@
                         <dt>Drive</dt><dd><kbd>RT</kbd> Forward <span><kbd>LT</kbd> Reverse</span></dd>
                         <dt>Turn</dt><dd><kbd>LB</kbd> Left <span><kbd>RB</kbd> Right</span></dd>
                         <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
-                        <dt>Arms</dt><dd>Left Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
-                        <dt>Arm Endpoints</dt><dd>X · Fully Extend (180°)<span>Y · Fully Retract (0°)</span></dd>
+                        <dt>Whisker</dt><dd>Left Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd>
+                        <dt>Whisker Endpoints</dt><dd>X · Fully Extend (180°)<span>Y · Fully Retract (0°)</span></dd>
                     </dl>
-                    <p class="hint">Release Triggers and Bumpers to Stop. Release the Left Stick and X/Y to Leave the Arm at Its Last Angle. Center the Stick and Release These Buttons to Enable Controller Input.</p>
+<dl class="input_guide"><dt>Scoop</dt><dd>Right Stick · Upper Half-Circle <span>Left 0° · Up 90° · Right 180°</span></dd><dt>Scoop Endpoints</dt><dd>A · 0° <span>B · 180°</span></dd></dl>
+                    <p class="hint">Release Triggers and Bumpers to Stop. Release Both Sticks and A/B/X/Y to Leave the Arm at Its Last Angle. Center Both Sticks and Release These Buttons to Enable Controller Input.</p>
                 </div>
 
                 <div id="screen_hint">
@@ -201,7 +231,7 @@
                         <dt>Drive</dt><dd>Drag Up to Go Forward or Down to Reverse</dd>
                         <dt>Turn</dt><dd>Drag Left or Right</dd>
                         <dt>Throttle</dt><dd>Drag Further from Center to Increase Speed</dd>
-                        <dt>Arms</dt><dd>Drag the Arm Below to Rotate</dd>
+                        <dt>Whisker</dt><dd>Drag Either Servo Dial Below to Rotate</dd>
                     </dl>
                     <p class="hint">Release the Joystick to Stop.</p>
                 </div>
@@ -224,6 +254,17 @@
                         <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
                         <line id="control_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
                         <circle id="servo_handle" cx="100" cy="20" r="9"/>
+                        <circle class="servo_pivot" cx="100" cy="100" r="5"/>
+                        <text x="10" y="118">0°</text><text x="166" y="118">180°</text>
+                    </svg>
+                    <p class="hint">Drag to Rotate</p>
+                </div>
+                <div id="scoop_control" class="scoop_control">
+                    <div class="label">Scoop <output id="scoop_control_value">90°</output></div>
+                    <svg id="scoop_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Scoop Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
+                        <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
+                        <g id="control_scoop" class="scoop_shape scoop_requested"><path d="M100 100 V40 M77 18 Q100 9 123 18 L119 39 Q100 51 81 39 Z M82 23 Q100 17 118 23"/></g>
+                        <circle id="scoop_handle" cx="100" cy="20" r="9"/>
                         <circle class="servo_pivot" cx="100" cy="100" r="5"/>
                         <text x="10" y="118">0°</text><text x="166" y="118">180°</text>
                     </svg>

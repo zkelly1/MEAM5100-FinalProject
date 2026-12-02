@@ -24,3 +24,7 @@ Use the current firmware in `../../../code/src/robot/` as the source of truth
 for software behavior, sensor channels, pin assignments and control constants.
 No assembly dimensions have been inferred from opaque SolidWorks binary data.
 Older CAD archives and duplicate draft presentations were omitted.
+
+- `WholeCar1201.STEP`: December 1 complete AP214 assembly from Team 12's CAD folder.
+  This is the current Webots geometry source (38 component instances). The
+  supplemental small servo, side arm and standoffs are retained separately.

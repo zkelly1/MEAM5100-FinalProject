@@ -3,19 +3,19 @@
 .servo_display svg,.servo_control svg { display:block; width:100%; overflow:visible; }
 .servo_arc { fill:none; stroke:#c4d8d5; stroke-width:1.5; stroke-dasharray:3 5; }
 .servo_arm { stroke-linecap:round; }
-.observed_arm { stroke:#235b55; stroke-width:14; }
-.requested_arm { stroke:#16c9a5; stroke-width:5; }
+.observed_arm { stroke:var(--telemetry-observed); stroke-width:14; }
+.requested_arm { stroke:var(--telemetry-requested); stroke-width:5; }
 .servo_pivot { fill:#fff; stroke:#235b55; stroke-width:3; }
 .arm_legend { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:.7rem; font-variant-numeric:tabular-nums; }
 .arm_legend span::before { content:""; display:inline-block; width:12px; height:4px; border-radius:3px; margin-right:5px; vertical-align:middle; }
-.requested_angle::before { background:#16c9a5; }.observed_angle::before { background:#235b55; }
+.requested_angle::before { background:var(--telemetry-requested); }.observed_angle::before { background:var(--telemetry-observed); }
 .servo_control { border-top:1px solid var(--line); margin-top:20px; padding-top:16px; }
 .servo_control .label { display:flex; justify-content:space-between; }
 .servo_control svg { max-width:230px; margin:auto; cursor:grab; touch-action:none; user-select:none; }
 .servo_control svg:active { cursor:grabbing; }.servo_control text { font-size:10px; fill:var(--muted); }
 #servo_handle { fill:#16c9a5; stroke:white; stroke-width:3; }
 .servo_control .hint { text-align:center; }
-:root { color-scheme:light; --ink:#21333e; --muted:#687b86; --line:#dce5e9; --accent:#087f75; --observed:#477eb4; }
+:root { --telemetry-observed:#235b55; --telemetry-requested:#16c9a5; color-scheme:light; --ink:#21333e; --muted:#687b86; --line:#dce5e9; --accent:#087f75; --observed:#477eb4; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; background:#f3f6f8; color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
@@ -89,8 +89,8 @@ button.primary:hover { background:#06675f; }
 .rpm_track::before { content:""; position:absolute; top:50%; width:100%; border-top:1px solid #afbec6; }
 .rpm_scale { position:absolute; inset:0 auto 0 -30px; display:flex; flex-direction:column; justify-content:space-between; font:.65rem ui-monospace,monospace; color:var(--muted); }
 .motor_right .rpm_scale { left:auto; right:-30px; text-align:right; }
-.rpm_series { position:absolute; inset:0; --position:50%; --fill-top:50%; --fill-height:0%; --rpm-color:#235b55; --bar-width:28px; --marker-width:44px; }
-.rpm_series.requested { --rpm-color:#16c9a5; --bar-width:8px; --marker-width:28px; }
+.rpm_series { position:absolute; inset:0; --position:50%; --fill-top:50%; --fill-height:0%; --rpm-color:var(--telemetry-observed); --bar-width:28px; --marker-width:44px; }
+.rpm_series.requested { --rpm-color:var(--telemetry-requested); --bar-width:8px; --marker-width:28px; }
 .rpm_fill { position:absolute; left:50%; transform:translateX(-50%); width:var(--bar-width); top:var(--fill-top); height:var(--fill-height); background:var(--rpm-color); transition:top .35s ease,height .35s ease; }
 .rpm_marker { position:absolute; left:50%; top:var(--position); transform:translate(-50%,-50%); width:var(--marker-width); height:8px; border-radius:4px; background:var(--rpm-color); transition:top .35s ease; }
 .requested .rpm_marker { height:4px; }
@@ -276,3 +276,64 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 }
 
 #robot_status { overflow-wrap:anywhere; min-width:0; }
+
+/* Scoop bucket: teal intent over a wider, muted robot-reported silhouette. */
+.scoop_shape { stroke-linecap:round; stroke-linejoin:round; }
+.scoop_requested { fill:#d4f7ec; stroke:var(--telemetry-requested); stroke-width:3; }
+.scoop_observed { fill:#d6e1e8; stroke:var(--telemetry-observed); stroke-width:8; }
+.scoop_display .label { display:flex; justify-content:space-between; align-items:center; }
+#scoop_handle { fill:#16c9a5; stroke:white; stroke-width:3; }
+@media(min-width:801px) {
+    #scoop_control { grid-column:1 / -1; width:180px; margin:0 auto; padding:8px 0 0; }
+}
+
+/* CAD-aligned plan: front scoop hinge, rear-right upper whisker shaft. */
+.robot_stage .cad_robot_body { padding:0; border:0; background:none; box-shadow:none; min-height:0; }
+.cad_robot_body::before,.cad_robot_body::after { display:none; }
+.robot_plan { display:block; width:100%; overflow:visible; }
+.plan_chassis { fill:#eaf3f1; stroke:#a7c1c2; stroke-width:1.5; }
+.plan_deck { fill:#dfeae8; stroke:#b6ccca; stroke-width:1; }
+.plan_wheel { fill:#526a73; }
+.plan_servo { fill:#547d8d; stroke:#365e6d; stroke-width:1; }
+.plan_axle { stroke:#a8bdbb; stroke-width:1; stroke-dasharray:3 4; }
+.plan_receiver { fill:#499a90; stroke:white; stroke-width:1; }
+.plan_heading { stroke:#7e9996; fill:none; stroke-width:1.5; }
+.plan_direction { font-size:9px; letter-spacing:2px; fill:#687b86; }
+.plan_sensor_label { font-size:8px; fill:#687b86; }
+.plan_mechanism_label { font-size:8px; letter-spacing:.5px; fill:#365e59; }
+.robot_plan .observed_arm { stroke-width:7; }
+.robot_plan .requested_arm { stroke-width:3; }
+.robot_plan .scoop_observed { stroke:#235b55; stroke-width:5; fill:none; }
+.robot_plan .scoop_requested { stroke-width:2; fill:#d4f7ec; fill-opacity:.65; }
+/* Readouts live inside the scaled chassis, retaining real mechanism pivots. */
+.onboard_readout { font-size:7.5px; font-variant-numeric:tabular-nums; }
+.onboard_label { fill:#526a73; font-size:7px; font-weight:500; }
+.onboard_position { fill:#21333e; font:7.5px ui-monospace,monospace; }
+.onboard_requested { fill:var(--telemetry-requested); font-weight:600; }
+.onboard_observed { fill:var(--telemetry-observed); font-weight:600; }
+.robot_plan .observed_arm { stroke:var(--telemetry-observed); stroke-width:7; }
+.robot_plan .requested_arm { stroke:var(--telemetry-requested); stroke-width:3; }
+.robot_plan .scoop_observed { stroke:var(--telemetry-observed); stroke-width:5; fill:none; }
+.robot_plan .scoop_requested { stroke:var(--telemetry-requested); stroke-width:2; fill:none; }
+.robot_plan .scoop_shape path { vector-effect:non-scaling-stroke; }
+.robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage {
+    grid-template-columns:minmax(40px,1fr) 0 minmax(200px,310px) 48px minmax(40px,1fr);
+    column-gap:8px;
+}
+@media(min-width:1301px) {
+    .robot_card:not(.navigation_selected) { grid-template-columns:180px minmax(0,1fr); column-gap:12px; }
+    .robot_card:not(.navigation_selected) #manual_map_slot { width:180px; }
+}
+@media(max-width:800px) {
+    .robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage {
+        grid-template-columns:1fr minmax(100px,1.5fr) 1fr;
+        column-gap:8px;
+        row-gap:12px;
+    }
+    .robot_stage .distance_front { grid-column:2; grid-row:1; }
+    .robot_stage .cad_robot_body { grid-column:1 / -1; grid-row:2; width:100%; max-width:240px; justify-self:center; }
+    .robot_stage .motor_left { grid-column:1; grid-row:3; }
+    .robot_stage .motor_right { grid-column:3; grid-row:3; }
+    .robot_stage .distance_right { grid-column:2; grid-row:3; justify-self:center; }
+    .robot_stage .rpm_track { height:120px; }
+}

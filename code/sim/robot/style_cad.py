@@ -23,8 +23,8 @@ def material_for(part_id, record):
     values = struct.unpack('<12fH', record)
     points = [values[i:i+3] for i in (3,6,9)]
     center = [sum(p[i] for p in points)/3 for i in range(3)]
-    if part_id in (0,1,2,3,4,5):
-        normal_axis = {3:0,4:1}.get(part_id,2)
+    if part_id in (0,1,2,3,4,5,36,37):
+        normal_axis = {3:0,4:1,37:1}.get(part_id,2)
         return 'wood_face' if abs(values[normal_axis])>.95 else 'wood_edge'
     if part_id in (6,11):
         # Outer tire and inner blue hub meet at the STEP's 30.5 mm radius.

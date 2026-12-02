@@ -19,7 +19,7 @@ class CadGeometryTests(unittest.TestCase):
     def test_complete_source_and_mesh_bundle(self):
         source = ROOT.parents[2]/self.manifest['source']
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), self.manifest['source_sha256'])
-        self.assertEqual(len(self.parts), 36)
+        self.assertEqual(len(self.parts), 38)
         assigned = [i for group in self.config['cad']['groups'].values() for i in group]
         self.assertEqual(sorted(assigned), sorted(self.parts))
         proto = (ROOT/'protos/Team12Robot.proto').read_text()
@@ -37,7 +37,7 @@ class CadGeometryTests(unittest.TestCase):
                 self.assertEqual(proto.count('../meshes/cad/'+mesh['file']+'"'), 1)
                 files.add(mesh['file'])
                 total += count
-        self.assertEqual(total, 681512)  # No geometry lost by splitting large shapes.
+        self.assertEqual(total, 687204)  # No geometry lost by splitting large shapes.
         self.assertEqual(files, {p.name for p in (ROOT/'meshes/cad').glob('*.stl')})
 
     def test_cad_units_frame_and_ground_support(self):
@@ -103,6 +103,22 @@ class CadGeometryTests(unittest.TestCase):
         hardware = self.config['supplemental_hardware']
         self.assertEqual(len(hardware['standoffs']), 12)
         self.assertGreater(hardware['arm_size'][0], .06)
+
+    def test_december_revision_retains_supplemental_hardware_at_mount_holes(self):
+        self.assertIn('WholeCar1201.STEP', self.manifest['source'])
+        self.assertEqual(self.parts[36]['name'], 'Part3^WholeCar1201')
+        self.assertEqual(self.parts[37]['name'], 'MirrorTopHatMount^WholeCar1201')
+        for part in (36, 37):
+            self.assertIn(part, self.config['cad']['groups']['body'])
+            self.assertIn(part, self.config['cad']['body_collision_mesh_parts'])
+        holes = [c['point'] for c in self.parts[5]['cylinders']
+                 if abs(c['radius_m'] - .0017) < 1e-8]
+        hardware = self.config['supplemental_hardware']
+        for x, y, bottom, top in hardware['standoffs'][8:]:
+            self.assertTrue(any(abs(x-h[0]) < 1e-7 and abs(y-h[1]) < 1e-7 for h in holes))
+        self.assertEqual(hardware['arm_size'], [.075, .006, .003])
+        self.assertAlmostEqual(self.config['servos']['swing']['pivot'][0], -.04884070976491875)
+        self.assertAlmostEqual(self.config['servos']['swing']['pivot'][1], -.044)
 
 
 if __name__ == '__main__':

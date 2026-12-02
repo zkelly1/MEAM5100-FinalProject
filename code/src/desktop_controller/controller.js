@@ -18,6 +18,10 @@ const activeRequests = new Set();
 const ARMS_DEFAULT_ANGLE = 90;
 let requestedArmsAngle = ARMS_DEFAULT_ANGLE;
 let lastSentArmsAngle = ARMS_DEFAULT_ANGLE;
+let requestedScoopAngle = ARMS_DEFAULT_ANGLE;
+let lastSentScoopAngle = ARMS_DEFAULT_ANGLE;
+let scoopPointer = null;
+let scoopSendTimer = null;
 let servoPointer = null;
 let servoSendTimer = null;
 
@@ -53,6 +57,7 @@ function updateManualControlOptions()
     element('gamepad_panel').hidden = !manual || controlSource !== 'gamepad';
     element('keyboard_panel').hidden = !manual || controlSource !== 'keyboard';
     element('servo_control').hidden = !manual || controlSource !== 'screen';
+    element('scoop_control').hidden = !manual || controlSource !== 'screen';
 }
 
 // Switching to controller input requires neutral triggers and bumpers first.
@@ -130,16 +135,18 @@ async function sendDriveCommand()
     if (demoOnly) {
         pendingCommand = null;
         lastSentArmsAngle = requestedArmsAngle;
+        lastSentScoopAngle = requestedScoopAngle;
         return;
     }
     pendingCommand = {
         state: { requested_state_idx: requestedState },
         motor: { leftRPM, rightRPM },
-        arms: { swing: { angleDegrees: requestedArmsAngle }, scoop: {} },
+        arms: { swing: { angleDegrees: requestedArmsAngle }, scoop: { angleDegrees: requestedScoopAngle } },
         vive,
         metadata: { timestamp: Math.floor(performance.now()) >>> 0 }
     };
     lastSentArmsAngle = requestedArmsAngle;
+    lastSentScoopAngle = requestedScoopAngle;
     if (sendingCommand) return;
     sendingCommand = true;
     const generation = requestGeneration;
@@ -282,8 +289,10 @@ function updateMotorGauge(field, value)
 function drawArms(id, angle)
 {
     const radians = angle * Math.PI / 180;
-    const x = 100 - 80 * Math.cos(radians);
-    const y = 100 - 80 * Math.sin(radians);
+    const onRobot = id !== 'control_arm';
+    // CAD plan: screen right = robot -y; screen down = robot -x.
+    const x = onRobot ? 44 + 75 * Math.sin(radians) : 100 - 80 * Math.cos(radians);
+    const y = onRobot ? 48.8407 + 75 * Math.cos(radians) : 100 - 80 * Math.sin(radians);
     element(id).setAttribute('x2', x);
     element(id).setAttribute('y2', y);
     return { x, y };
@@ -306,7 +315,8 @@ function updateObservedArms(angle)
 {
     const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
     drawArms('observed_arm', valid ? angle : ARMS_DEFAULT_ANGLE);
-    element('observed_angle').textContent = valid ? `${angle.toFixed(0)}°` : `${ARMS_DEFAULT_ANGLE}°`;
+    element('observed_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
+    element('observed_arm').style.opacity = valid ? '1' : '0';
 }
 
 function rotateArmsFromPointer(event)
@@ -354,6 +364,88 @@ element('servo_dial').addEventListener('keydown', event => {
     event.preventDefault();
     setRequestedArmsAngle(event.key === 'Home' ? 0 : event.key === 'End' ? 180
         : requestedArmsAngle + change * (event.shiftKey ? 10 : 1));
+    sendDriveCommand();
+});
+
+// A rigid linkage and curved bucket rotate together around the scoop pivot.
+function drawScoop(id, angle)
+{
+    // The scoop pitches about the front transverse shaft; it does not sweep sideways.
+    element(id).setAttribute('transform', id === 'control_scoop'
+        ? `rotate(${angle - 90} 100 100)`
+        : `scale(1 ${Math.cos((angle - 90) * Math.PI / 180)})`);
+    const radians = angle * Math.PI / 180;
+    return { x: 100 - 80 * Math.cos(radians), y: 100 - 80 * Math.sin(radians) };
+}
+
+function setRequestedScoopAngle(angle)
+{
+    requestedScoopAngle = Math.round(Math.max(0, Math.min(180, angle)));
+    drawScoop('requested_scoop', requestedScoopAngle);
+    const point = drawScoop('control_scoop', requestedScoopAngle);
+    element('scoop_handle').setAttribute('cx', point.x);
+    element('scoop_handle').setAttribute('cy', point.y);
+    element('requested_scoop_angle').textContent = `${requestedScoopAngle}°`;
+    element('scoop_control_value').textContent = `${requestedScoopAngle}°`;
+    element('scoop_dial').setAttribute('aria-valuenow', requestedScoopAngle);
+    element('scoop_dial').setAttribute('aria-valuetext', `${requestedScoopAngle} Degrees`);
+}
+
+function updateObservedScoop(angle)
+{
+    const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
+    drawScoop('observed_scoop', valid ? angle : ARMS_DEFAULT_ANGLE);
+    element('observed_scoop').style.opacity = valid ? '1' : '0';
+    element('observed_scoop_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
+}
+
+function rotateScoopFromPointer(event)
+{
+    const dial = element('scoop_dial');
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(dial.getScreenCTM().inverse());
+    const x = point.x - 100;
+    const y = Math.min(0, point.y - 100);
+    if (Math.hypot(x, y) < 8) return;
+    setRequestedScoopAngle(Math.atan2(Math.max(0, -y), -x) * 180 / Math.PI);
+}
+
+function endScoopDrag()
+{
+    const wasDragging = scoopPointer !== null;
+    scoopPointer = null;
+    clearInterval(scoopSendTimer);
+    scoopSendTimer = null;
+    if (wasDragging) sendDriveCommand();
+}
+
+element('scoop_dial').addEventListener('pointerdown', event => {
+    if (event.button !== 0 || scoopPointer !== null || controlSource !== 'screen'
+        || Number(element('requested_state').value) !== STATE_MANUAL_CONTROL) return;
+    event.preventDefault();
+    scoopPointer = event.pointerId;
+    element('scoop_dial').focus();
+    element('scoop_dial').setPointerCapture(event.pointerId);
+    rotateScoopFromPointer(event);
+    sendDriveCommand();
+    scoopSendTimer = setInterval(() => {
+        if (requestedScoopAngle !== lastSentScoopAngle) sendDriveCommand();
+    }, DRIVE_COMMAND_INTERVAL_MS);
+});
+element('scoop_dial').addEventListener('pointermove', event => {
+    if (event.pointerId === scoopPointer) rotateScoopFromPointer(event);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    element('scoop_dial').addEventListener(type, event => {
+        if (event.pointerId === scoopPointer) endScoopDrag();
+    });
+}
+element('scoop_dial').addEventListener('keydown', event => {
+    if (controlSource !== 'screen' || Number(element('requested_state').value) !== STATE_MANUAL_CONTROL) return;
+    const change = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+    if (change === undefined && !['Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    setRequestedScoopAngle(event.key === 'Home' ? 0 : event.key === 'End' ? 180
+        : requestedScoopAngle + change * (event.shiftKey ? 10 : 1));
     sendDriveCommand();
 });
 
@@ -416,6 +508,7 @@ async function refreshState()
     const response = await requestState();
     window.robotMap?.update(response);
     updateObservedArms(response.arms?.swing?.requestedAngleDegrees);
+    updateObservedScoop(response.arms?.scoop?.requestedAngleDegrees);
     updateDistanceReadings(response.distance);
     const state = response.state;
     element('current_idx').textContent = state.current_state_idx;
@@ -501,10 +594,13 @@ function toggleDemoOnly()
     autoRefreshTimer = null;
     stopAllInputs();
     setRequestedArmsAngle(ARMS_DEFAULT_ANGLE);
+    setRequestedScoopAngle(ARMS_DEFAULT_ANGLE);
+    lastSentScoopAngle = ARMS_DEFAULT_ANGLE;
     lastSentArmsAngle = ARMS_DEFAULT_ANGLE;
     for (const field of ['leftRequestedRPM', 'rightRequestedRPM']) updateMotorGauge(field, 0);
     for (const field of ['leftObservedRPM', 'rightObservedRPM']) updateMotorGauge(field, null);
-    updateObservedArms(null);
+    updateObservedArms(enabled ? ARMS_DEFAULT_ANGLE : null);
+    updateObservedScoop(enabled ? ARMS_DEFAULT_ANGLE : null);
     for (const field of ['current_idx', 'current_name', 'previous_idx', 'previous_name', 'stamina',
         'received_packets', 'raw_25hz', 'clamped_25hz', 'raw_662hz', 'clamped_662hz',
         'heading', 'last_refresh']) element(field).textContent = '—';
@@ -583,6 +679,7 @@ function stopAllInputs()
     stopGamepad();
     stopKeyboard();
     endServoDrag();
+    endScoopDrag();
 }
 
 function selectControlSource(source, selectedByUser = true)
@@ -602,12 +699,12 @@ element('xbox_control').addEventListener('click', () => selectControlSource('gam
 element('keyboard_control').addEventListener('click', () => selectControlSource('keyboard'));
 
 const KEYBOARD_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft',
-    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyQ', 'KeyE'];
 
 function keyboardCode(event)
 {
     if (KEYBOARD_CODES.includes(event.code)) return event.code;
-    return { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD' }[event.key?.toLowerCase()] || event.code;
+    return { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', q: 'KeyQ', e: 'KeyE' }[event.key?.toLowerCase()] || event.code;
 }
 
 // Temporary bounded trace for diagnosing physical keyboard input in demo mode.
@@ -645,6 +742,8 @@ function updateKeyboardInput()
     keyboardSpeed = Math.max(0, Math.min(GAMEPAD_MAX_RPM, keyboardSpeed + throttle));
     const angle = Number(keyboardKeys.has('ArrowRight')) + Number(keyboardKeys.has('ArrowUp'))
         - Number(keyboardKeys.has('ArrowLeft')) - Number(keyboardKeys.has('ArrowDown'));
+    const scoop = Number(keyboardKeys.has('KeyE')) - Number(keyboardKeys.has('KeyQ'));
+    if (scoop) setRequestedScoopAngle(requestedScoopAngle + scoop * 3);
     if (angle) setRequestedArmsAngle(requestedArmsAngle + Math.sign(angle) * 3);
     updateDriveControls();
     sendDriveCommand();
@@ -715,15 +814,18 @@ function pollGamepad(now)
         stopGamepad();
         gamepadIndex = controller.index;
     }
-    const neutral = [GAMEPAD_X, GAMEPAD_Y, 4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE)
-        && Math.hypot(controller.axes[0] ?? 0, controller.axes[1] ?? 0) < GAMEPAD_STICK_DEADZONE;
+    const neutral = [GAMEPAD_A, GAMEPAD_B, GAMEPAD_X, GAMEPAD_Y, 4, 5, 6, 7].every(index => !controller.buttons[index].pressed && controller.buttons[index].value <= GAMEPAD_TRIGGER_DEADZONE)
+        && Math.hypot(controller.axes[0] ?? 0, controller.axes[1] ?? 0) < GAMEPAD_STICK_DEADZONE
+        && Math.hypot(controller.axes[2] ?? 0, controller.axes[3] ?? 0) < GAMEPAD_STICK_DEADZONE;
     if (!gamepadArmed && neutral) gamepadArmed = true;
     gamepadRPM = gamepadArmed ? mapGamepadRPM(controller.buttons, GAMEPAD_MAX_RPM) : [0, 0];
     if (gamepadArmed) setRequestedArmsAngle(mapGamepadArms(controller.axes, requestedArmsAngle, controller.buttons));
+    if (gamepadArmed) setRequestedScoopAngle(mapGamepadScoop(controller.axes, requestedScoopAngle, controller.buttons));
     updateDriveControls();
     const moving = gamepadRPM.some(rpm => rpm !== 0);
     // Repeat motion within the firmware watchdog window; send release immediately.
-    const servoChanged = gamepadArmed && requestedArmsAngle !== lastSentArmsAngle;
+    const servoChanged = gamepadArmed && (requestedArmsAngle !== lastSentArmsAngle
+        || requestedScoopAngle !== lastSentScoopAngle);
     if (((moving || servoChanged) && now - gamepadLastSend >= DRIVE_COMMAND_INTERVAL_MS) || (!moving && gamepadWasMoving)) {
         gamepadLastSend = now;
         sendDriveCommand();
@@ -732,7 +834,9 @@ function pollGamepad(now)
 }
 requestAnimationFrame(pollGamepad);
 setRequestedArmsAngle(ARMS_DEFAULT_ANGLE);
+setRequestedScoopAngle(ARMS_DEFAULT_ANGLE);
 updateObservedArms(null);
+updateObservedScoop(null);
 for (const field of ['leftRequestedRPM', 'leftObservedRPM', 'rightRequestedRPM', 'rightObservedRPM']) {
     updateMotorGauge(field, field.includes('Requested') ? 0 : null);
 }
