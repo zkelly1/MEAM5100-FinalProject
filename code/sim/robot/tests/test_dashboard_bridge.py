@@ -519,6 +519,10 @@ class FirmwareTests(unittest.TestCase):
             self.assertEqual(data['state']['current_state_idx'], state)
             if state == 2:
                 self.assertEqual(data['state']['status'], 'FOLLOWING')
+            elif state == 3:
+                self.assertEqual(data['state']['status'], 'FINDING_CUBE')
+                self.assertEqual(data['motor']['leftRequestedRPM'], 0)
+                self.assertEqual(data['motor']['rightRequestedRPM'], 0)
         self.inputs['vive'] = {'front': [4550, 3050], 'back': [4450, 3050], 'heading': 0}
         self.post(command(1, goal=[4950, 3050]))
         self.tick(ticks=8)

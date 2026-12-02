@@ -81,6 +81,11 @@ void manuallyChangeState(const WebReading &webInput)
             break;
         }
 
+        case RobotState::AUTONOMOUS_GOAL: {
+            resetGoal();
+            break;
+        }
+
         default: {
             break;
         }
@@ -159,7 +164,8 @@ void loop()
             // TODO
         */
         case RobotState::AUTONOMOUS_GOAL: {
-            autonomous_goal(webInput, position, stamina, beacon, motor, arms, distance);
+            const GoalStatus status = autonomous_goal(webInput, position, stamina, beacon, motor, arms, distance);
+            robotStatus = GOAL_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 

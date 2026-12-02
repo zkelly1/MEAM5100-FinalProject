@@ -4,7 +4,8 @@
 
 const char *const CUBE_SEARCH_STATUS_STRS[CUBE_SEARCH_STATUS_COUNT] = {
     "SEARCHING",
-    "FOUND"
+    "FOUND",
+    "CAPTURED"
 };
 
 static CubeSearchStatus cubeSearchStatus = CubeSearchStatus::SEARCHING;
@@ -34,6 +35,11 @@ CubeSearchStatus autonomous_find_cube(const WebReading &webInput,
 
         case CubeSearchStatus::FOUND: {
             // TODO: Handle finding a cube.
+            break;
+        }
+
+        case CubeSearchStatus::CAPTURED: {
+            // The parent state can now navigate to the goal.
             break;
         }
     }

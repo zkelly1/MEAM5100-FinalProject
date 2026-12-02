@@ -4,11 +4,12 @@
 
 enum class CubeSearchStatus : uint8_t {
     SEARCHING,
-    FOUND
+    FOUND,
+    CAPTURED
 };
 
 // Keep these names in the same order as CubeSearchStatus.
-constexpr uint8_t CUBE_SEARCH_STATUS_COUNT = 2;
+constexpr uint8_t CUBE_SEARCH_STATUS_COUNT = 3;
 extern const char *const CUBE_SEARCH_STATUS_STRS[CUBE_SEARCH_STATUS_COUNT];
 
 struct WebReading;
