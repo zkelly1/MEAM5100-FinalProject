@@ -57,8 +57,8 @@ static void checkBecameStuck(const PositionReading& position,
         return;
     }
 
-    // Only expect progress when stamina is known and nonzero.
-    if (!stamina.valid || stamina.points <= 0) {
+    // Require stamina only when the Top Hat is enabled in the hardware config.
+    if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points <= 0)) {
         movementBeingChecked = CurrentMovementType::NONE;
         return;
     }
@@ -179,7 +179,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
 
     // Only run the behavior when its required sensor readings are ready.
     if (distance.frontBottom.valid && distance.frontRight.valid &&
-        position.front.valid && stamina.valid) {
+        position.front.valid && (!ROBOT_TOPHAT_IS_CONNECTED || stamina.valid)) {
 
         // Handle the substate accordingly.
         switch (wallFollowStatus) {
@@ -337,7 +337,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     }
 
     // If we have no stamina, stop even if there is no new web input.
-    if (stamina.valid && stamina.points == 0) {
+    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
         motorInput.leftRpm = WALL_FOLLOWING_STOP_SPEED.first;
         motorInput.rightRpm = WALL_FOLLOWING_STOP_SPEED.second;
     }
