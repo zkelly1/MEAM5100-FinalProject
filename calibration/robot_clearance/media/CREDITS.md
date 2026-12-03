@@ -39,7 +39,7 @@ transition begins the next playback cycle.
 
 The fixed camera position is (−0.8, −1.8, 2.7) m, using the field world's
 viewpoint orientation. PNG captures retain the viewport rendering. GIF encoding
-resizes frames to a maximum of 960 × 540 pixels, adds the time label, and applies
+resizes frames to a maximum of 960 × 540 pixels, adds the shared map/time/playback and robot-state header, and applies
 a shared 128-color palette. `../record_runs.py` reproduces the recordings and
 restores the generated maps after execution.
 

@@ -1,0 +1,87 @@
+{
+  "autonomous_seconds": 51.1,
+  "completed_circuit": true,
+  "under_60_seconds": true,
+  "checkpoints": [
+    {
+      "name": "east",
+      "autonomous_s": 12.3,
+      "position": [
+        1.3009147755002914,
+        -0.5147316549905847,
+        -2.1738623756983877e-05
+      ]
+    },
+    {
+      "name": "north",
+      "autonomous_s": 20.2,
+      "position": [
+        1.6003510331152913,
+        0.3622868396670393,
+        -2.1351452093254508e-05
+      ]
+    },
+    {
+      "name": "west",
+      "autonomous_s": 37.2,
+      "position": [
+        -1.3154511162636382,
+        0.5464939443796043,
+        -2.163125019284673e-05
+      ]
+    },
+    {
+      "name": "return",
+      "autonomous_s": 51.1,
+      "position": [
+        -1.0897060656928672,
+        -0.42627015403947593,
+        -2.1796650680999674e-05
+      ]
+    }
+  ],
+  "hill_checkpoints": [],
+  "passed_ordered_floor_checkpoints": true,
+  "passed_hill_crossing": false,
+  "max_robot_origin_z_m": 0.0009607600000000049,
+  "final": {
+    "time_s": 52.1,
+    "position": [
+      -1.0897060656928672,
+      -0.42627015403947593,
+      -2.1796650680999674e-05
+    ],
+    "attitude": [
+      -1.1327377594878417e-06,
+      -0.0021074393482750343,
+      -0.04899609840072029
+    ],
+    "status": "FINDING_WALL",
+    "distance": {
+      "front_bottom": {
+        "status": "NoWallDetected"
+      },
+      "front_top": {
+        "status": "NoWallDetected"
+      },
+      "front_right": 232,
+      "back_right": 239
+    },
+    "requested_rpm": [
+      60,
+      48
+    ],
+    "actual_rpm": [
+      59.97894411587966,
+      47.31123199616411
+    ],
+    "duty": [
+      0.299120235,
+      0.189638319
+    ],
+    "brake": [
+      false,
+      false
+    ]
+  }
+}

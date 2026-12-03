@@ -1,0 +1,429 @@
+{
+  "wall_baseline/full_game_map": {
+    "state_changes": 101,
+    "short_states_under_500ms": 32,
+    "command_changes": 123,
+    "stuck_seconds": 10.01,
+    "travel_m": 12.55,
+    "max_z": 0.00015476530655918197,
+    "checkpoints": [],
+    "wheel_p99": 74.60713514128265,
+    "tracking_rmse": 16.48470353566678
+  },
+  "wall_baseline/wall_following_map": {
+    "state_changes": 27,
+    "short_states_under_500ms": 6,
+    "command_changes": 42,
+    "stuck_seconds": 0.0,
+    "travel_m": 11.81,
+    "max_z": -1.5389236099394576e-05,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.056,
+        "position": [
+          1.3000093555550174,
+          -0.4935510899861244,
+          -2.32715311494075e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 33.018,
+        "position": [
+          1.627442570250148,
+          0.3501308534092904,
+          -2.319172726536478e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 78.254,
+        "position": [
+          -1.3001087218668197,
+          0.08729634968753859,
+          -2.3354079860912758e-05
+        ]
+      },
+      {
+        "name": "return",
+        "t": 101.54,
+        "position": [
+          -1.0998378569755487,
+          -0.5472178452311864,
+          -2.3288294434695156e-05
+        ]
+      }
+    ],
+    "wheel_p99": 44.44496313940718,
+    "tracking_rmse": 7.135629110635838
+  },
+  "wall_clearance/full_game_map": {
+    "state_changes": 44,
+    "short_states_under_500ms": 7,
+    "command_changes": 49,
+    "stuck_seconds": 4.0040000000000004,
+    "travel_m": 10.35,
+    "max_z": 7.200568352905279e-06,
+    "checkpoints": [],
+    "wheel_p99": 41.93469360226522,
+    "tracking_rmse": 10.950010929901113
+  },
+  "wall_clearance/wall_following_map": {
+    "state_changes": 46,
+    "short_states_under_500ms": 13,
+    "command_changes": 49,
+    "stuck_seconds": 0.0,
+    "travel_m": 8.61,
+    "max_z": 0.0025462136472723246,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.02,
+        "position": [
+          1.3000060689264175,
+          -0.4930280111308899,
+          -2.3272429299545094e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 32.932,
+        "position": [
+          1.521281807485127,
+          0.35008207963759386,
+          -2.3300654200364423e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 110.27,
+        "position": [
+          -1.300051060252652,
+          0.10382542484966713,
+          -2.3022233937727843e-05
+        ]
+      }
+    ],
+    "wheel_p99": 37.356125498505506,
+    "tracking_rmse": 10.464546348777116
+  },
+  "wall_confirmed/full_game_map": {
+    "state_changes": 93,
+    "short_states_under_500ms": 28,
+    "command_changes": 103,
+    "stuck_seconds": 34.034,
+    "travel_m": 11.6,
+    "max_z": 7.778050208157028e-06,
+    "checkpoints": [],
+    "wheel_p99": 40.16501408324167,
+    "tracking_rmse": 14.890548748717924
+  },
+  "wall_confirmed/wall_following_map": {
+    "state_changes": 45,
+    "short_states_under_500ms": 6,
+    "command_changes": 51,
+    "stuck_seconds": 0.0,
+    "travel_m": 10.6,
+    "max_z": -1.926798783896677e-05,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.02,
+        "position": [
+          1.3000060689264175,
+          -0.4930280111308899,
+          -2.3272429299545094e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 35.22,
+        "position": [
+          1.512820932178908,
+          0.35013625288953043,
+          -2.3391042204543022e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 82.822,
+        "position": [
+          -1.3000468306739832,
+          0.08066516828149448,
+          -2.3186873567795918e-05
+        ]
+      },
+      {
+        "name": "return",
+        "t": 106.322,
+        "position": [
+          -1.0998610268280498,
+          -0.5275243012945506,
+          -2.3324547463857148e-05
+        ]
+      }
+    ],
+    "wheel_p99": 31.057965452999365,
+    "tracking_rmse": 8.74681189504884
+  },
+  "wall_confirmed_responsive/full_game_map": {
+    "state_changes": 110,
+    "short_states_under_500ms": 32,
+    "command_changes": 137,
+    "stuck_seconds": 0.0,
+    "travel_m": 15.54,
+    "max_z": 2.057929996863994e-05,
+    "checkpoints": [],
+    "wheel_p99": 73.71612626098151,
+    "tracking_rmse": 14.415094208564433
+  },
+  "wall_confirmed_responsive/wall_following_map": {
+    "state_changes": 44,
+    "short_states_under_500ms": 5,
+    "command_changes": 53,
+    "stuck_seconds": 0.0,
+    "travel_m": 10.57,
+    "max_z": -1.6211053395054353e-05,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.0,
+        "position": [
+          1.3001068168749244,
+          -0.4934724676202723,
+          -2.3288580119268376e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 35.288000000000004,
+        "position": [
+          1.5096800857679196,
+          0.3500971331420373,
+          -2.3348936326134107e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 80.42,
+        "position": [
+          -1.3000991522070975,
+          0.13150752141862773,
+          -2.3307445321738007e-05
+        ]
+      },
+      {
+        "name": "return",
+        "t": 104.982,
+        "position": [
+          -1.099912233446443,
+          -0.438963303063125,
+          -2.341590422183515e-05
+        ]
+      }
+    ],
+    "wheel_p99": 31.442905319423502,
+    "tracking_rmse": 9.12232746545465
+  },
+  "wall_gentle/full_game_map": {
+    "state_changes": 96,
+    "short_states_under_500ms": 37,
+    "command_changes": 101,
+    "stuck_seconds": 36.036,
+    "travel_m": 9.26,
+    "max_z": 6.221271437970022e-06,
+    "checkpoints": [],
+    "wheel_p99": 33.92970411213421,
+    "tracking_rmse": 14.461942445808184
+  },
+  "wall_gentle/wall_following_map": {
+    "state_changes": 49,
+    "short_states_under_500ms": 20,
+    "command_changes": 56,
+    "stuck_seconds": 0.0,
+    "travel_m": 10.85,
+    "max_z": 8.934052613650267e-05,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.02,
+        "position": [
+          1.3000060689264175,
+          -0.4930280111308899,
+          -2.3272429299545094e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 32.892,
+        "position": [
+          1.5944207664899501,
+          0.3500954841825415,
+          -2.329437148201885e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 90.87,
+        "position": [
+          -1.300041994878962,
+          0.08570115709434281,
+          -2.331236424425731e-05
+        ]
+      },
+      {
+        "name": "return",
+        "t": 112.744,
+        "position": [
+          -1.0998707301479924,
+          -0.5098189028920427,
+          -2.340807185596816e-05
+        ]
+      }
+    ],
+    "wheel_p99": 47.18912189182977,
+    "tracking_rmse": 10.862415876237353
+  },
+  "wall_hysteresis/full_game_map": {
+    "state_changes": 173,
+    "short_states_under_500ms": 25,
+    "command_changes": 180,
+    "stuck_seconds": 0.0,
+    "travel_m": 7.67,
+    "max_z": 8.495903238180114e-05,
+    "checkpoints": [],
+    "wheel_p99": 96.7624774733996,
+    "tracking_rmse": 22.021715786463023
+  },
+  "wall_hysteresis/wall_following_map": {
+    "state_changes": 51,
+    "short_states_under_500ms": 14,
+    "command_changes": 55,
+    "stuck_seconds": 0.0,
+    "travel_m": 9.69,
+    "max_z": 0.0018472979346211282,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.02,
+        "position": [
+          1.3000060689264175,
+          -0.4930280111308899,
+          -2.3272429299545094e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 32.906,
+        "position": [
+          1.6049302321193561,
+          0.35020128118114185,
+          -2.3370374773359903e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 108.03,
+        "position": [
+          -1.3000280562296616,
+          0.04032732741242196,
+          -2.330502825302616e-05
+        ]
+      }
+    ],
+    "wheel_p99": 38.25760777312135,
+    "tracking_rmse": 11.588213300208013
+  },
+  "wall_settled_turn/full_game_map": {
+    "state_changes": 67,
+    "short_states_under_500ms": 15,
+    "command_changes": 79,
+    "stuck_seconds": 0.0,
+    "travel_m": 12.69,
+    "max_z": 4.854686876110126e-05,
+    "checkpoints": [],
+    "wheel_p99": 48.166937991475734,
+    "tracking_rmse": 11.801260545183036
+  },
+  "wall_settled_turn/wall_following_map": {
+    "state_changes": 31,
+    "short_states_under_500ms": 2,
+    "command_changes": 37,
+    "stuck_seconds": 0.0,
+    "travel_m": 10.21,
+    "max_z": 0.00023710236175278343,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.02,
+        "position": [
+          1.3000060689264175,
+          -0.4930280111308899,
+          -2.3272429299545094e-05
+        ]
+      }
+    ],
+    "wheel_p99": 43.02261763763509,
+    "tracking_rmse": 12.025614384111211
+  },
+  "wall_settled_turn_long/full_game_map": {
+    "state_changes": 181,
+    "short_states_under_500ms": 106,
+    "command_changes": 206,
+    "stuck_seconds": 0.0,
+    "travel_m": 3.09,
+    "max_z": 2.55328387764181e-05,
+    "checkpoints": [],
+    "wheel_p99": 48.89420380948011,
+    "tracking_rmse": 13.05212259800789
+  },
+  "wall_settled_turn_long/wall_following_map": {
+    "state_changes": 31,
+    "short_states_under_500ms": 4,
+    "command_changes": 38,
+    "stuck_seconds": 0.0,
+    "travel_m": 10.99,
+    "max_z": -1.5238055265029415e-05,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 22.02,
+        "position": [
+          1.3000060689264175,
+          -0.4930280111308899,
+          -2.3272429299545094e-05
+        ]
+      },
+      {
+        "name": "north_approach",
+        "t": 67.898,
+        "position": [
+          -1.6605567051167487,
+          0.35017024599620417,
+          -2.3402082866288976e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 67.9,
+        "position": [
+          -1.6606065425522398,
+          0.35034755409815843,
+          -2.3400268673937075e-05
+        ]
+      },
+      {
+        "name": "return",
+        "t": 87.102,
+        "position": [
+          -1.0998105481355998,
+          -0.5164480688195578,
+          -2.3315005953261636e-05
+        ]
+      }
+    ],
+    "wheel_p99": 31.08477742045816,
+    "tracking_rmse": 8.693902426104748
+  }
+}

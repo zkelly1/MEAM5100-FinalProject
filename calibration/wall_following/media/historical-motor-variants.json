@@ -1,0 +1,24 @@
+{
+  "baseline": {},
+  "boost20": {
+    "MOTOR_STARTUP_BOOST_DUTY_PERCENT": "20"
+  },
+  "gentle": {
+    "MOTOR_STARTUP_BOOST_DUTY_PERCENT": "18",
+    "Kp": "0.25",
+    "Ki": "2.5",
+    "MOTOR_SPEED_FILTER_ALPHA": "0.6f"
+  },
+  "responsive": {
+    "MOTOR_STARTUP_BOOST_DUTY_PERCENT": "18",
+    "Kp": "0.2",
+    "Ki": "3.0",
+    "MOTOR_SPEED_FILTER_ALPHA": "0.7f"
+  },
+  "moderate": {
+    "MOTOR_STARTUP_BOOST_DUTY_PERCENT": "20",
+    "Kp": "0.3",
+    "Ki": "2.0",
+    "MOTOR_SPEED_FILTER_ALPHA": "0.6f"
+  }
+}

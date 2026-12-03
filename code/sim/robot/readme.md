@@ -164,7 +164,8 @@ whisker pose; autonomous clearance planning still needs calibration for this arm
 
 All four virtual ToF devices are active just beyond their corresponding CAD
 sensor packages. DistanceReading contains frontBottom, frontTop, frontRight and
-backRight. Existing wall-following logic uses only frontBottom and frontRight;
+backRight. The simulator hill profile uses frontTop and frontRight; physical builds retain
+frontBottom and frontRight until upper-sensor wiring is implemented.
 allReadingsValid requires all four, and is not used to gate that behavior.
 The physical driver still reads only its two documented wired sensors. IR/Vive mounting and sensor models remain idealized.
 Dashboard telemetry exposes all four channels using snake_case keys; the two
@@ -355,6 +356,11 @@ absolute steady-state error below 2 RPM. Loaded contact and traction still need
 physical calibration.
 
 ## Wall-following circuit test
+
+For the calibration history, measured comparisons, current settings, and fresh
+flat/hill GIFs, see [wall-following calibration](../../../calibration/wall_following/README.md).
+The 30 RPM settings and lap timings below describe earlier revisions; the
+calibration report separates those from the current 60 RPM hill calibration and recovery logic.
 
 Run `python3 code/sim/world/generate_wall_following_map.py` after regenerating the
 main world, then open `code/sim/world/worlds/wall_following_map.wbt`. It uses the same
@@ -722,4 +728,4 @@ that corridor exclusions preserve all original obstacles and leave the platform
 unchanged.
 
 The structured clearance calibration report and illustration media are in
-[calibration/robotClearance](../../../calibration/robotClearance/README.md).
+[calibration/robot_clearance](../../../calibration/robot_clearance/README.md).

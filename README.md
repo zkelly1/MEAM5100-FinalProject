@@ -172,6 +172,8 @@ Each state sets both motor RPMs to zero when a valid stamina reading is zero.
 | [`code/test/arms_servo_test`](code/test/arms_servo_test) | Standalone servo test. Send an angle from 0–180 in Serial Monitor. |
 | [`code/test/tophat_test`](code/test/tophat_test) | Standalone Top Hat test. Send a packet count from 0–255 in Serial Monitor. |
 | [`code/sim`](code/sim) | The Webots field model, dimensions, and generation script. |
+| [`calibration/wall_following`](calibration/wall_following/README.md) | Wall-following calibration history, motor/threshold comparisons, and flat/hill simulation GIFs. |
+| [`calibration/robot_clearance`](calibration/robot_clearance/README.md) | Navigation clearance and cube-retention calibration, results, and GIFs. |
 | [`admin`](admin) | Course materials and project documents. |
 | [`media`](media) | Project images and videos. |
 | [`submission`](submission) | Report source and PDF. |

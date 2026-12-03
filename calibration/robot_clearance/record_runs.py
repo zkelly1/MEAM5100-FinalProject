@@ -12,13 +12,15 @@ import shutil
 import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ROBOT = ROOT/'code/sim/robot'
 BUILD = ROBOT/'firmware/build/clearance-recording'
 MEDIA = HERE/'media'
+sys.path.insert(0, str(HERE.parent))
+from gif_labels import label_frame
 
 
 def encode(frames_dir, label):
@@ -29,22 +31,17 @@ def encode(frames_dir, label):
     times = [int(p.stem)/1000 for p in files]
     speed = 1 if label == 'cube-ramp' else 4
     trace = frames_dir/'telemetry.jsonl'
-    samples = [json.loads(line) for line in trace.read_text().splitlines()] if label == 'cube-ramp' else []
-    title = {'original-map-stall':'Original map', 'narrow-lane-success':'Narrow lane',
-             'cube-ramp':'Cube ramp retention'}[label]
-    font = ImageFont.load_default(size=20)
+    samples = [json.loads(line) for line in trace.read_text().splitlines()]
+    title = 'Full game map' if label == 'original-map-stall' else 'Full game map (narrow corridor)'
     for path, elapsed in zip(files, times):
         with Image.open(path) as image:
             frame = image.convert('RGB')
         frame.thumbnail((960, 540), Image.Resampling.LANCZOS)
-        draw = ImageDraw.Draw(frame)
-        draw.rectangle((0, 0, frame.width, 62 if samples else 34), fill='#202a35')
-        draw.text((12, 6), f'{title}  |  Simulation time: {elapsed:.1f} s  |  {speed}x playback',
-                  fill='white', font=font)
-        if samples:
-            sample = min(samples, key=lambda row: abs(row['time_s']-elapsed))
-            status = 'placing cube' if elapsed < 1 else ('in bay' if sample['cube']['in_bay'] else 'outside bay')
-            draw.text((12, 34), 'Cube: '+status+'  |  Free cube; normal firmware arm control', fill='white', font=font)
+        previous = [row for row in samples if row['time_s'] <= elapsed+1e-8]
+        state = 'Manual control' if elapsed <= 1 else 'Autonomous navigate'
+        if previous:
+            state += ' / '+previous[-1]['mode']
+        label_frame(frame, title, elapsed, speed, state)
         frames.append(frame)
     playback_times=[round((t-times[0])*1000/speed/10)*10 for t in times]
     durations=[max(10,b-a) for a,b in zip(playback_times,playback_times[1:])]+[2000]

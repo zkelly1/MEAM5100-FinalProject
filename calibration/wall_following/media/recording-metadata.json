@@ -1,0 +1,245 @@
+{
+  "flat": {
+    "source_commit": "f539afc22f9f5a569763d0ea13238de9c3167c40",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "frames": 54,
+    "frame_interval_s": 1,
+    "playback_multiplier": 8,
+    "final_hold_ms": 2000,
+    "telemetry_interval_s": 0.1,
+    "result": {
+      "autonomous_seconds": 51.1,
+      "completed_circuit": true,
+      "under_60_seconds": true,
+      "checkpoints": [
+        {
+          "name": "east",
+          "autonomous_s": 12.3,
+          "position": [
+            1.3009147755002914,
+            -0.5147316549905847,
+            -2.1738623756983877e-05
+          ]
+        },
+        {
+          "name": "north",
+          "autonomous_s": 20.2,
+          "position": [
+            1.6003510331152913,
+            0.3622868396670393,
+            -2.1351452093254508e-05
+          ]
+        },
+        {
+          "name": "west",
+          "autonomous_s": 37.2,
+          "position": [
+            -1.3154511162636382,
+            0.5464939443796043,
+            -2.163125019284673e-05
+          ]
+        },
+        {
+          "name": "return",
+          "autonomous_s": 51.1,
+          "position": [
+            -1.0897060656928672,
+            -0.42627015403947593,
+            -2.1796650680999674e-05
+          ]
+        }
+      ],
+      "hill_checkpoints": [],
+      "passed_ordered_floor_checkpoints": true,
+      "passed_hill_crossing": false,
+      "max_robot_origin_z_m": 0.0009607600000000049,
+      "final": {
+        "time_s": 52.1,
+        "position": [
+          -1.0897060656928672,
+          -0.42627015403947593,
+          -2.1796650680999674e-05
+        ],
+        "attitude": [
+          -1.1327377594878417e-06,
+          -0.0021074393482750343,
+          -0.04899609840072029
+        ],
+        "status": "FINDING_WALL",
+        "distance": {
+          "front_bottom": {
+            "status": "NoWallDetected"
+          },
+          "front_top": {
+            "status": "NoWallDetected"
+          },
+          "front_right": 232,
+          "back_right": 239
+        },
+        "requested_rpm": [
+          60,
+          48
+        ],
+        "actual_rpm": [
+          59.97894411587966,
+          47.31123199616411
+        ],
+        "duty": [
+          0.299120235,
+          0.189638319
+        ],
+        "brake": [
+          false,
+          false
+        ]
+      }
+    },
+    "source_sha256": {
+      "code/sim/robot/firmware/build.py": "9a06176b46dd6f310489370535f0054eefb115350fdc117e84b31179718e27b4",
+      "code/src/robot/src/states/autonomous_wall_follow.h": "fbb313c86ad475ac1184da70263c637d7df0155f03beaa79e0ac40b319c90997",
+      "code/src/robot/src/states/autonomous_wall_follow.cpp": "adf66b49025b5c7e1733848f598586cde54f401aa4b94bf180bb7ec60aa40202",
+      "code/src/robot/src/sensors/motor/motor.h": "dfe8eb5bda5112272c3e8f5541ab6ac3032aee863866bb56d2bd2f9880257402",
+      "code/sim/robot/config/robot.json": "68585055fc7a7a799446dc75fbc1495adb0437196de2f9b672435221a3cb632d"
+    }
+  },
+  "hill": {
+    "source_commit": "f539afc22f9f5a569763d0ea13238de9c3167c40",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "frames": 54,
+    "frame_interval_s": 1,
+    "playback_multiplier": 8,
+    "final_hold_ms": 2000,
+    "telemetry_interval_s": 0.1,
+    "result": {
+      "autonomous_seconds": 51.2,
+      "completed_circuit": true,
+      "under_60_seconds": true,
+      "checkpoints": [
+        {
+          "name": "east",
+          "autonomous_s": 12.3,
+          "position": [
+            1.3009147755002914,
+            -0.5147316549905847,
+            -2.1738623756983877e-05
+          ]
+        },
+        {
+          "name": "north",
+          "autonomous_s": 20.2,
+          "position": [
+            1.6003510331152913,
+            0.3622868396670393,
+            -2.1351452093254508e-05
+          ]
+        },
+        {
+          "name": "west",
+          "autonomous_s": 36.9,
+          "position": [
+            -1.3053069385854434,
+            0.4045359488390816,
+            0.02404047386605586
+          ]
+        },
+        {
+          "name": "return",
+          "autonomous_s": 51.2,
+          "position": [
+            -1.0964920216997367,
+            -0.41325843292131814,
+            -2.1645164707914666e-05
+          ]
+        }
+      ],
+      "hill_checkpoints": [
+        {
+          "name": "blue_ascent",
+          "autonomous_s": 25.400000000000002,
+          "position": [
+            1.0484314118728282,
+            0.63338618461039,
+            0.08187268390722094
+          ]
+        },
+        {
+          "name": "platform",
+          "autonomous_s": 28.5,
+          "position": [
+            0.44280019571129825,
+            0.517317383140951,
+            0.21650553471593825
+          ]
+        },
+        {
+          "name": "red_descent",
+          "autonomous_s": 33.0,
+          "position": [
+            -0.47973942077688336,
+            0.6020652596970788,
+            0.2110993975921687
+          ]
+        },
+        {
+          "name": "west_floor",
+          "autonomous_s": 37.6,
+          "position": [
+            -1.4139048590653323,
+            0.39297590153498796,
+            0.0008870452919799432
+          ]
+        }
+      ],
+      "passed_ordered_floor_checkpoints": true,
+      "passed_hill_crossing": true,
+      "max_robot_origin_z_m": 0.21650553471593825,
+      "final": {
+        "time_s": 52.2,
+        "position": [
+          -1.0964920216997367,
+          -0.41325843292131814,
+          -2.1645164707914666e-05
+        ],
+        "attitude": [
+          -5.571180437993895e-07,
+          -0.002116967268228743,
+          0.023054510782392
+        ],
+        "status": "FINDING_WALL",
+        "distance": {
+          "front_bottom": {
+            "status": "NoWallDetected"
+          },
+          "front_top": {
+            "status": "NoWallDetected"
+          },
+          "front_right": 251,
+          "back_right": 248
+        },
+        "requested_rpm": [
+          60,
+          48
+        ],
+        "actual_rpm": [
+          60.60502936029063,
+          48.920857852204215
+        ],
+        "duty": [
+          0.299120235,
+          0.189638319
+        ],
+        "brake": [
+          false,
+          false
+        ]
+      }
+    },
+    "source_sha256": {
+      "code/sim/robot/firmware/build.py": "9a06176b46dd6f310489370535f0054eefb115350fdc117e84b31179718e27b4",
+      "code/src/robot/src/states/autonomous_wall_follow.h": "fbb313c86ad475ac1184da70263c637d7df0155f03beaa79e0ac40b319c90997",
+      "code/src/robot/src/states/autonomous_wall_follow.cpp": "adf66b49025b5c7e1733848f598586cde54f401aa4b94bf180bb7ec60aa40202",
+      "code/src/robot/src/sensors/motor/motor.h": "dfe8eb5bda5112272c3e8f5541ab6ac3032aee863866bb56d2bd2f9880257402",
+      "code/sim/robot/config/robot.json": "68585055fc7a7a799446dc75fbc1495adb0437196de2f9b672435221a3cb632d"
+    }
+  }
+}

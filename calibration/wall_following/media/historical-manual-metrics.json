@@ -1,0 +1,37 @@
+{
+  "manual_baseline": {
+    "startup_peak": 58.57495958033736,
+    "reversal_min": -48.515720816641874,
+    "cruise_rmse": 2.3630708034531294,
+    "cruise_min": 22.800286458505862,
+    "settled_rmse": 11.394017839966022
+  },
+  "manual_boost20": {
+    "startup_peak": 31.257147271540738,
+    "reversal_min": -24.117206027580806,
+    "cruise_rmse": 0.8415909582285542,
+    "cruise_min": 27.752890167629005,
+    "settled_rmse": 9.85021840533774
+  },
+  "manual_gentle": {
+    "startup_peak": 29.89548655759715,
+    "reversal_min": -28.690605821547745,
+    "cruise_rmse": 0.27091422099179685,
+    "cruise_min": 29.130185327865345,
+    "settled_rmse": 8.842090958860142
+  },
+  "manual_moderate": {
+    "startup_peak": 31.257147271540738,
+    "reversal_min": -26.240876972433103,
+    "cruise_rmse": 0.40821871046284397,
+    "cruise_min": 27.876495666511804,
+    "settled_rmse": 8.701428690040483
+  },
+  "manual_responsive": {
+    "startup_peak": 30.502770996663134,
+    "reversal_min": -29.641779762591867,
+    "cruise_rmse": 0.26604158850341153,
+    "cruise_min": 29.218329230005363,
+    "settled_rmse": 9.116302460006988
+  }
+}

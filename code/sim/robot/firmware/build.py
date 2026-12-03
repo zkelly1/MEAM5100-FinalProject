@@ -44,7 +44,7 @@ def build():
         compiler = [executable]
     platform_flags = (['-shared', '-static'] if os.name == 'nt' else
                       ['-fPIC', '-dynamiclib' if sys.platform == 'darwin' else '-shared'])
-    flags = ['-std=c++17', '-O2', *platform_flags,
+    flags = ['-std=c++17', '-O2', '-DTEAM12_HILL_WALL_CALIBRATION=1', *platform_flags,
              '-I'+str(ROOT/'include'), '-I'+str(ROBOT), '-I'+str(include), '-x', 'c++']
     dependencies = sorted(set(sources + list(ROBOT.rglob('*.h')) + list((ROOT/'include').glob('*.h')) + list(include.rglob('*.h')) + list(include.rglob('*.hpp'))))
     fingerprint = hashlib.sha256(json.dumps([sys.platform, *compiler, *flags]).encode())

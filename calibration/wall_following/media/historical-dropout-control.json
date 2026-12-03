@@ -1,0 +1,30 @@
+{
+  "baseline": {
+    "valid_requested": [
+      30,
+      30
+    ],
+    "injected_dropout_requested": [
+      0,
+      0
+    ],
+    "zero_stamina_requested": [
+      0,
+      0
+    ]
+  },
+  "hold_invalid": {
+    "valid_requested": [
+      30,
+      30
+    ],
+    "injected_dropout_requested": [
+      30,
+      30
+    ],
+    "zero_stamina_requested": [
+      0,
+      0
+    ]
+  }
+}

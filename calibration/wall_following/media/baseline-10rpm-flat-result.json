@@ -1,0 +1,81 @@
+{
+  "autonomous_seconds": 300.0,
+  "checkpoints": [
+    {
+      "name": "east",
+      "autonomous_s": 71.3,
+      "position": [
+        1.3016686331018024,
+        -0.5131027269530845,
+        -2.1793610928355633e-05
+      ]
+    },
+    {
+      "name": "north",
+      "autonomous_s": 108.4,
+      "position": [
+        1.6059100765463719,
+        0.35148767685082405,
+        -2.1916853782014134e-05
+      ]
+    },
+    {
+      "name": "west",
+      "autonomous_s": 198.9,
+      "position": [
+        -1.3010290737042591,
+        0.5744661305485167,
+        -2.161755597474002e-05
+      ]
+    },
+    {
+      "name": "return",
+      "autonomous_s": 255.0,
+      "position": [
+        -1.0992968381507469,
+        -0.5756166185482814,
+        -2.172697232789844e-05
+      ]
+    }
+  ],
+  "hill_checkpoints": [],
+  "passed_ordered_floor_checkpoints": true,
+  "passed_hill_crossing": false,
+  "max_robot_origin_z_m": 0.0009607600000000049,
+  "final": {
+    "time_s": 301.0,
+    "position": [
+      0.49601173969946183,
+      -0.5968855853793923,
+      -2.1727050543485227e-05
+    ],
+    "attitude": [
+      1.8320657724334538e-06,
+      -0.002111817333505643,
+      -0.03230562112671823
+    ],
+    "status": "FOLLOWING",
+    "distance": {
+      "front_bottom": 1199,
+      "front_top": 1199,
+      "front_right": 62,
+      "back_right": 67
+    },
+    "requested_rpm": [
+      8,
+      10
+    ],
+    "actual_rpm": [
+      7.743135279632567,
+      10.501750383673185
+    ],
+    "duty": [
+      0.009775171,
+      0.069403715
+    ],
+    "brake": [
+      false,
+      false
+    ]
+  }
+}

@@ -159,6 +159,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                      const DistanceReading &distance,
                      const bool calledAsSubstate)
 {
+    const auto &frontRange = WALL_FOLLOWING_USE_UPPER_FRONT ? distance.frontTop : distance.frontBottom;
     // Initialize the motor as stopped for safety.
     MotorInput motorInput{};
     motorInput.valid = true;
@@ -178,7 +179,8 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     }
 
     // Only run the behavior when its required sensor readings are ready.
-    if (distance.frontBottom.valid && distance.frontRight.valid &&
+    // The lower beam intersects the ramp; the upper beam measures wall clearance.
+    if (frontRange.valid && distance.frontRight.valid &&
         position.front.valid && (!ROBOT_TOPHAT_IS_CONNECTED || stamina.valid)) {
 
         // Handle the substate accordingly.
@@ -192,7 +194,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 // First, let's check the front.
                 // If it's blocked, let's switch to the path
                 // blocked state. Only a detected wall within the threshold blocks us.
-                if(wallDetected(distance.frontBottom, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
+                if(wallDetected(frontRange, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
                     wallFollowStatus = WallFollowStatus::PATH_BLOCKED;
                     motorInput.leftRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.second;
@@ -232,7 +234,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 motorInput.rightRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.second;
 
                 // If the front is still blocked, keep turning.
-                if (wallDetected(distance.frontBottom, WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM)) {
+                if (wallDetected(frontRange, WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM)) {
                     break;
                 }
 
@@ -284,7 +286,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                 constexpr uint16_t SIDE_DISTANCE_DELTA_MM = 30;
 
                 // If our path becomes blocked, we need to go into the path blocked state
-                if(wallDetected(distance.frontBottom, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
+                if(wallDetected(frontRange, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
                     wallFollowStatus = WallFollowStatus::PATH_BLOCKED;
                     motorInput.leftRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.first;
                     motorInput.rightRpm = WALL_FOLLOWING_PATH_BLOCKED_SPEED.second;

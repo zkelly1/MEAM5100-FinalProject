@@ -29,7 +29,7 @@ def main():
                'initial_cube_local_m':[.095,.009,.0254], 'scoop_degrees':0,
                'corridor_width_m':.02, 'corridor_center_y_m':.55,
                'trial_timeout_s':45, 'variants':{}, 'summary':{}}
-    report = ROOT/'calibration/robotClearance/media/cube-approach-trials.json'
+    report = ROOT/'calibration/robot_clearance/media/cube-approach-trials.json'
     try:
         subprocess.run([sys.executable, str(ROOT/'code/sim/world/generate_map_obstacles.py')], env=env, check=True)
         for rpm in args.rpms:

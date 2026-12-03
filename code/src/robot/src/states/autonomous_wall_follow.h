@@ -3,11 +3,25 @@
 #include <cstdint>
 #include <utility>
 
-// Motor speeds in RPM: first is left, second is right.
+// Simulation hill profile; hardware retains its wired lower-sensor calibration.
+// Enable on hardware only after implementing/calibrating the upper front sensor.
+// See calibration/wall_following/README.md. Speeds are left/right RPM.
+#ifndef TEAM12_HILL_WALL_CALIBRATION
+#define TEAM12_HILL_WALL_CALIBRATION 0
+#endif
+#if TEAM12_HILL_WALL_CALIBRATION
+constexpr bool WALL_FOLLOWING_USE_UPPER_FRONT = true;
+constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{60.0f, 60.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{48.0f, 60.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{60.0f, 48.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-40.0f, 40.0f};
+#else
+constexpr bool WALL_FOLLOWING_USE_UPPER_FRONT = false;
 constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{10.0f, 10.0f};
 constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{8.0f, 10.0f};
 constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{10.0f, 8.0f};
 constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-20.0f, 20.0f};
+#endif
 constexpr std::pair<float, float> WALL_FOLLOWING_STOP_SPEED{0.0f, 0.0f};
 
 // Starting thresholds in millimeters; tune these on the robot.

@@ -1,0 +1,43 @@
+[
+  {
+    "name": "baseline",
+    "speed": 10,
+    "ratio": 0.8,
+    "turn": 20
+  },
+  {
+    "name": "fast60"
+  },
+  {
+    "name": "fast80",
+    "speed": 80,
+    "turn": 50
+  },
+  {
+    "name": "low40-60",
+    "front": 40,
+    "clear": 80
+  },
+  {
+    "name": "low40-80",
+    "speed": 80,
+    "turn": 50,
+    "front": 40,
+    "clear": 80
+  },
+  {
+    "name": "low20-60",
+    "front": 20,
+    "clear": 40
+  },
+  {
+    "name": "top60",
+    "upper": 1
+  },
+  {
+    "name": "top80",
+    "speed": 80,
+    "turn": 50,
+    "upper": 1
+  }
+]

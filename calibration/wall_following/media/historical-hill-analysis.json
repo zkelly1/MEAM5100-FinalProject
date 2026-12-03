@@ -1,0 +1,125 @@
+{
+  "result": {
+    "passed_lap_with_hill": false,
+    "simulation_seconds": 601.0020000000001,
+    "autonomous_seconds": 600.0020000000001,
+    "first_perimeter_lap_seconds": 97.302,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 23.202,
+        "position": [
+          1.3105850793387135,
+          -0.4934893457551819,
+          -2.3317643784950826e-05
+        ]
+      },
+      {
+        "name": "north",
+        "t": 35.102000000000004,
+        "position": [
+          1.5640474145484324,
+          0.3562796281985068,
+          -2.4603034909684296e-05
+        ]
+      },
+      {
+        "name": "west",
+        "t": 79.502,
+        "position": [
+          -1.3054358301458886,
+          0.010368299587146985,
+          -2.47010776015244e-05
+        ]
+      },
+      {
+        "name": "return_to_start",
+        "t": 97.302,
+        "position": [
+          -1.09912218409719,
+          -0.4797572286700675,
+          -2.3158574350062855e-05
+        ]
+      }
+    ],
+    "hill_checkpoints": [],
+    "max_robot_origin_z_m": -1.7165065066604424e-05,
+    "distance_travelled_m": 56.38613679368111,
+    "status_sample_counts": {
+      "FOLLOWING": 3648,
+      "PATH_BLOCKED": 555,
+      "FINDING_WALL": 1798
+    },
+    "final": {
+      "t": 601.0020000000001,
+      "position": [
+        0.6635507859599603,
+        -0.4660024021333607,
+        -2.3273151655053836e-05
+      ],
+      "rpy": [
+        -2.0827150548513746e-06,
+        -0.002007070947054087,
+        -0.005204189283054682
+      ],
+      "distance": {
+        "front": 1029,
+        "right": 196
+      },
+      "state": 2,
+      "status": "FOLLOWING",
+      "duty": [
+        0.139784946,
+        0.139784946
+      ],
+      "rpm": [
+        29.960645632915945,
+        29.93984417264868
+      ]
+    }
+  },
+  "bounds_m": [
+    [
+      -1.6346160056986256,
+      1.7203295462019756
+    ],
+    [
+      -0.603314785229636,
+      0.4771519294786873
+    ],
+    [
+      -2.962103452965048e-05,
+      -1.7165065066604424e-05
+    ]
+  ],
+  "last_minute_bounds_m": [
+    [
+      -1.6339881815206811,
+      0.9704894044407696
+    ],
+    [
+      -0.5675124564472974,
+      0.06553406505376565
+    ],
+    [
+      -2.782918867864914e-05,
+      -1.7947011104829658e-05
+    ]
+  ],
+  "continuously_within_5cm_of_final_position_since_s": 600.5020000000001,
+  "status_fraction": {
+    "FOLLOWING": 0.6078986835527412,
+    "PATH_BLOCKED": 0.0924845859023496,
+    "FINDING_WALL": 0.29961673054490917
+  },
+  "transitions": {
+    "FOLLOWING -> PATH_BLOCKED": 26,
+    "PATH_BLOCKED -> FOLLOWING": 22,
+    "FOLLOWING -> FINDING_WALL": 45,
+    "FINDING_WALL -> PATH_BLOCKED": 21,
+    "PATH_BLOCKED -> FINDING_WALL": 25,
+    "FINDING_WALL -> FOLLOWING": 49
+  },
+  "samples": 6011,
+  "platform_samples": 0
+}

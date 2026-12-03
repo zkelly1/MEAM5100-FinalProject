@@ -1,0 +1,110 @@
+[
+  {
+    "variant": "baseline",
+    "map": "full_game_map",
+    "seconds": 240.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 197,
+    "tracking_rmse_rpm": 18.269,
+    "peak_speed_p99_rpm": 85.169,
+    "lower_floor_loop_s": null,
+    "max_z_m": 0.00015476530655918197
+  },
+  {
+    "variant": "baseline",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 27,
+    "tracking_rmse_rpm": 7.136,
+    "peak_speed_p99_rpm": 44.445,
+    "lower_floor_loop_s": 101.54,
+    "max_z_m": -1.5389236099394576e-05
+  },
+  {
+    "variant": "coast",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 47,
+    "tracking_rmse_rpm": 12.059,
+    "peak_speed_p99_rpm": 52.88,
+    "lower_floor_loop_s": 91.81400000000001,
+    "max_z_m": 4.4804719530694426e-05
+  },
+  {
+    "variant": "coast_pi",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 47,
+    "tracking_rmse_rpm": 12.065,
+    "peak_speed_p99_rpm": 52.879,
+    "lower_floor_loop_s": 91.834,
+    "max_z_m": 4.4544809654226136e-05
+  },
+  {
+    "variant": "hold_coast",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 47,
+    "tracking_rmse_rpm": 12.059,
+    "peak_speed_p99_rpm": 52.88,
+    "lower_floor_loop_s": 91.81400000000001,
+    "max_z_m": 4.4804719530694426e-05
+  },
+  {
+    "variant": "hold_invalid",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 27,
+    "tracking_rmse_rpm": 7.136,
+    "peak_speed_p99_rpm": 44.445,
+    "lower_floor_loop_s": 101.54,
+    "max_z_m": -1.5389236099394576e-05
+  },
+  {
+    "variant": "lower_boost",
+    "map": "full_game_map",
+    "seconds": 240.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 124,
+    "tracking_rmse_rpm": 15.303,
+    "peak_speed_p99_rpm": 49.296,
+    "lower_floor_loop_s": null,
+    "max_z_m": 3.929344551308056e-05
+  },
+  {
+    "variant": "lower_boost",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 25,
+    "tracking_rmse_rpm": 10.254,
+    "peak_speed_p99_rpm": 40.4,
+    "lower_floor_loop_s": null,
+    "max_z_m": -1.1887645884237075e-05
+  },
+  {
+    "variant": "no_boost",
+    "map": "wall_following_map",
+    "seconds": 120.0,
+    "invalid_ticks": 0,
+    "zero_target_ticks": 0,
+    "state_changes": 39,
+    "tracking_rmse_rpm": 11.62,
+    "peak_speed_p99_rpm": 38.775,
+    "lower_floor_loop_s": null,
+    "max_z_m": 0.0026948458660333297
+  }
+]

@@ -1,0 +1,107 @@
+{
+  "result": {
+    "passed_lap_with_hill": false,
+    "simulation_seconds": 601.0020000000001,
+    "autonomous_seconds": 600.0020000000001,
+    "first_perimeter_lap_seconds": null,
+    "checkpoints": [
+      {
+        "name": "east",
+        "t": 89.302,
+        "position": [
+          1.3004507570138022,
+          -0.2556042267618752,
+          -2.3296541498588064e-05
+        ]
+      },
+      {
+        "name": "north",
+        "t": 104.302,
+        "position": [
+          1.582769418355751,
+          0.3545346350661469,
+          -2.331471982387756e-05
+        ]
+      }
+    ],
+    "hill_checkpoints": [],
+    "max_robot_origin_z_m": -1.86603297522292e-07,
+    "distance_travelled_m": 32.2103058272816,
+    "status_sample_counts": {
+      "FOLLOWING": 1677,
+      "FINDING_WALL": 741,
+      "PATH_BLOCKED": 3583
+    },
+    "final": {
+      "t": 601.0020000000001,
+      "position": [
+        0.3511995404231997,
+        0.061383532991069745,
+        -1.646595009401064e-05
+      ],
+      "rpy": [
+        -4.572535514719895e-05,
+        -0.0023979836824946196,
+        2.6042476234308523
+      ],
+      "distance": {
+        "front": 175,
+        "right": 103
+      },
+      "state": 2,
+      "status": "PATH_BLOCKED",
+      "duty": [
+        -0.109481916,
+        0.289345064
+      ],
+      "rpm": [
+        -19.114840568057907,
+        -3.9210150429629618
+      ]
+    }
+  },
+  "bounds_m": [
+    [
+      -1.6341679124597583,
+      1.7247586314951038
+    ],
+    [
+      -0.6594187747818591,
+      0.46315950667681866
+    ],
+    [
+      -2.9689568408500233e-05,
+      -1.86603297522292e-07
+    ]
+  ],
+  "last_minute_bounds_m": [
+    [
+      0.33392470832282073,
+      0.37127642710105163
+    ],
+    [
+      0.05177751908696337,
+      0.07389092344848243
+    ],
+    [
+      -2.450907761819554e-05,
+      -1.019669886991037e-05
+    ]
+  ],
+  "continuously_within_5cm_of_final_position_since_s": 170.002,
+  "status_fraction": {
+    "FOLLOWING": 0.2794534244292618,
+    "FINDING_WALL": 0.12347942009665056,
+    "PATH_BLOCKED": 0.5970671554740876
+  },
+  "transitions": {
+    "FOLLOWING -> FINDING_WALL": 18,
+    "FINDING_WALL -> PATH_BLOCKED": 13,
+    "PATH_BLOCKED -> FINDING_WALL": 10,
+    "PATH_BLOCKED -> FOLLOWING": 235,
+    "FINDING_WALL -> FOLLOWING": 15,
+    "FOLLOWING -> PATH_BLOCKED": 233
+  },
+  "samples": 6011,
+  "platform_samples": 0
+}
