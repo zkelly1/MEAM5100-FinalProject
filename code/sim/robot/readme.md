@@ -463,3 +463,263 @@ does. The world overlay clears when navigation stops or has no valid path.
 The Webots navigation overlay shows a teal ribbon and destination dot after Apply State.
 It follows ramp/platform height and adds no collision geometry. Returning to Manual
 or clearing the active route removes the overlay.
+
+## Ramp-entry exclusion experiment (December 3)
+
+Pulled base commit `96a14c9` and ran 48 full-physics Webots trials using the real
+firmware, PI controller and CAD collision geometry. Each map variant used 12
+cases: both ramps, start x = ±1.60 m, start y = -0.20/0.10/0.40 m, heading toward
+the field center, and goals at x = ±0.85 m (incline) or ±0.20 m (platform),
+y = 0.51 m. Arms remained at 90 degrees. Each case had a 100 simulated-second
+limit including one second of settling. The robot and firmware were reset
+between cases. Other dynamic field objects were not reset between cases.
+
+| Extra entry exclusion | Arrived | Timed out following path | No path |
+| --- | ---: | ---: | ---: |
+| Original map | 0 | 12 | 0 |
+| 5 cm | 5 | 7 | 0 |
+| 7.5 cm | 5 | 3 | 4 |
+| 10 cm | 6 | 2 | 4 |
+
+The experimental rectangles extend the first 35 cm of each inner ramp rail's
+projected footprint toward the entrance and into the ramp, followed by the usual
+107 mm robot clearance inflation. The 5 cm margin helped five platform cases,
+but no incline cases. Wider margins helped some incline cases but rejected both
+goals from each y = 0.40 m start. Rejection is not a successful climb.
+Most baseline failures stopped at the ramp foot, near x = ±1.41 m.
+This supports entry alignment as a contributor, but does not establish a reliable
+fix or isolate the contact responsible. A useful next experiment is an explicit
+flat-ground alignment waypoint and heading requirement before entering the ramp.
+
+The production map is restored unchanged. Exclusions remain opt-in because none
+of the tested margins reliably solved the problem. These are deterministic
+scenario comparisons, not independent random samples or hardware validation.
+Webots reported contact truncation warnings (only the deepest 10 contacts used)
+during these runs; collision physics remains an approximation. Per-trial results
+are in `tests/results/ramp_trials_2026-12-03.json`; full logs remain locally under
+`firmware/build/ramp-trials/`.
+
+Reproduce a variant (close the trial process before changing the generated map):
+
+```sh
+TEAM12_RAMP_ENTRY_EXCLUSION_M=.05 python3 code/sim/world/generate_map_obstacles.py
+python3 code/sim/robot/tests/run_ramp_trials.py --label exclusion-05 --webots /path/to/webots
+# Restore the normal firmware and dashboard map after experiments:
+python3 code/sim/world/generate_map_obstacles.py
+```
+
+The trial runner creates a separate world/controller under ignored build output;
+it does not modify the competition world. `--timeout` sets the simulated time
+limit and `--scoop` allows separate arm-pose diagnostics (not part of these 48
+trials). Rebuild/restart any existing simulator after restoring its map.
+
+Validation: all 10 navigation tests and 9 obstacle-map tests passed. The full
+76-test suite reports eight failing wall-follow/stamina assertions in unchanged
+firmware behavior; the localhost HTTP test passes when run outside the sandbox.
+The firmware map header and dashboard grid match the pulled revision after
+restoration. No autonomous navigation or motor-control source was changed.
+
+## Navigation-speed follow-up (December 3)
+
+Ran another 48 physics trials with the same 12 scenarios, 100-second limit,
+90-degree arm commands, and reset protocol. Only `NAV_FORWARD_SPEED_RPM` changed;
+turn-speed limit (24 RPM), heading gain, motor controller, and physics stayed fixed.
+These RPM values are the forward-speed setting, not a constant measured wheel
+speed: navigation reduces forward motion with heading error and adds steering.
+
+| Forward setting | Entry exclusion | Arrived | Timed out | No path |
+| --- | --- | ---: | ---: | ---: |
+| 30 RPM (earlier baseline) | None | 0 | 12 | 0 |
+| 45 RPM | None | 1 | 11 | 0 |
+| 60 RPM | None | 2 | 10 | 0 |
+| 90 RPM | None | 0 | 12 | 0 |
+| 30 RPM (earlier comparison) | 5 cm | 5 | 7 | 0 |
+| 60 RPM | 5 cm | 5 | 7 | 0 |
+
+Higher speed alone gave small, inconsistent improvements and did not solve the
+stall. Combining 60 RPM with the exclusion did not improve the total arrival
+count over the exclusion at 30 RPM. This does not establish an optimal speed;
+it tests only the listed settings with unchanged steering gains. Production
+speed remains 30 RPM and the original map is restored. Detailed results are in
+`tests/results/ramp_speed_trials_2026-12-03.json`. The collision warnings and
+physics limitations described above also apply here.
+
+The runner now captures the navigation header in each run's settings and supports
+a temporary speed override, restored on exit (including ordinary exceptions):
+
+```sh
+python3 code/sim/robot/tests/run_ramp_trials.py --label speed-60 --forward-rpm 60 --webots /path/to/webots
+```
+
+Run trials serially: the override temporarily changes the shared firmware header,
+so do not rebuild another firmware instance during a trial. The 10 navigation
+and 9 obstacle-map regression tests pass after restoration.
+
+## Back-receiver reverse-navigation experiment (December 3)
+
+Ran 24 additional trials on the original map, without entry exclusions or stuck
+recovery, at the best previously tested speed-only setting (60 RPM). Planning,
+waypoint advancement, and arrival used the back Vive receiver. Steering compared
+the target heading with body heading + 180 degrees. Wheel commands were
+`left = -forward - turn`, `right = -forward + turn`, preserving the angular
+correction while reversing translation. All other control parameters stayed fixed.
+A compiled-firmware check confirmed -60/-60 RPM for a straight rearward target
+and zero output/arrival when the back receiver entered the goal cell.
+
+| Mode at 60 RPM, original map | Arrived | Timed out | No path |
+| --- | ---: | ---: | ---: |
+| Forward, earlier comparison | 2 | 10 | 0 |
+| Reverse, initially rear facing into field | 1 | 11 | 0 |
+| Reverse, original body orientation | 0 | 12 | 0 |
+
+Each row uses the same twelve start/goal combinations described above. The first
+reverse row flips starting body yaw by 180 degrees so the rear initially faces
+toward the field center; the second keeps the original body orientation and lets
+the controller turn. Reference-receiver positions therefore differ between the
+orientation variants even at identical chassis positions. Both use the same
+100-second time limit and 90-degree servo commands. This is a ramp-approach
+scenario suite, not a whole-map random coverage test. The earlier reset protocol
+and collision-model limitations apply. Reverse navigation did not improve arrival
+counts in these cases. Production navigation is restored to forward/front-sensor
+operation at 30 RPM, with the original map. Stuck recovery was not part of this
+experiment. The 10 navigation and 9 map regression tests pass after restoration.
+
+Results: `tests/results/ramp_reverse_trials_2026-12-03.json`.
+Reproduce the rear-first variant using:
+
+```sh
+python3 code/sim/robot/tests/run_ramp_trials.py --label reverse-60-rear-first --forward-rpm 60 --reverse --rear-first-start --webots /path/to/webots
+```
+
+Omit `--rear-first-start` for the original starting orientation. The runner
+restores both navigation source and speed header on exit; run experiments
+serially and do not build other firmware instances while overrides are active.
+
+## Navigation stuck recovery experiment (December 3; subsequently reverted)
+
+The tested navigation variant reported `Stuck` and used the wall-following thresholds and recovery
+commands from `autonomous_wall_follow.h`: one second of the same commanded
+movement, less than 30 Vive units of forward displacement or less than 10 degrees
+of turn progress. A stalled left curve backs at -10/-20 RPM; straight/right
+curves back at -20/-10 RPM. A jammed in-place turn reverses its last wheel commands.
+Stops, reverse driving and one-wheel pivots do not start a stuck observation.
+Movement-category changes and missing required readings reset the observation.
+
+Recovery uses three seconds of commanded motion, paused when navigation cannot
+move because of position/heading or stamina validity. Unlike wall following's
+unconditional timer exit, navigation also requires measured recovery displacement
+(or heading change for a turning recovery) before declaring it unstuck. It then
+stops, discards the old path, preserves the goal and replans from the current front
+Vive receiver. A new goal or mode re-entry clears recovery. No rear clearance
+sensor, recovery timeout, retry limit or blocked-start escape planner was added;
+a robot that cannot move during recovery remains in `Stuck`.
+
+Ran the same 12 physical scenarios for five configurations (60 new trials), using
+the same 100-second limit, initial orientations and 90-degree arm poses:
+
+| Speed / extra entry exclusion | Earlier arrivals without recovery | Arrivals with recovery | No path | Timeout |
+| --- | ---: | ---: | ---: | ---: |
+| 30 RPM / none | 0 | 3 | 7 | 2 |
+| 30 RPM / 5 cm | 5 | 5 | 4 | 3 |
+| 30 RPM / 10 cm | 6 | 4 | 8 | 0 |
+| 60 RPM / none | 2 | 4 | 5 | 3 |
+| 60 RPM / 5 cm | 5 | 4 | 6 | 2 |
+
+Timeout includes either still following/retrying or still stuck. Successful
+recovery does not guarantee a new route: backing into a clearance-blocked cell
+causes the existing planner to return `NoPathFound`. The 10 cm map also retains
+its four initially invalid starts. The results support some benefit on the
+original map, but do not establish a reliable climb strategy; recovery can also
+interrupt otherwise successful routes. The recovery variant was subsequently reverted at the user’s request. Production
+navigation matches the pulled revision: front-receiver forward navigation at
+30 RPM, the original map, and no stuck-recovery/replanning substate.
+Detailed trials and observed recovery counts are saved in
+`tests/results/ramp_recovery_trials_2026-12-03.json`. The same deterministic-scenario
+and collision-model limitations noted above apply.
+
+Regression coverage checks the selected backup/turn response, mirrored curve
+recovery, lack of false recovery completion without movement, pausing on stamina
+or position loss, goal replacement, and replanning from the new position to the
+original destination.
+
+Validation: all 15 navigation tests pass, including five new recovery tests.
+The 81-test full suite still reports the same eight wall-follow/stamina assertion
+failures observed before this change; no additional full-suite failures appeared.
+
+The five recovery-only regression tests were also removed with the revert.
+Trial results above are retained as experiment history, not current behavior.
+
+## Narrow ramp lanes (December 3)
+
+Tested 204 cases while changing only the allowed ramp/entry cells. Navigation
+remained the original front-receiver, forward-driving controller at 30 RPM,
+without stuck recovery. Servo commands remained 90 degrees. A corridor selects
+cell centers within a lateral band on both inclines and a short approach, and
+ends at the platform edges (world x = ±0.4572 m). Original obstacle padding is
+preserved everywhere, and **no extra exclusions are added on the flat platform**.
+Widths describe allowable receiver-target positions, not the physical robot width.
+The 2 cm band selects one grid row, whose tiles span about 21.8 mm laterally.
+
+Initial 12-case suite, with ramp/platform goals on the selected lane or y = .51 m:
+
+| Band width | Band center y | Entry extent abs(x) | Arrivals | No path | Timeout |
+| --- | --- | --- | ---: | ---: | ---: |
+| 2 cm | .51 m | 1.50 m | 8 | 0 | 4 |
+| 6 cm | .51 m | 1.50 m | 5 | 0 | 7 |
+| 10 cm | .51 m | 1.50 m | 6 | 0 | 6 |
+| 2 cm | .53 m | 1.50 m | 10 | 0 | 2 |
+| 2 cm | .55 m | 1.50 m | 12 | 0 | 0 |
+| 2 cm | .55 m | 1.58 m | 8 | 4 | 0 |
+
+The first three width cases were each repeated with an entry extent of 1.54 m.
+Grid quantization makes 1.50 m and 1.54 m identical maps; all repeated counts
+matched. These are repeatability checks, not three additional distinct layouts.
+The 1.58 m extent changes the grid and pushes alignment one column farther back,
+but excludes four starting poses from the original suite.
+
+Expanded validation used chassis starts x = ±1.62 m, y = -.40/-.10/.20/.45/.51/.60 m,
+both ramps and destinations at either incline x = ±.85 m, y = .55 m or platform
+x = ±.20 m. Each validation set contains 24 cases and retains the 100-second limit.
+
+| Entry extent | Heading offset | Platform goal y | Arrivals | No path | Timeout |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1.50 m | +15 degrees | .60 m | 20 | 0 | 4 |
+| 1.50 m | -15 degrees | .40 m | 10 | 0 | 14 |
+| 1.58 m | +15 degrees | .60 m | 24 | 0 | 0 |
+| 1.58 m | -15 degrees | .40 m | 12 | 0 | 12 |
+
+Both heading and platform destination differ between these validation sets, so
+the difference cannot be attributed to heading alone. In the last set all twelve
+incline goals succeeded and all twelve platform goals timed out. Several failed
+platform runs climbed partway before drifting into the rail. The .55 m lane is
+strong on the original scenarios, but the expanded suite does **not** establish
+reliable navigation to every open platform location. A static grid specifies
+waypoints; it does not guarantee that the physical chassis stays inside its lane.
+
+The original production map remains in place; the corridor is saved as an opt-in
+experiment. Inspect its exact valid/invalid cells in the generated dashboard map
+when enabled. The original navigation code, speed, and platform obstacles are
+unchanged. To reproduce the 12/12 original-suite candidate:
+
+```sh
+TEAM12_RAMP_CORRIDOR_WIDTH_M=.02 TEAM12_RAMP_CORRIDOR_CENTER_Y_M=.55 TEAM12_RAMP_CORRIDOR_ENTRY_X_M=1.50 python3 code/sim/world/generate_map_obstacles.py
+python3 code/sim/robot/tests/run_ramp_trials.py --label corridor-center-0.55 --ramp-y .55 --webots /path/to/webots
+# Restore the original map (with no corridor environment overrides):
+python3 code/sim/world/generate_map_obstacles.py
+```
+
+For the extended validation, add `--start-x 1.62 --start-ys -.4 -.1 .2 .45 .51 .6`
+and either `--yaw-offset 15 --platform-y .60` or
+`--yaw-offset -15 --platform-y .40`. Set the entry extent to 1.58 for the longer
+approach. Ramp goals must lie on the narrow lane; other incline cells are invalid.
+The .55 m lane corresponds to row 60, raw Vive Y 7000–7099 (target center 7050).
+
+Detailed settings and outcomes: `tests/results/ramp_corridor_trials_2026-12-03.json`.
+These are deterministic scenario tests using approximate collision physics, not
+independent random samples or hardware guarantees. Original contact truncation
+warnings and reset limitations remain applicable. A new map regression verifies
+that corridor exclusions preserve all original obstacles and leave the platform
+unchanged.
+
+The structured clearance calibration report and illustration media are in
+[calibration/robotClearance](../../../calibration/robotClearance/README.md).

@@ -8,6 +8,7 @@ upright cylinders use circle/rectangle intersection. Terrain stays traversable.
 import itertools
 import json
 import math
+import os
 from pathlib import Path
 import re
 
@@ -147,6 +148,24 @@ def make_map(world_text, padding=OBSTACLE_PADDING_M):
     if not math.isfinite(padding) or padding < 0:
         raise ValueError('Obstacle padding must be finite and nonnegative')
     shapes = footprints(world_text)
+    # Opt-in experiment: extend the inner ramp rail's exclusion toward the
+    # entrance and into the ramp, encouraging alignment before climbing.
+    # Zero preserves the production map. Units are physical meters.
+    extra = float(os.environ.get('TEAM12_RAMP_ENTRY_EXCLUSION_M', '0'))
+    if not math.isfinite(extra) or not 0 <= extra <= .15:
+        raise ValueError('Ramp entry exclusion must be between 0 and .15 m')
+    if extra:
+        for name, kind, coordinates in list(shapes):
+            if name in ('RED_INNER_TOP', 'BLUE_INNER_TOP'):
+                x0, y0, x1, y1 = coordinates
+                if name.startswith('RED'):
+                    x1 = min(x1, x0 + .35)
+                    x0 -= extra
+                else:
+                    x0 = max(x0, x1 - .35)
+                    x1 += extra
+                shapes.append((name + '_ENTRY_EXCLUSION', 'box',
+                               (x0, y0, x1, y1 + extra)))
     # Derive the extents from the saved floor, matching the adapter's centered
     # ENU -> 1000..8000 Vive mapping (different scale along each field axis).
     floor = re.search(r'DEF\s+FIELD_FLOOR\s+Solid\s*\{', code_only(world_text))
@@ -157,6 +176,15 @@ def make_map(world_text, padding=OBSTACLE_PADDING_M):
     center_x, center_y, _ = values(node, 'translation', 3)
     minimum, maximum, cell_size = grid_config()
     count = (maximum - minimum) // cell_size + 1
+    corridor_width = float(os.environ.get('TEAM12_RAMP_CORRIDOR_WIDTH_M', '0'))
+    corridor_center = float(os.environ.get('TEAM12_RAMP_CORRIDOR_CENTER_Y_M', '.51'))
+    if not math.isfinite(corridor_center) or not .40 <= corridor_center <= .60:
+        raise ValueError('Ramp corridor center must be between .40 and .60 m')
+    corridor_entry = float(os.environ.get('TEAM12_RAMP_CORRIDOR_ENTRY_X_M', '1.50'))
+    if not math.isfinite(corridor_width) or not 0 <= corridor_width <= .25:
+        raise ValueError('Ramp corridor width must be between 0 and .25 m')
+    if not math.isfinite(corridor_entry) or not 1.4097 <= corridor_entry <= 1.60:
+        raise ValueError('Ramp corridor entry must be between 1.4097 and 1.60 m')
     cells = []
     for y in range(count):
         for x in range(count):
@@ -169,7 +197,13 @@ def make_map(world_text, padding=OBSTACLE_PADDING_M):
             bounds = (px, py, px, py)
             # Work in meters so padding has the same physical size on both axes,
             # even though an X cell is wider than a Y cell in this field.
-            if any(intersects(bounds, shape, padding) for shape in shapes):
+            # Experimental receiver-position corridor, not a physical wall.
+            # Narrow both inclines and a short flat approach, releasing exactly
+            # at the platform edges. Preserve the original physical obstacles.
+            outside_corridor = (corridor_width > 0 and
+                .4572 <= abs(px) <= corridor_entry and py >= .2667 and
+                abs(py - corridor_center) > corridor_width / 2)
+            if outside_corridor or any(intersects(bounds, shape, padding) for shape in shapes):
                 cells.append((x, y))
     return cells, shapes, (minimum, maximum, cell_size, count)
 

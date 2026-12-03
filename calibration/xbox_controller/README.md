@@ -51,7 +51,7 @@ computer; no driver installation or replacement was needed for this test.
 
 ## Button Identification
 
-![Front and rear Xbox controller photos labelled with browser button indices 0–16](images/controller-button-indices.png)
+![Front and rear Xbox controller photos labelled with browser button indices 0–16](media/controller-button-indices.png)
 
 The reference photos show the standard browser button indices.
 Indices 10 and 11 are the stick clicks, not the stick axes. Share has no index
@@ -59,7 +59,7 @@ in the 17-button layout recorded here, and Pair is not a Gamepad input.
 The rear photo reverses left and right from the player's view.
 
 Photos by Kyu3a, Wikimedia Commons, CC BY-SA 4.0; labels added.
-Full credits are in `images/CREDITS.md`.
+Full credits are in `media/CREDITS.md`.
 
 We connected the controller by USB and used the webpage to record the button
 indices. We pressed and released **RT, LT, RB, then LB**, one at a time.

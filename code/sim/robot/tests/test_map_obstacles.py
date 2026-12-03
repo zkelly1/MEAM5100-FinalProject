@@ -3,6 +3,8 @@ import importlib.util
 from pathlib import Path
 import re
 import unittest
+import os
+from unittest.mock import patch
 
 WORLD = Path(__file__).resolve().parents[2] / 'world'
 SPEC = importlib.util.spec_from_file_location('map_obstacles', WORLD / 'generate_map_obstacles.py')
@@ -104,6 +106,27 @@ class MapObstacleTests(unittest.TestCase):
         circle = ('CIRCLE', 'circle', (0, 0, 1))
         self.assertTrue(MAP.intersects((.9, -.1, 1.1, .1), circle))
         self.assertFalse(MAP.intersects((.9, .9, 1.1, 1.1), circle))
+
+    def test_narrow_ramp_corridor_preserves_platform_and_original_obstacles(self):
+        with patch.dict(os.environ, {'TEAM12_RAMP_CORRIDOR_WIDTH_M': '0',
+                                     'TEAM12_RAMP_ENTRY_EXCLUSION_M': '0'}):
+            original = set(MAP.make_map(self.world)[0])
+        with patch.dict(os.environ, {'TEAM12_RAMP_CORRIDOR_WIDTH_M': '.02',
+                                     'TEAM12_RAMP_CORRIDOR_CENTER_Y_M': '.51',
+                                     'TEAM12_RAMP_CORRIDOR_ENTRY_X_M': '1.50',
+                                     'TEAM12_RAMP_ENTRY_EXCLUSION_M': '0'}):
+            narrowed = set(MAP.make_map(self.world)[0])
+        self.assertTrue(original < narrowed)
+        for x, y in narrowed - original:
+            px = -1.8288 + min((x + .5) / 70, 1) * 3.6576
+            py = -.762 + min((y + .5) / 70, 1) * 1.524
+            self.assertGreaterEqual(abs(px), .4572)
+            self.assertLessEqual(abs(px), 1.50)
+            self.assertGreaterEqual(py, .2667)
+        for x in (15, 55):
+            self.assertNotIn((x, 58), narrowed)
+            self.assertIn((x, 57), narrowed)
+            self.assertIn((x, 59), narrowed)
 
 
 if __name__ == '__main__':
