@@ -82,10 +82,12 @@ def main():
             source=(ROBOT/'tests/run_ramp_trials.py').read_text()
             source=source.replace('ROOT = Path(__file__).resolve().parents[1]',f'ROOT = Path({str(ROBOT)!r})')
             start_y = args.cube_start_y if label == 'cube-ramp' else -.2
+            # Match the other GIFs' effective 8 fps without speeding up the cube run.
+            frame_interval = .125 if label == 'cube-ramp' else .5
             source=source.replace('    results = []', f"    trials = [(-1, {start_y}, 'platform')]\n    next_capture = 0.0\n    results = []",1)
             capture=f"robot.exportImage(str(Path({frames.as_posix()!r}) / (str(round(elapsed*1000)).zfill(8)+'.png')), 95)"
             source=source.replace('            elapsed = now-started',
-                '            elapsed = now-started\n            if elapsed >= next_capture:\n                '+capture+'\n                next_capture += .5')
+                '            elapsed = now-started\n            if elapsed >= next_capture:\n                '+capture+f'\n                next_capture += {frame_interval}')
             source=source.replace("                    results.append({'trial'",'                    '+capture+"\n                    results.append({'trial'")
             trace=frames/'telemetry.jsonl'
             trace_line = ("                with open("+repr(trace.as_posix())+", 'a') as trace_file:\n"
@@ -121,7 +123,7 @@ def main():
             shutil.copy2(images[0], MEDIA/(label+'-start.png'))
             shutil.copy2(images[-1], MEDIA/(label+'-end.png'))
             metadata[label]={**encode(frames,label),'result':json.loads(result.read_text())[0],
-                             'camera_position_m':[-.8,-1.8,2.7],'frame_interval_s':.5,
+                             'camera_position_m':[-.8,-1.8,2.7],'frame_interval_s':frame_interval,
                              'platform':platform.platform(), 'python':platform.python_version()}
             if label == 'cube-ramp':
                 metadata[label]['cube_setup'] = {'size_m':.0508,'mass_kg':.01,

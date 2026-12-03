@@ -276,8 +276,9 @@ scoop. Cube pickup was outside the scope of this test.
 
 **Figure 5.** Successful cube delivery, recorded locally on Windows. The robot
 reaches the platform in **32.8 simulated seconds**, with the cube still in its
-front bay. Playback is 1× speed, with frames sampled every 0.5 s and a two-second
-final hold. The retention indicator uses the cube's measured position relative
+front bay. Playback is 1× speed, with frames sampled every 0.125 s (8 fps,
+matching the other GIFs' displayed frame rate) and a two-second final hold.
+The retention indicator uses the cube's measured position relative
 to the chassis.
 
 | Parameter | Successful recording |

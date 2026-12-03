@@ -145,7 +145,7 @@
     "source_commit": "e0ba7a9fafac9dbadf4d142f6f7732307ecae2c9"
   },
   "cube-ramp": {
-    "frames": 67,
+    "frames": 264,
     "first_time_s": 0.002,
     "last_time_s": 32.8,
     "playback_multiplier": 1,
@@ -198,7 +198,7 @@
       -1.8,
       2.7
     ],
-    "frame_interval_s": 0.5,
+    "frame_interval_s": 0.125,
     "platform": "Windows-11-10.0.26200-SP0",
     "python": "3.14.2",
     "cube_setup": {
