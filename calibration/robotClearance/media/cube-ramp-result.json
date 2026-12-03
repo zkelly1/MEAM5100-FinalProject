@@ -1,0 +1,45 @@
+[
+  {
+    "trial": [
+      -1,
+      0.4,
+      "platform"
+    ],
+    "mode": "ArrivedAtDestination",
+    "seconds": 32.8,
+    "position": [
+      -0.21931227579403684,
+      0.5390273776809907,
+      0.21587693871408642
+    ],
+    "goal": [
+      4117,
+      6843
+    ],
+    "attitude": [
+      -3.5306786906769423e-06,
+      -0.002030650014092464,
+      -0.513326737319205
+    ],
+    "path": [],
+    "cube": {
+      "position": [
+        -0.13565588362180173,
+        0.5102467469667977,
+        0.24130089231777355
+      ],
+      "robot_relative_position": [
+        0.08705937225790816,
+        0.016010461263941844,
+        0.025247275191568136
+      ],
+      "mass_kg": 0.01,
+      "in_bay": true,
+      "scoop_angle_degrees": 1.1069752813657651e-05,
+      "on_platform": true
+    },
+    "first_escape_s": null,
+    "recovery_count": 0,
+    "completed_recoveries": 0
+  }
+]

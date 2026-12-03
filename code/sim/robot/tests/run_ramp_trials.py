@@ -86,16 +86,65 @@ def run(args):
             calibration = result['encoder_edges_per_turn']'''.replace('REPORT', repr(str(project/'results.json'))))
     source = source.replace('elapsed >= 100', f'elapsed >= {args.timeout}').replace('SCOOP', str(args.scoop))
     source = source.replace('(-.2, .1, .4)', repr(tuple(args.start_ys)))
+    source = source.replace('for side in (-1, 1)', f'for side in {tuple(args.sides)!r}')
+    source = source.replace("for target in ('ramp', 'platform')", f'for target in {tuple(args.targets)!r}')
     source = source.replace('side*1.60', f'side*{args.start_x!r}')
     source = source.replace('gy = .51', f'gy = {args.ramp_y!r} if target == \"ramp\" else {args.platform_y!r}')
     source = source.replace('0 if side == -1 else math.pi',
                             f'(0 if side == -1 else math.pi) + math.radians({args.yaw_offset!r})')
+    if args.cube:
+        # Regulation cube, free to slide/tumble; place only once after servo settling.
+        source = source.replace("(90-cfg['zero_degrees'])", f"(({args.scoop!r} if name == 'scoop' else 90)-cfg['zero_degrees'])")
+        source = source.replace("    body.saveState('initial')", """    body.saveState('initial')
+    cube = robot.getFromDef('CUBE_01')
+    cube_mass = cube.getField('physics').getSFNode().getField('mass').getSFFloat()
+    if abs(cube_mass-.01) > 1e-9:
+        raise ValueError('Cube calibration requires the 10 gram course cube')
+    cube_placed = False
+    cube_prepared = False
+    first_escape_s = None
+    def cube_sample():
+        relative = cube.getPose(body)
+        local = [relative[3], relative[7], relative[11]]
+        # Operational bay bounds, not a grasp or constraint. Include cube half-size.
+        inside = .04 <= local[0] <= .14 and abs(local[1]-.009) <= .04445 and -.01 <= local[2] <= .09
+        world_position = list(cube.getPosition())
+        return {'position': world_position, 'robot_relative_position': local, 'mass_kg':cube_mass,
+                'in_bay': inside, 'scoop_angle_degrees': -math.degrees(servo_positions['scoop'].getValue()),
+                'on_platform': abs(world_position[0]) <= .4572 and .2667 <= world_position[1] <= .762 and world_position[2] >= .21}
+""")
+        source = source.replace('        trial += 1', '''        nonlocal cube_placed, cube_prepared, first_escape_s
+        cube_placed = False
+        cube_prepared = False
+        first_escape_s = None
+        trial += 1''')
+        source = source.replace('            if elapsed > 1 and not sent:', '''            if not cube_prepared:
+                request = {'method':'POST', 'body':json.dumps({
+                    'state': {'requested_state_idx':0}, 'motor': {'leftRPM':0,'rightRPM':0},
+                    'arms': {'swing': {'angleDegrees':90}, 'scoop': {'angleDegrees':CUBE_SCOOP}},
+                    'vive': {'goal':None}, 'metadata': {'timestamp':1}})}
+                cube_prepared = True
+            if elapsed >= .8 and not cube_placed:
+                pose = body.getPose()
+                local = [.095, .009, .0254]
+                cube.getField('translation').setSFVec3f([
+                    pose[i*4+3] + sum(pose[i*4+j]*local[j] for j in range(3)) for i in range(3)])
+                cube.getField('rotation').setSFRotation(body.getField('rotation').getSFRotation())
+                cube.resetPhysics()
+                cube_placed = True
+            if elapsed > 1 and not sent:'''.replace('CUBE_SCOOP', str(args.scoop)))
+        source = source.replace("                mode = data['navigator']['mode_name']", """                mode = data['navigator']['mode_name']
+                cube_state = cube_sample()
+                if not cube_state['in_bay'] and first_escape_s is None:
+                    first_escape_s = elapsed""")
+        source = source.replace("'recovery_count':recovery_count,", "'cube':cube_state, 'first_escape_s':first_escape_s, 'recovery_count':recovery_count,")
     if args.rear_first_start:
         source = source.replace('0 if side == -1 else math.pi', 'math.pi if side == -1 else 0')
+    compile(source, 'ramp_probe.py', 'exec')
     (controller/'ramp_probe.py').write_text(source)
     world_root = ROOT.parent/'world'
     world = (world_root/'worlds/full_game_map.wbt').read_text()
-    world = world.replace('../../robot/protos/', str(ROOT/'protos')+'/').replace('../textures/', str(world_root/'textures')+'/')
+    world = world.replace('../../robot/protos/', (ROOT/'protos').as_posix()+'/').replace('../textures/', (world_root/'textures').as_posix()+'/')
     world = world.replace('Team12Robot { translation', 'Team12Robot { controller "ramp_probe" translation')
     world = world.replace('controller "beacon_emitter"', 'controller "<none>"')
     dest = project/'worlds/trials.wbt'
@@ -108,7 +157,7 @@ def run(args):
     print(report)
     if result.returncode:
         raise SystemExit(result.returncode)
-    if not report.exists() or len(json.loads(report.read_text())) != 4 * len(args.start_ys):
+    if not report.exists() or len(json.loads(report.read_text())) != len(args.sides) * len(args.targets) * len(args.start_ys):
         raise SystemExit('Incomplete trial run; inspect webots.log')
 
 
@@ -117,16 +166,21 @@ def main():
     p.add_argument('--webots', default='/Applications/Webots.app/Contents/MacOS/webots')
     p.add_argument('--label', default='baseline')
     p.add_argument('--timeout', type=float, default=100)
-    p.add_argument('--scoop', type=float, default=90)
+    p.add_argument('--scoop', type=float, help='Initial scoop command; defaults to tucked (0) for cube trials, otherwise 90')
+    p.add_argument('--cube', action='store_true', help='Place a free 2-inch cube in the front bay after settling and track retention')
     p.add_argument('--forward-rpm', type=float, help='Temporarily override navigation forward RPM')
     p.add_argument('--reverse', action='store_true', help='Temporarily navigate backward using the back Vive receiver')
     p.add_argument('--rear-first-start', action='store_true', help='Start with the rear facing into the field')
     p.add_argument('--start-x', type=float, default=1.60)
     p.add_argument('--start-ys', type=float, nargs='+', default=[-.2, .1, .4])
+    p.add_argument('--sides', type=int, choices=[-1,1], nargs='+', default=[-1,1])
+    p.add_argument('--targets', choices=['ramp','platform'], nargs='+', default=['ramp','platform'])
     p.add_argument('--ramp-y', type=float, default=.51)
     p.add_argument('--platform-y', type=float, default=.51)
     p.add_argument('--yaw-offset', type=float, default=0)
     args = p.parse_args()
+    if args.scoop is None:
+        args.scoop = 0 if args.cube else 90
     header = ROOT.parents[1]/'src/robot/src/states/autonomous_navigate.h'
     original = header.read_text()
     navigation = header.with_suffix('.cpp')

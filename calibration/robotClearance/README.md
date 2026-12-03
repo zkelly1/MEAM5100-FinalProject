@@ -263,6 +263,57 @@ clearance. It does not establish the contact event that initiated rollback.
 The controller was retained unchanged for this study. The synchronized record
 is available in [original-map-stall-telemetry.jsonl](media/original-map-stall-telemetry.jsonl).
 
+## Cube Retention While Climbing
+
+A follow-up calibration tested pushing a **10 g, 50.8 mm (2-inch) cube** up
+the ramp with the scoop already tucked at 0°. The cube was placed in the front
+bay after the scoop settled, then left free to slide and rotate under contact
+physics. It was not attached to the robot. Its starting center was
+(0.095, 0.009, 0.0254) m relative to the chassis; this position clears the tucked
+scoop. Cube pickup was outside the scope of this test.
+
+![Robot pushing a 10-gram cube onto the platform with the scoop tucked](media/cube-ramp.gif)
+
+**Figure 5.** Successful cube delivery, recorded locally on Windows. The robot
+reaches the platform in **32.8 simulated seconds**, with the cube still in its
+front bay. Playback is 1× speed, with frames sampled every 0.5 s and a two-second
+final hold. The retention indicator uses the cube's measured position relative
+to the chassis.
+
+| Parameter | Successful recording |
+| --- | --- |
+| Chassis start | Red side, (−1.60, 0.40) m, facing +X |
+| Platform goal | (−0.20, 0.51) m |
+| Corridor | 2 cm band centered at Y = 0.55 m; approach extent abs(X) = 1.50 m |
+| Navigation | Existing forward navigation, 30 RPM setting |
+| Scoop | Tucked at 0° before cube placement and throughout navigation |
+| Cube | 0.01 kg; free contact physics |
+
+No navigation-code change was needed for this successful approach. The corridor
+remains an experimental map configuration. The separate comparison suite tested
+both ramps from Y = −0.20, 0.40 and 0.55 m at each speed, with a 45 s limit:
+
+| Forward setting | Trials | Robot reached platform goal | Cube delivered and retained throughout |
+| --- | ---: | ---: | ---: |
+| 30 RPM | 6 | 1 | 1 |
+| 60 RPM | 6 | 1 | 0 |
+
+The successful 30 RPM comparison trial arrived in 33.9 s; Figure 5 is a fresh
+recording of that setup. Other approaches stalled or lost the cube. Increasing
+speed did not improve cube delivery, and robot arrival alone did not establish
+delivery. These 12 follow-up trials are additional to the 384 clearance trials
+above; recording runs are excluded from both counts.
+
+Retention was sampled every 0.1 s using cube-center bounds in the chassis frame:
+X = 0.04–0.14 m, Y = −0.03545–0.05345 m, Z = −0.01–0.09 m. The successful run
+never left those bounds, and the cube finished on the platform. This demonstrates
+a working simulated approach, not reliable delivery from arbitrary starts or
+physical-hardware validation. Contact and friction parameters remain provisional.
+
+See the [comparison results](media/cube-approach-trials.json),
+[recorded outcome](media/cube-ramp-result.json), and
+[synchronized cube and robot telemetry](media/cube-ramp-telemetry.jsonl).
+
 ## Reproduction
 
 Run these commands from the repository root. A C++ compiler, ArduinoJson and
@@ -300,6 +351,7 @@ obstacle-based validity rules.
 | Reverse navigation | 24 | [ramp_reverse_trials](../../code/sim/robot/tests/results/ramp_reverse_trials_2026-12-03.json) |
 | Recovery and replanning | 60 | [ramp_recovery_trials](../../code/sim/robot/tests/results/ramp_recovery_trials_2026-12-03.json) |
 | Narrow lanes and validation | 204 | [ramp_corridor_trials](../../code/sim/robot/tests/results/ramp_corridor_trials_2026-12-03.json) |
+| Tucked-scoop cube approaches | 12 | [cube-approach-trials](media/cube-approach-trials.json) |
 
 The PNG figures have SVG versions in `media` for closer inspection. Rebuild the
 plots with `python3 calibration/robotClearance/render_media.py`; this reads the
@@ -318,6 +370,19 @@ stored in the ignored simulator build directory; GIFs, telemetry and recording
 metadata are written to `media`. The script restores the generated maps present
 before recording. Use `--case original-map-stall` or `--case narrow-lane-success`
 to record one case.
+
+Reproduce the successful cube GIF and the separate 12-case comparison with:
+
+```sh
+python3 calibration/robotClearance/record_runs.py --case cube-ramp --webots /path/to/webots
+python3 calibration/robotClearance/run_cube_trials.py --webots /path/to/webots
+```
+
+Run these commands serially. Both restore the original generated maps; the
+comparison runner also restores the navigation speed. The cube recording defaults
+to start Y = 0.40 m, platform goal Y = 0.51 m and 30 RPM. Use `--cube-start-y`,
+`--cube-platform-y` or `--cube-rpm` to record another setup, or `--case all` to
+regenerate all three GIFs.
 
 ## Limitations and Repository State
 

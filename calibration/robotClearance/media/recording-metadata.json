@@ -14,18 +14,18 @@
       "mode": "FollowingPath",
       "seconds": 100.0,
       "position": [
-        -1.404185605631502,
-        0.3865122985606862,
-        0.00199693470677878
+        -1.4048604399500213,
+        0.3962863290336905,
+        0.0019152292249635244
       ],
       "goal": [
         4117,
         6843
       ],
       "attitude": [
-        -0.0010039655370632182,
-        -0.028414665895596096,
-        -0.00038061936340772975
+        -0.0018371408907229122,
+        -0.0273764264108684,
+        -0.0005578385624841884
       ],
       "path": [
         1780,
@@ -97,7 +97,10 @@
       -1.8,
       2.7
     ],
-    "frame_interval_s": 0.5
+    "frame_interval_s": 0.5,
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.2",
+    "source_commit": "e0ba7a9fafac9dbadf4d142f6f7732307ecae2c9"
   },
   "narrow-lane-success": {
     "frames": 60,
@@ -114,18 +117,18 @@
       "mode": "ArrivedAtDestination",
       "seconds": 29.2,
       "position": [
-        -0.22041454420283646,
-        0.5401468788643926,
-        0.2158775483968893
+        -0.22041454420241455,
+        0.5401468788643008,
+        0.21587754839688933
       ],
       "goal": [
         4117,
         6843
       ],
       "attitude": [
-        -4.479485939805097e-06,
-        -0.0020662493903702128,
-        -0.5277049289461515
+        -4.4794859397797895e-06,
+        -0.002066249390370273,
+        -0.5277049289462454
       ],
       "path": [],
       "recovery_count": 0,
@@ -136,6 +139,98 @@
       -1.8,
       2.7
     ],
-    "frame_interval_s": 0.5
+    "frame_interval_s": 0.5,
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.2",
+    "source_commit": "e0ba7a9fafac9dbadf4d142f6f7732307ecae2c9"
+  },
+  "cube-ramp": {
+    "frames": 67,
+    "first_time_s": 0.002,
+    "last_time_s": 32.8,
+    "playback_multiplier": 1,
+    "final_hold_ms": 2000,
+    "result": {
+      "trial": [
+        -1,
+        0.4,
+        "platform"
+      ],
+      "mode": "ArrivedAtDestination",
+      "seconds": 32.8,
+      "position": [
+        -0.21931227579403684,
+        0.5390273776809907,
+        0.21587693871408642
+      ],
+      "goal": [
+        4117,
+        6843
+      ],
+      "attitude": [
+        -3.5306786906769423e-06,
+        -0.002030650014092464,
+        -0.513326737319205
+      ],
+      "path": [],
+      "cube": {
+        "position": [
+          -0.13565588362180173,
+          0.5102467469667977,
+          0.24130089231777355
+        ],
+        "robot_relative_position": [
+          0.08705937225790816,
+          0.016010461263941844,
+          0.025247275191568136
+        ],
+        "mass_kg": 0.01,
+        "in_bay": true,
+        "scoop_angle_degrees": 1.1069752813657651e-05,
+        "on_platform": true
+      },
+      "first_escape_s": null,
+      "recovery_count": 0,
+      "completed_recoveries": 0
+    },
+    "camera_position_m": [
+      -0.8,
+      -1.8,
+      2.7
+    ],
+    "frame_interval_s": 0.5,
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.2",
+    "cube_setup": {
+      "size_m": 0.0508,
+      "mass_kg": 0.01,
+      "initial_robot_relative_position_m": [
+        0.095,
+        0.009,
+        0.0254
+      ],
+      "initial_scoop_command_degrees": 0,
+      "navigation_scoop_command_degrees": 0,
+      "arm_behavior": "Cube placed after scoop settles tucked; normal firmware keeps scoop tucked.",
+      "placement_time_s": 0.8,
+      "attached": false,
+      "start_y_m": 0.4,
+      "platform_y_m": 0.51,
+      "forward_rpm": 30,
+      "bay_center_bounds_m": {
+        "x": [
+          0.04,
+          0.14
+        ],
+        "y": [
+          -0.03545,
+          0.05345
+        ],
+        "z": [
+          -0.01,
+          0.09
+        ]
+      }
+    }
   }
 }
