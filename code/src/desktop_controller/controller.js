@@ -4,7 +4,7 @@ const SIMULATOR_MODE = new URLSearchParams(window.location.search).get('sim') ==
 const ROBOT_ADDRESS = SIMULATOR_MODE ? window.location.origin : "http://192.168.1.131:8080";
 // Keep state IDs aligned with robot.h and timing aligned with the motor watchdog.
 // The simulated scoop uses December 2 tucked CAD pose at command 0.
-const SCOOP_CAD_ZERO_DEGREES = SIMULATOR_MODE ? 151.298319 : 90;
+const SCOOP_TUCKED_PITCH = 182;
 const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
 // Keep these raw-coordinate bounds aligned with vive_detection.h.
@@ -295,7 +295,8 @@ function drawArms(id, angle)
     const radians = angle * Math.PI / 180;
     const onRobot = id !== 'control_arm';
     // CAD plan: screen right = robot -y; screen down = robot -x.
-    const x = onRobot ? 44 + 75 * Math.sin(radians) : 100 - 80 * Math.cos(radians);
+    const x = onRobot ? 44 + 75 * Math.sin(radians) : 100 + 80 * Math.cos(radians);
+    // The former 180-degree endpoint is now 0 (tucked).
     const y = onRobot ? 48.8407 + 75 * Math.cos(radians) : 100 - 80 * Math.sin(radians);
     element(id).setAttribute('x2', x);
     element(id).setAttribute('y2', y);
@@ -312,7 +313,7 @@ function setRequestedArmsAngle(angle)
     element('requested_angle').textContent = `${requestedArmsAngle}°`;
     element('servo_control_value').textContent = `${requestedArmsAngle}°`;
     element('servo_dial').setAttribute('aria-valuenow', requestedArmsAngle);
-    element('servo_dial').setAttribute('aria-valuetext', `${requestedArmsAngle} Degrees`);
+    element('servo_dial').setAttribute('aria-valuetext', `${requestedArmsAngle} degrees from tucked`);
 }
 
 function updateObservedArms(angle)
@@ -330,7 +331,7 @@ function rotateArmsFromPointer(event)
     const x = point.x - 100;
     const y = Math.min(0, point.y - 100);
     if (Math.hypot(x, y) < 8) return;
-    setRequestedArmsAngle(Math.atan2(Math.max(0, -y), -x) * 180 / Math.PI);
+    setRequestedArmsAngle(Math.atan2(Math.max(0, -y), x) * 180 / Math.PI);
 }
 
 function endServoDrag()
@@ -371,22 +372,27 @@ element('servo_dial').addEventListener('keydown', event => {
     sendDriveCommand();
 });
 
+// At full extension the linkage points forward, about 8° above horizontal.
+function scoopPitch(angle) {
+    return SIMULATOR_MODE ? 151.298319 - angle : SCOOP_TUCKED_PITCH - angle;
+}
+
 // A rigid linkage and curved bucket rotate together around the scoop pivot.
 function drawScoop(id, angle)
 {
     // The scoop pitches about the front transverse shaft; it does not sweep sideways.
     element(id).setAttribute('transform', id === 'control_scoop'
-        ? `rotate(${90 - angle} 30 100)`
-        : `scale(1 ${Math.cos((angle - SCOOP_CAD_ZERO_DEGREES) * Math.PI / 180)})`);
-    const radians = angle * Math.PI / 180;
-    return { x: 30 + 70 * Math.sin(radians), y: 100 + 70 * Math.cos(radians) };
+        ? `rotate(${SCOOP_TUCKED_PITCH - angle} 30 100)`
+        : `scale(1 ${Math.cos(scoopPitch(angle) * Math.PI / 180)})`);
+    const radians = (SCOOP_TUCKED_PITCH - angle) * Math.PI / 180;
+    return { x: 30 + 70 * Math.cos(radians), y: 100 + 70 * Math.sin(radians) };
 }
 
 function setRequestedScoopAngle(angle)
 {
-    requestedScoopAngle = Math.round(Math.max(0, Math.min(180, angle)));
+    requestedScoopAngle = Math.round(Math.max(0, Math.min(SCOOP_MAX_DEGREES, angle)));
     drawScoop('requested_scoop', requestedScoopAngle);
-    element('requested_scoop_side').setAttribute('transform', `rotate(${SCOOP_CAD_ZERO_DEGREES - requestedScoopAngle})`);
+    element('requested_scoop_side').setAttribute('transform', `rotate(${scoopPitch(requestedScoopAngle)})`);
     element('requested_scoop_side_angle').textContent = `${requestedScoopAngle}°`;
     const point = drawScoop('control_scoop', requestedScoopAngle);
     element('scoop_handle').setAttribute('cx', point.x);
@@ -399,10 +405,10 @@ function setRequestedScoopAngle(angle)
 
 function updateObservedScoop(angle)
 {
-    const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= 180;
+    const valid = typeof angle === 'number' && Number.isFinite(angle) && angle >= 0 && angle <= SCOOP_MAX_DEGREES;
     drawScoop('observed_scoop', valid ? angle : ARMS_DEFAULT_ANGLE);
     element('observed_scoop').style.opacity = valid ? '1' : '0';
-    element('observed_scoop_side').setAttribute('transform', `rotate(${SCOOP_CAD_ZERO_DEGREES - (valid ? angle : ARMS_DEFAULT_ANGLE)})`);
+    element('observed_scoop_side').setAttribute('transform', `rotate(${scoopPitch(valid ? angle : ARMS_DEFAULT_ANGLE)})`);
     element('observed_scoop_side').style.opacity = valid ? '1' : '0';
     element('observed_scoop_side_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
     element('observed_scoop_angle').textContent = valid ? `${angle.toFixed(0)}°` : '—';
@@ -412,10 +418,13 @@ function rotateScoopFromPointer(event)
 {
     const dial = element('scoop_dial');
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(dial.getScreenCTM().inverse());
-    const x = Math.max(0, point.x - 30);
+    const x = point.x - 30;
     const y = point.y - 100;
     if (Math.hypot(x, y) < 8) return;
-    setRequestedScoopAngle(Math.atan2(x, y) * 180 / Math.PI);
+    const pitch = Math.atan2(y, x) * 180 / Math.PI;
+    const raw = SCOOP_TUCKED_PITCH - pitch;
+    const angle = (raw + 360) % 360;
+    setRequestedScoopAngle(angle > (360 + SCOOP_MAX_DEGREES) / 2 ? 0 : angle);
 }
 
 function endScoopDrag()
@@ -453,7 +462,7 @@ element('scoop_dial').addEventListener('keydown', event => {
     const change = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
     if (change === undefined && !['Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    setRequestedScoopAngle(event.key === 'Home' ? 0 : event.key === 'End' ? 180
+    setRequestedScoopAngle(event.key === 'Home' ? 0 : event.key === 'End' ? SCOOP_MAX_DEGREES
         : requestedScoopAngle + change * (event.shiftKey ? 10 : 1));
     sendDriveCommand();
 });

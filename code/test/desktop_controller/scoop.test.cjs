@@ -10,8 +10,8 @@ const map = (axes, pressed = []) => context.mapGamepadScoop(axes, 67,
     Array.from({length: 8}, (_, i) => ({pressed: pressed.includes(i), value: +pressed.includes(i)})));
 test('right semicircle maps endpoints and midpoint independently of left stick', () => {
     assert.equal(map([1, 0, 0, 1]), 0);
-    assert.equal(map([-1, 0, 1, 0]), 90);
-    assert.equal(map([0, -1, 0, -1]), 180);
+    assert.equal(map([-1, 0, 1, 0]), 95);
+    assert.equal(map([0, -1, 0, -1]), 190);
 });
 test('center, left arc and invalid input hold position', () => {
     for (const axes of [[0, 0, 0, 0], [0, 0, .1, -.1], [0, 0, -.1, -1], [], [0, 0, NaN, -1]])
@@ -19,7 +19,7 @@ test('center, left arc and invalid input hold position', () => {
 });
 test('A and B override stick, conflicting buttons hold, X/Y do not affect scoop', () => {
     assert.equal(map([0, 0, 1, 0], [0]), 0);
-    assert.equal(map([0, 0, -1, 0], [1]), 180);
+    assert.equal(map([0, 0, -1, 0], [1]), 190);
     assert.equal(map([0, 0, 0, -1], [0, 1]), 67);
     assert.equal(map([0, 0, 0, 0], [2, 3]), 67);
 });
@@ -65,9 +65,9 @@ test('dashboard sends both angles and displays independent telemetry', async () 
     vm.runInContext('updateObservedScoop(75)', ctx);
     assert.equal(node('observed_scoop_angle').textContent, '75°');
     assert.equal(node('requested_scoop_angle').textContent, '145°');
-    assert.equal(node('requested_scoop_side').transform, 'rotate(-55)');
-    assert.equal(node('control_scoop').transform, 'rotate(-55 30 100)');
-    assert.equal(node('observed_scoop_side').transform, 'rotate(15)');
+    assert.equal(node('requested_scoop_side').transform, 'rotate(37)');
+    assert.equal(node('control_scoop').transform, 'rotate(37 30 100)');
+    assert.equal(node('observed_scoop_side').transform, 'rotate(107)');
     assert.equal(node('observed_scoop_side').style.opacity, '1');
     assert.equal(node('requested_scoop_side_angle').textContent, '145°');
     vm.runInContext("keyboardKeys.add('KeyQ'); updateKeyboardInput()", ctx);

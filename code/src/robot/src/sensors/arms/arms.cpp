@@ -74,7 +74,8 @@ ArmsReading readArms()
 
 static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armReading,
                       const std::pair<uint16_t, uint16_t> &armPulseRange,
-                      const std::pair<float, float> &armsAngleRange)
+                      const std::pair<float, float> &armsAngleRange,
+                      bool reverseDirection = false)
 {
     // Only send a command if the arms are connected
     // and we have a valid input with a finite angle.
@@ -94,8 +95,11 @@ static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armRead
     }
 
     // First, find where the requested angle falls within that range.
-    const float fraction = (angleDegrees - armsAngleRange.first)
+    float fraction = (angleDegrees - armsAngleRange.first)
                          / (armsAngleRange.second - armsAngleRange.first);
+    if (reverseDirection) {
+        fraction = 1.0f - fraction;
+    }
 
     // Use that fraction to get the pulse width in microseconds.
     // Adding 0.5 rounds it to the nearest whole microsecond.
@@ -126,7 +130,7 @@ void updateArms(const ArmsInput &armsInput)
 {
     // Send each arm its own command and keep its validity independent.
     updateArm(armsInput.swing, SWING_SERVO_PIN, lastCommand.swing,
-              SWING_PULSE_WIDTH_RANGE, SWING_ANGLE_RANGE);
+              SWING_PULSE_WIDTH_RANGE, SWING_ANGLE_RANGE, SWING_REVERSE_DIRECTION);
     updateArm(armsInput.scoop, SCOOP_SERVO_PIN, lastCommand.scoop,
-              SCOOP_PULSE_WIDTH_RANGE, SCOOP_ANGLE_RANGE);
+              SCOOP_PULSE_WIDTH_RANGE, SCOOP_ANGLE_RANGE, SCOOP_REVERSE_DIRECTION);
 }

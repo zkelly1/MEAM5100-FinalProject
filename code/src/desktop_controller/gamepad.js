@@ -78,12 +78,18 @@ function mapGamepadWhisker(buttons, previousAngle, elapsedSeconds)
         previousAngle + direction * GAMEPAD_WHISKER_DEGREES_PER_SECOND * elapsedSeconds));
 }
 
-// Right semicircle matches the side view: down 0°, right 90°, up 180°.
-// Center and the left half hold position. A = 0°, B = 180°.
+const SCOOP_MAX_DEGREES = 190;
+
+// Right stick sweeps the full scoop range. Center or left holds position.
 function mapGamepadScoop(axes, previousAngle, buttons = [])
 {
-    const endpoints = [];
-    endpoints[GAMEPAD_X] = buttons[GAMEPAD_B];
-    endpoints[GAMEPAD_Y] = buttons[GAMEPAD_A];
-    return mapGamepadArms([ -axes[3], -axes[2] ], previousAngle, endpoints);
+    const tuck = buttons[GAMEPAD_A]?.pressed;
+    const extend = buttons[GAMEPAD_B]?.pressed;
+    if (tuck && extend) return previousAngle;
+    if (tuck) return 0;
+    if (extend) return SCOOP_MAX_DEGREES;
+    const [x, y] = axes.slice(2, 4);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0
+        || Math.hypot(x, y) < GAMEPAD_STICK_DEADZONE) return previousAngle;
+    return Math.round(Math.atan2(x, y) * SCOOP_MAX_DEGREES / Math.PI);
 }

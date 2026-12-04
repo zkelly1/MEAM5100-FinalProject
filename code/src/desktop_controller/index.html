@@ -182,7 +182,7 @@
                     <circle class="side_hub" cx="0" cy="-35" r="12"/>
                     <rect class="plan_servo" x="51.8" y="-76.1" width="54" height="20" rx="3"/>
                     <g transform="translate(89.2875 -66.1)">
-                        <path class="servo_arc" d="M0 62 A62 62 0 0 0 0 -62"/>
+                        <path class="servo_arc" d="M-61.96 -2.16 A62 62 0 1 0 61.40 -8.63"/>
                         <g id="observed_scoop_side" class="scoop_shape scoop_observed"><path d="M0 0 L40 0 L46 -22 L62 -22 L62 21 L40 21 Z"/></g>
                         <g id="requested_scoop_side" class="scoop_shape scoop_requested"><path d="M0 0 L40 0 L46 -22 L62 -22 L62 21 L40 21 Z"/></g>
                         <circle class="servo_pivot" r="3"/>
@@ -259,10 +259,10 @@
                         <dt>Steer</dt><dd><kbd>Left Stick</kbd> Left / Right while holding RT or LT</dd>
                         <dt>Turn in Place</dt><dd><kbd>D-pad Left</kbd> / <kbd>D-pad Right</kbd> · 15 RPM</dd>
                         <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
-                        <dt>Whisker</dt><dd>Hold <kbd>LB</kbd> toward 0° or <kbd>RB</kbd> toward 180° · release to hold</dd>
-                        <dt>Whisker Endpoints</dt><dd><kbd>X</kbd> Fully Extend (180°)<span><kbd>Y</kbd> Fully Retract (0°)</span></dd>
+                        <dt>Kicker</dt><dd>Hold <kbd>LB</kbd> to tuck toward 0° or <kbd>RB</kbd> to swing outward toward 180° · release to hold</dd>
+                        <dt>Kicker Endpoints</dt><dd><kbd>X</kbd> Outward (180°)<span><kbd>Y</kbd> Tucked (0°)</span></dd>
                     </dl>
-<dl class="input_guide"><dt>Scoop</dt><dd><kbd>Right Stick</kbd> Right Half-Circle <span>Down 0° · Right 90° · Up 180°</span></dd><dt>Scoop Endpoints</dt><dd><kbd>A</kbd> 0° <span><kbd>B</kbd> 180°</span></dd></dl>
+<dl class="input_guide"><dt>Scoop</dt><dd><kbd>Right Stick</kbd> Right Half-Circle <span>Down 0° tucked · Right 95° · Up 190° raised</span></dd><dt>Scoop Endpoints</dt><dd><kbd>A</kbd> 0° <span><kbd>B</kbd> 190°</span></dd></dl>
                     <p class="hint">Release Triggers and D-pad to Stop. Release LB/RB to Hold the Whisker; Center the Right Stick and Release A/B to Hold the Scoop.</p>
                 </div>
 
@@ -289,28 +289,29 @@
                     <meter id="drive_speed" min="0" max="100" value="0" aria-label="Target Speed in RPM"></meter>
                 </div>
                 <div id="servo_control" class="servo_control">
-                    <div class="label">Whisker arm <output id="servo_control_value">90°</output></div>
+                    <div class="label">Kicker arm <output id="servo_control_value">90°</output></div>
                     <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Whisker Arm Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
                         <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
                         <line id="control_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
                         <circle id="servo_handle" cx="100" cy="20" r="9"/>
                         <circle class="servo_pivot" cx="100" cy="100" r="5"/>
-                        <text x="10" y="118">0°</text><text x="166" y="118">180°</text>
+                        <text x="10" y="118">180°</text><text x="174" y="118">0°</text>
                     </svg>
-                    <p class="hint">Drag to Rotate</p>
+                    <p class="hint">0° = fully tucked · 90° = sideways · 180° = outward endpoint. Drag to rotate. Angles are commands, not measured travel.</p>
                 </div>
                 <div id="scoop_control" class="scoop_control">
                     <div class="label">Scoop <output id="scoop_control_value">90°</output></div>
-                    <svg id="scoop_dial" viewBox="0 0 150 200" role="slider" tabindex="0" aria-label="Requested Scoop Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
-                        <path class="servo_arc" d="M30 170 A70 70 0 0 0 30 30"/>
+                    <svg id="scoop_dial" viewBox="-65 60 195 140" role="slider" tabindex="0" aria-label="Requested Scoop Angle" aria-valuemin="0" aria-valuemax="190" aria-valuenow="90">
+                        <rect class="plan_servo" x="-48" y="81" width="85" height="44" rx="4"/>
+                        <path class="servo_arc" d="M-39.96 97.56 A70 70 0 1 0 99.32 90.26"/>
                         <g id="control_scoop" class="scoop_shape scoop_requested"><path d="M30 100 H76 L82 82 H100 V118 H76 Z"/></g>
                         <circle id="scoop_handle" cx="100" cy="100" r="7"/>
                         <circle class="servo_pivot" cx="30" cy="100" r="5"/>
-                        <text x="30" y="18" text-anchor="middle">180°</text>
-                        <text x="114" y="104">90°</text>
-                        <text x="30" y="190" text-anchor="middle">0°</text>
+                        <text x="124" y="72" text-anchor="end">190° extended</text>
+                        <text x="24" y="190">90°</text>
+                        <text x="-32" y="72" text-anchor="middle">0° tucked</text>
                     </svg>
-                    <p class="hint">Drag Along the Right Arc</p>
+                    <p class="hint">Drag the scoop along the arc</p>
                 </div>
             </form>
         </section>
@@ -320,11 +321,11 @@
 
     </section>
 </main>
-    <script src="gamepad.js?v=steering-whisker-bumpers"></script>
+    <script src="gamepad.js?v=scoop190"></script>
     <script src="map-config.js?v=demo-navigation"></script>
     <script src="navigation-grid.js?v=narrow-passages"></script>
     <script src="minimap.js?v=navigation-clearance"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=click-navigation"></script>
+    <script src="controller.js?v=scoop-pitch3"></script>
 </body>
 </html>

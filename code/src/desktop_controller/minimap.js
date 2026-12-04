@@ -163,8 +163,8 @@
             attrs('map_front',{d:`M${nose-2} ${config.bodyCenter[1]+2} L${nose} ${config.bodyCenter[1]} L${nose-2} ${config.bodyCenter[1]-2}`});
             const angle=response.arms?.swing?.requestedAngleDegrees;
             const valid=finite(angle) && angle>=0 && angle<=180;
-            // Servo 0=left, 90=forward, 180=right, matching the main robot view.
-            const theta=(90-angle)*Math.PI/180, [px,py]=config.armsPivot;
+            // Match the main view: the former 180-degree endpoint is now tucked 0.
+            const theta=(180-angle)*Math.PI/180, [px,py]=config.armsPivot;
             attrs('map_arms',{x1:px,y1:py,x2:px+config.armsLength*Math.cos(theta),y2:py+config.armsLength*Math.sin(theta),visibility:valid?'visible':'hidden'});
             robot.setAttribute('visibility','visible');
             status.textContent=`X ${x.toFixed(1)} in · Y ${y.toFixed(1)} in · ${heading.toFixed(1)}°${x<0||x>144||y<0||y>60?' · Outside field':''}${valid?'':' · Arms unavailable'}`;

@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-// S51 servo swings an arm to hit the field switch.
+// MG996R servo swings the kicker arm to hit the field switch.
 // This is a servo output, not a switch-sensing input.
 constexpr uint8_t SWING_SERVO_PIN = 48;
 // Scoop servo pin from the Team 12 circuit document.
@@ -19,16 +19,21 @@ constexpr uint32_t ARMS_MEASUREMENT_INTERVAL_MS = 20;
 
 
 // Starting limits for each servo; tune them independently for each mechanism.
-constexpr uint16_t SWING_MIN_PULSE_US = 1000;
-constexpr uint16_t SWING_MAX_PULSE_US = 2000;
+// Expanded kicker travel for calibration; back off endpoints if it binds.
+constexpr uint16_t SWING_MIN_PULSE_US = 250;
+constexpr uint16_t SWING_MAX_PULSE_US = 3000;
+// Installed kicker: 0 degrees is tucked at minimum pulse; increase to swing out.
+constexpr bool SWING_REVERSE_DIRECTION = false;
 constexpr float SWING_MIN_ANGLE_DEGREES = 0.0f;
 constexpr float SWING_MAX_ANGLE_DEGREES = 180.0f;
 constexpr float SWING_START_ANGLE_DEGREES = 90.0f;
 
-constexpr uint16_t SCOOP_MIN_PULSE_US = 1000;
-constexpr uint16_t SCOOP_MAX_PULSE_US = 2000;
+constexpr uint16_t SCOOP_MIN_PULSE_US = 400;
+constexpr uint16_t SCOOP_MAX_PULSE_US = 2650;
+// Measured on the installed scoop: 2650 us tucked, 400 us fully raised.
+constexpr bool SCOOP_REVERSE_DIRECTION = true;
 constexpr float SCOOP_MIN_ANGLE_DEGREES = 0.0f;
-constexpr float SCOOP_MAX_ANGLE_DEGREES = 180.0f;
+constexpr float SCOOP_MAX_ANGLE_DEGREES = 190.0f;
 constexpr float SCOOP_START_ANGLE_DEGREES = 90.0f;
 
 
