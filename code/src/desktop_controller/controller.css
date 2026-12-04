@@ -168,8 +168,8 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     .control_card { width:100%; }
 }
 /* The goal picker fills the navigation controls beneath the coordinate inputs. */
-.map_card { width:100%; margin-top:14px; max-width:100%; padding:14px; border:1px solid var(--line); border-radius:10px; background:#f8fbfa; align-self:start; }
-.map_card .card_header { margin-bottom:8px; }
+.map_card { width:100%; margin-top:14px; max-width:100%; padding:0; border:0; background:transparent; align-self:start; }
+.map_card .card_header { display:none; }
 .map_card h2 { font-size:.8rem; }
 .map_card .view_label { display:none; }
 .map_card svg { display:block; width:100%; height:auto; }
@@ -202,6 +202,8 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 /* Reuse the same map beside the robot outside autonomous navigation. */
 #manual_map_slot { width:280px; max-width:100%; align-self:start; }
 #manual_map_slot .map_card { margin-top:0; }
+/* Expand into the spare corner without resizing the surrounding grid. */
+#manual_map_slot #field_map { transform:translateX(60%) scale(1.7); transform-origin:top right; }
 @media(min-width:1301px) {
     .robot_card:not(.navigation_selected) { display:grid; grid-template-columns:280px minmax(0,1fr); column-gap:24px; }
     .robot_card:not(.navigation_selected) > .card_header { grid-column:1 / -1; }
