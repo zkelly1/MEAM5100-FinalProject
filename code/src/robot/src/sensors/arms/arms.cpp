@@ -1,7 +1,18 @@
 #include <Arduino.h>
 #include <cmath>
+#include <utility>
 #include "../../../robot.h"
 #include "arms.h"
+
+// Each range stores {min, max}.
+static const std::pair<uint16_t, uint16_t> SWING_PULSE_WIDTH_RANGE{
+    SWING_MIN_PULSE_US, SWING_MAX_PULSE_US};
+static const std::pair<uint16_t, uint16_t> SCOOP_PULSE_WIDTH_RANGE{
+    SCOOP_MIN_PULSE_US, SCOOP_MAX_PULSE_US};
+static const std::pair<float, float> SWING_ANGLE_RANGE{
+    SWING_MIN_ANGLE_DEGREES, SWING_MAX_ANGLE_DEGREES};
+static const std::pair<float, float> SCOOP_ANGLE_RANGE{
+    SCOOP_MIN_ANGLE_DEGREES, SCOOP_MAX_ANGLE_DEGREES};
 
 // Let's keep track of the last command we sent to the servo.
 static ArmsReading lastCommand{};
@@ -61,7 +72,9 @@ ArmsReading readArms()
 }
 
 
-static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armReading)
+static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armReading,
+                      const std::pair<uint16_t, uint16_t> &armPulseRange,
+                      const std::pair<float, float> &armsAngleRange)
 {
     // Only send a command if the arms are connected
     // and we have a valid input with a finite angle.
@@ -73,21 +86,21 @@ static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armRead
     // Let's limit the requested angle to the range of our servo.
     float angleDegrees = armInput.angleDegrees;
 
-    if (angleDegrees < ARMS_MIN_ANGLE_DEGREES) {
-        angleDegrees = ARMS_MIN_ANGLE_DEGREES;
+    if (angleDegrees < armsAngleRange.first) {
+        angleDegrees = armsAngleRange.first;
     }
-    if (angleDegrees > ARMS_MAX_ANGLE_DEGREES) {
-        angleDegrees = ARMS_MAX_ANGLE_DEGREES;
+    if (angleDegrees > armsAngleRange.second) {
+        angleDegrees = armsAngleRange.second;
     }
 
     // First, find where the requested angle falls within that range.
-    const float fraction = (angleDegrees - ARMS_MIN_ANGLE_DEGREES)
-                         / (ARMS_MAX_ANGLE_DEGREES - ARMS_MIN_ANGLE_DEGREES);
+    const float fraction = (angleDegrees - armsAngleRange.first)
+                         / (armsAngleRange.second - armsAngleRange.first);
 
     // Use that fraction to get the pulse width in microseconds.
     // Adding 0.5 rounds it to the nearest whole microsecond.
-    const uint16_t pulseWidthUs = static_cast<uint16_t>(ARMS_MIN_PULSE_US
-        + fraction * (ARMS_MAX_PULSE_US - ARMS_MIN_PULSE_US) + 0.5f);
+    const uint16_t pulseWidthUs = static_cast<uint16_t>(armPulseRange.first
+        + fraction * (armPulseRange.second - armPulseRange.first) + 0.5f);
 
     // Then, convert the pulse width to the duty cycle for LEDC.
     constexpr uint32_t MAX_DUTY = (1UL << ARMS_PWM_RESOLUTION_BITS) - 1;
@@ -112,6 +125,8 @@ static void updateArm(const ArmInput &armInput, uint8_t pin, ArmReading &armRead
 void updateArms(const ArmsInput &armsInput)
 {
     // Send each arm its own command and keep its validity independent.
-    updateArm(armsInput.swing, SWING_SERVO_PIN, lastCommand.swing);
-    updateArm(armsInput.scoop, SCOOP_SERVO_PIN, lastCommand.scoop);
+    updateArm(armsInput.swing, SWING_SERVO_PIN, lastCommand.swing,
+              SWING_PULSE_WIDTH_RANGE, SWING_ANGLE_RANGE);
+    updateArm(armsInput.scoop, SCOOP_SERVO_PIN, lastCommand.scoop,
+              SCOOP_PULSE_WIDTH_RANGE, SCOOP_ANGLE_RANGE);
 }

@@ -10,8 +10,9 @@ void applySerialCommand(String command)
     char *end;
     const float angle = strtof(command.c_str(), &end);
     if (end == command.c_str() || *end != '\0' || !isfinite(angle)
-        || angle < ARMS_MIN_ANGLE_DEGREES || angle > ARMS_MAX_ANGLE_DEGREES) {
-        Serial.println("Please send an angle from 0 to 180.");
+        || angle < SWING_MIN_ANGLE_DEGREES || angle > SWING_MAX_ANGLE_DEGREES) {
+        Serial.printf("Please send an angle from %.1f to %.1f.\n",
+                      SWING_MIN_ANGLE_DEGREES, SWING_MAX_ANGLE_DEGREES);
         return;
     }
 
@@ -58,8 +59,9 @@ void setup()
 {
     Serial.begin(115200);
     setupArms();
-    Serial.printf("Servo test: GPIO %u, %lu Hz. Send an angle from 0 to 180.\n",
-                  SWING_SERVO_PIN, (unsigned long)ARMS_PWM_FREQUENCY_HZ);
+    Serial.printf("Servo test: GPIO %u, %lu Hz. Send an angle from %.1f to %.1f.\n",
+                  SWING_SERVO_PIN, (unsigned long)ARMS_PWM_FREQUENCY_HZ,
+                  SWING_MIN_ANGLE_DEGREES, SWING_MAX_ANGLE_DEGREES);
     Serial.println("Readings are commands, not measured servo positions.");
 }
 

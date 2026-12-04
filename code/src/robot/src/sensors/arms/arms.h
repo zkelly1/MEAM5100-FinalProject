@@ -18,31 +18,36 @@ constexpr uint8_t ARMS_PWM_RESOLUTION_BITS = 14;
 constexpr uint32_t ARMS_MEASUREMENT_INTERVAL_MS = 20;
 
 
-// These are starting pulse limits for the servo.
-// We should adjust them for our servo and arm before enabling it.
-constexpr uint16_t ARMS_MIN_PULSE_US = 1000;
-constexpr uint16_t ARMS_MAX_PULSE_US = 2000;
-constexpr float ARMS_MIN_ANGLE_DEGREES = 0.0f;
-constexpr float ARMS_MAX_ANGLE_DEGREES = 180.0f;
-constexpr float ARMS_START_ANGLE_DEGREES = 90.0f;
+// Starting limits for each servo; tune them independently for each mechanism.
+constexpr uint16_t SWING_MIN_PULSE_US = 1000;
+constexpr uint16_t SWING_MAX_PULSE_US = 2000;
+constexpr float SWING_MIN_ANGLE_DEGREES = 0.0f;
+constexpr float SWING_MAX_ANGLE_DEGREES = 180.0f;
+constexpr float SWING_START_ANGLE_DEGREES = 90.0f;
+
+constexpr uint16_t SCOOP_MIN_PULSE_US = 1000;
+constexpr uint16_t SCOOP_MAX_PULSE_US = 2000;
+constexpr float SCOOP_MIN_ANGLE_DEGREES = 0.0f;
+constexpr float SCOOP_MAX_ANGLE_DEGREES = 180.0f;
+constexpr float SCOOP_START_ANGLE_DEGREES = 90.0f;
 
 
 // The angle we want to send to the servo.
 struct ArmInput {
-    float angleDegrees = ARMS_START_ANGLE_DEGREES;
+    float angleDegrees = 0.0f;
     bool valid = false;
 };
 
 struct ArmsInput {
     // Each valid input commands only that arm, leaving the other arm unchanged.
-    ArmInput swing;
-    ArmInput scoop;
+    ArmInput swing{SWING_START_ANGLE_DEGREES};
+    ArmInput scoop{SCOOP_START_ANGLE_DEGREES};
 };
 
 // There is no position feedback wire, so this is
 // the last command we sent 
 struct ArmReading {
-    float requestedAngleDegrees = ARMS_START_ANGLE_DEGREES;
+    float requestedAngleDegrees = 0.0f;
     uint16_t pulseWidthUs = 0;
     bool valid = false;
     uint32_t lastUpdateMs = 0;
@@ -50,8 +55,8 @@ struct ArmReading {
 
 struct ArmsReading {
     // Keep a reading for each of our arms.
-    ArmReading swing;
-    ArmReading scoop;
+    ArmReading swing{SWING_START_ANGLE_DEGREES};
+    ArmReading scoop{SCOOP_START_ANGLE_DEGREES};
     bool allReadingsValid = false;
 
     // Time of the latest combined read attempt, including invalid readings.

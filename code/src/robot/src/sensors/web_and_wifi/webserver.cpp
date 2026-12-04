@@ -333,8 +333,9 @@ static void receiveState()
 
         // Let's check that the angle is finite and within our servo's range.
         const float angleDegrees = arm["angleDegrees"].as<float>();
-        if (!isfinite(angleDegrees) || angleDegrees < ARMS_MIN_ANGLE_DEGREES ||
-            angleDegrees > ARMS_MAX_ANGLE_DEGREES) {
+        const float minAngle = swing ? SWING_MIN_ANGLE_DEGREES : SCOOP_MIN_ANGLE_DEGREES;
+        const float maxAngle = swing ? SWING_MAX_ANGLE_DEGREES : SCOOP_MAX_ANGLE_DEGREES;
+        if (!isfinite(angleDegrees) || angleDegrees < minAngle || angleDegrees > maxAngle) {
             sendError(400, "Arms angle must be finite and within the configured range");
             return;
         }
