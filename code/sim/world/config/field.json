@@ -11,7 +11,6 @@
     "platform_height": 8.5,
     "perimeter_height": 3.5,
     "low_goal_width": 5,
-    "low_goal_sill_height": 2.5,
     "goal_box_depth": 10,
     "goal_box_width": 25,
     "goal_box_offset_from_front": 10,
@@ -27,6 +26,7 @@
     "beacon_emitter_height": 3.75
   },
   "assumed": {
+    "low_goal_sill_height": 1.0,
     "floor_thickness": 0.75,
     "perimeter_thickness": 0.75,
     "rail_post_width": 0.5,

@@ -221,10 +221,10 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.7 castShadows FALSE }}
     for name, y in [('south', T/2), ('north', W-T/2)]:
         box(f'{name}_perimeter', (L/2, y, D['perimeter_height']/2), (L, T, D['perimeter_height']), 'wood')
     for side, x in [('red', T/2), ('blue', L-T/2)]:
-        gy, gw, sill = A['low_goal_center_y'], D['low_goal_width'], D['low_goal_sill_height']
+        gy, gw, sill = A['low_goal_center_y'], D['low_goal_width'], A['low_goal_sill_height']
         for index, (lo, hi) in enumerate([(T, gy-gw/2), (gy+gw/2, W-T)]):
             box(f'{side}_end_wall_{index}', (x, (lo+hi)/2, D['perimeter_height']/2), (T, hi-lo, D['perimeter_height']), 'wood')
-        box(f'{side}_low_goal_sill', (x, gy, sill/2), (T, gw, sill), side)
+        box(f'{side}_low_goal_sill', (x, gy, sill/2), (T, gw, sill), "wood")
         bx = T if side == 'red' else L-T-D['goal_box_depth']
         by, dx, dy = D['goal_box_offset_from_front'], D['goal_box_depth'], D['goal_box_width']
         for i, y in enumerate((by, by+dy)):
@@ -233,7 +233,12 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.7 castShadows FALSE }}
             paint(f'{side}_goal_box_vertical_{i}', (xx, by+dy/2, .006), (.12, dy, .01), side)
         for index, (lo, hi) in enumerate([(T, gy-gw/2), (gy+gw/2, W-T)]):
             paint(f'{side}_end_color_{index}', (x, (lo+hi)/2, D['perimeter_height']+.006), (T, hi-lo, .01), side)
-        paint(f'{side}_sill_color', (x, gy, sill+.006), (T, gw, .01), side)
+        # The white liner wraps the sill and both jambs of the open notch.
+        white = (.94, .94, .92)
+        paint(f'{side}_sill_color', (x, gy, sill+.006), (T, gw, .01), white)
+        for sign in (-1, 1):
+            paint(f'{side}_goal_liner_{sign+1}', (x, gy+sign*gw/2, (sill+D['perimeter_height'])/2),
+                  (T, .02, D['perimeter_height']-sill), white)
     paint('center_line', (L/2, Y0/2, .006), (.10, Y0-T, .01), 'marker')
     wedge('red_ramp', START, X0)
     wedge('blue_ramp', X1, L-START, reverse=True)
@@ -339,7 +344,7 @@ def build_plan():
     for y in (0,W): line(-3,y,-7,y)
     svg.append(f'<text x="{px(-9)}" y="{py(W/2)}" class="label" text-anchor="middle" transform="rotate(-90 {px(-9)} {py(W/2)})">60 in / 1.524 m</text>')
     text(ox,695,'Purple: twelve 2-inch cubes · Brown circle: 6-inch beacon','label','start')
-    text(ox,723,'Low goals: 5-inch notch, 2.5-inch sill · High goals: 5 × 5-inch opening, 2-inch drop · Goal boxes: 10 × 25 inches','small','start')
+    text(ox,723,f'Low goals: 5-inch notch, {A["low_goal_sill_height"]:g}-inch sill · High goals: 5 × 5-inch opening, 2-inch drop · Goal boxes: 10 × 25 inches','small','start')
     text(ox,751,'Cube placements are one sample layout. Undimensioned details and height datums are documented in readme.md.','small','start')
     text(ox,777,'Source: SportsBall rules v3, page 7 and G1–G16. Written dimensions take precedence over the illustrative scale.','small','start')
     svg.append('</svg>')
@@ -349,7 +354,7 @@ def build_plan():
 def validate():
     assert math.isclose(X1-X0,D['platform_length']), 'Ramp runs must meet the 36-inch platform'
     assert len(A['cube_centers_xy']) == len(A['cube_yaw_degrees']) == D['cube_count']
-    assert D['low_goal_sill_height'] < D['perimeter_height']
+    assert A['low_goal_sill_height'] < D['perimeter_height']
     # Conservative collision envelopes validate the initial sample placements.
     disks = []
     for p in A['cube_centers_xy']:

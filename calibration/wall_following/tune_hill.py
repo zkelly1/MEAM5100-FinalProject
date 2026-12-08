@@ -149,7 +149,7 @@ def main():
     source=source.replace("exchange.complete(request, (result['http_status'], result['http_body']))",'pass')
     source=source.replace("            calibration = result['encoder_edges_per_turn']",SAMPLE+"            calibration = result['encoder_edges_per_turn']")
     compile(source,'tuning_probe.py','exec');(controller/'tuning_probe.py').write_text(source)
-    world=(ROOT/'code/sim/world/worlds/wall_following_map.wbt').read_text().replace('Team12Robot {','Team12Robot { controller "tuning_probe"',1)
+    world=(ROOT/'code/sim/world/worlds/wall_following_medium.wbt').read_text().replace('Team12Robot {','Team12Robot { controller "tuning_probe"',1)
     world=re.sub(r'"(\.\./[^"\n]+)"',lambda m:'"'+(ROOT/'code/sim/world/worlds'/m[1]).resolve().as_posix()+'"',world)
     dest=output/'worlds/tuning.wbt';dest.write_text(world)
     (output/'results.json').unlink(missing_ok=True)

@@ -104,7 +104,7 @@ def encode(case, output):
         frame.thumbnail((960,540), Image.Resampling.LANCZOS)
         row = min(rows,key=lambda r:abs(r['time_s']-elapsed))
         state = 'Manual control' if elapsed < 1 else 'Autonomous wall follow / '+row['status']
-        label_frame(frame, 'Flat enclosure' if case == 'flat' else 'Hill enclosure', elapsed, 8, state)
+        label_frame(frame, {'flat':'Flat enclosure','hill':'Hill enclosure','hill_obstacles':'Hill with obstacles'}[case], elapsed, 8, state)
         frames.append(frame)
         times.append(round(elapsed*1000/8/10)*10)
     durations = [max(10,b-a) for a,b in zip(times,times[1:])]+[2000]
@@ -123,7 +123,7 @@ def encode(case, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--webots',required=True)
-    parser.add_argument('--case',choices=['both','flat','hill'],default='both')
+    parser.add_argument('--case',choices=['both','all','flat','hill','hill_obstacles'],default='both')
     parser.add_argument('--duration',type=float,default=60)
     args = parser.parse_args()
     if args.duration <= 0:
@@ -131,9 +131,10 @@ def main():
     MEDIA.mkdir(parents=True,exist_ok=True)
     metadata_path = MEDIA/'recording-metadata.json'
     metadata = json.loads(metadata_path.read_text()) if metadata_path.exists() else {}
-    for case in ['flat','hill']:
-        if args.case not in ('both',case):
-            continue
+    maps = {'flat': 'wall_following_easy', 'hill': 'wall_following_medium',
+            'hill_obstacles': 'wall_following_hard'}
+    cases = {'both': ['flat', 'hill'], 'all': list(maps)}.get(args.case, [args.case])
+    for case in cases:
         output = BUILD/case
         frames = output/'frames'
         frames.mkdir(parents=True,exist_ok=True)
@@ -155,9 +156,7 @@ def main():
             "            if recorder.update(now, position, attitude, inputs, result, deltas, step, firmware):\n                break\n            calibration = result['encoder_edges_per_turn']")
         compile(source,'wall_probe.py','exec')
         (controller/'wall_probe.py').write_text(source)
-        world = (SIM/'world/worlds/wall_following_map.wbt').read_text()
-        if case == 'flat':
-            world = world[:world.index('DEF RED_RAMP Solid {')] + world[world.index('Team12Robot {'):]
+        world = (SIM/'world/worlds'/f'{maps[case]}.wbt').read_text()
         world = world.replace('Team12Robot {','Team12Robot { controller "wall_probe"',1)
         world = re.sub(r'"(\.\./[^"\n]+)"',lambda m:'"'+(SIM/'world/worlds'/m[1]).resolve().as_posix()+'"',world)
         destination = output/'worlds/recording.wbt'

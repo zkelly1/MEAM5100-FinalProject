@@ -75,11 +75,11 @@ DEF RED_END_WALL_1 Solid {
 }
 
 DEF RED_LOW_GOAL_SILL Solid {
-  translation -1.819275 0 0.03175
+  translation -1.819275 0 0.0127
   rotation 0 0 1 0
   name "red_low_goal_sill"
   contactMaterial "field"
-  children [ Shape { appearance PBRAppearance { baseColor 0.78 0.06 0.08 roughness 0.85 metalness 0 } geometry DEF RED_LOW_GOAL_SILL_GEOMETRY Box { size 0.01905 0.127 0.0635 } } ]
+  children [ Shape { appearance PBRAppearance { baseColor 1 1 1 baseColorMap ImageTexture { url [ "../textures/plywood.png" ] } textureTransform TextureTransform { scale 4 2 } roughness .72 metalness 0 } geometry DEF RED_LOW_GOAL_SILL_GEOMETRY Box { size 0.01905 0.127 0.0254 } } ]
   boundingObject USE RED_LOW_GOAL_SILL_GEOMETRY
 
 }
@@ -102,8 +102,14 @@ DEF RED_END_COLOR_0 Pose { translation -1.819275 -0.403225 0.0890524 children [
 DEF RED_END_COLOR_1 Pose { translation -1.819275 0.403225 0.0890524 children [
   Shape { appearance PBRAppearance { baseColor 0.78 0.06 0.08 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.67945 0.000254 } }
 ] }
-DEF RED_SILL_COLOR Pose { translation -1.819275 0 0.0636524 children [
-  Shape { appearance PBRAppearance { baseColor 0.78 0.06 0.08 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.127 0.000254 } }
+DEF RED_SILL_COLOR Pose { translation -1.819275 0 0.0255524 children [
+  Shape { appearance PBRAppearance { baseColor 0.94 0.94 0.92 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.127 0.000254 } }
+] }
+DEF RED_GOAL_LINER_0 Pose { translation -1.819275 -0.0635 0.05715 children [
+  Shape { appearance PBRAppearance { baseColor 0.94 0.94 0.92 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.000508 0.0635 } }
+] }
+DEF RED_GOAL_LINER_2 Pose { translation -1.819275 0.0635 0.05715 children [
+  Shape { appearance PBRAppearance { baseColor 0.94 0.94 0.92 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.000508 0.0635 } }
 ] }
 DEF BLUE_END_WALL_0 Solid {
   translation 1.819275 -0.403225 0.04445
@@ -126,11 +132,11 @@ DEF BLUE_END_WALL_1 Solid {
 }
 
 DEF BLUE_LOW_GOAL_SILL Solid {
-  translation 1.819275 0 0.03175
+  translation 1.819275 0 0.0127
   rotation 0 0 1 0
   name "blue_low_goal_sill"
   contactMaterial "field"
-  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.26 0.66 roughness 0.85 metalness 0 } geometry DEF BLUE_LOW_GOAL_SILL_GEOMETRY Box { size 0.01905 0.127 0.0635 } } ]
+  children [ Shape { appearance PBRAppearance { baseColor 1 1 1 baseColorMap ImageTexture { url [ "../textures/plywood.png" ] } textureTransform TextureTransform { scale 4 2 } roughness .72 metalness 0 } geometry DEF BLUE_LOW_GOAL_SILL_GEOMETRY Box { size 0.01905 0.127 0.0254 } } ]
   boundingObject USE BLUE_LOW_GOAL_SILL_GEOMETRY
 
 }
@@ -153,8 +159,14 @@ DEF BLUE_END_COLOR_0 Pose { translation 1.819275 -0.403225 0.0890524 children [
 DEF BLUE_END_COLOR_1 Pose { translation 1.819275 0.403225 0.0890524 children [
   Shape { appearance PBRAppearance { baseColor 0.04 0.26 0.66 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.67945 0.000254 } }
 ] }
-DEF BLUE_SILL_COLOR Pose { translation 1.819275 0 0.0636524 children [
-  Shape { appearance PBRAppearance { baseColor 0.04 0.26 0.66 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.127 0.000254 } }
+DEF BLUE_SILL_COLOR Pose { translation 1.819275 0 0.0255524 children [
+  Shape { appearance PBRAppearance { baseColor 0.94 0.94 0.92 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.127 0.000254 } }
+] }
+DEF BLUE_GOAL_LINER_0 Pose { translation 1.819275 -0.0635 0.05715 children [
+  Shape { appearance PBRAppearance { baseColor 0.94 0.94 0.92 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.000508 0.0635 } }
+] }
+DEF BLUE_GOAL_LINER_2 Pose { translation 1.819275 0.0635 0.05715 children [
+  Shape { appearance PBRAppearance { baseColor 0.94 0.94 0.92 roughness 0.85 metalness 0 } geometry Box { size 0.01905 0.000508 0.0635 } }
 ] }
 DEF CENTER_LINE Pose { translation 0 -0.24765 0.0001524 children [
   Shape { appearance PBRAppearance { baseColor 0.07 0.08 0.1 roughness 0.85 metalness 0 } geometry Box { size 0.00254 1.00965 0.000254 } }

@@ -69,7 +69,7 @@ python3 code/sim/world/generate_world.py
 ```
 
 The world generator regenerates the robot PROTO, adds its contact properties,
-and spawns it in `../world/worlds/full_game_map.wbt`. A separate `wall_following_map.wbt` provides a perimeter circuit with the same ramps, raised platform, and railings.
+and spawns it in `../world/worlds/full_game_map.wbt`. A separate `wall_following_medium.wbt` provides a perimeter circuit with the same ramps, raised platform, and railings.
 `generate_robot.py` can also run independently to regenerate just the PROTO.
 Edit configuration or generators rather than generated assets.
 
@@ -363,7 +363,7 @@ The 30 RPM settings and lap timings below describe earlier revisions; the
 calibration report separates those from the current 60 RPM hill calibration and recovery logic.
 
 Run `python3 code/sim/world/generate_wall_following_map.py` after regenerating the
-main world, then open `code/sim/world/worlds/wall_following_map.wbt`. It uses the same
+main world, then open `code/sim/world/worlds/wall_following_medium.wbt`. It uses the same
 robot, native firmware and contact parameters, with four uninterrupted walls and
 the full course's two ramps, 8.5-inch-high platform, and railings. Goals, obstacles,
 beacon, and loose cubes are omitted. This is an isolated controller test, not a substitute
@@ -407,7 +407,7 @@ includes Manual-mode re-entry and sensor/stamina pauses (31 tests passed).
 
 Latest map validation (December 1): renamed the original complete course to
 `full_game_map.wbt` without changing its contents; the isolated enclosure is
-`wall_following_map.wbt`. The current firmware completed an enclosure lap in
+`wall_following_medium.wbt`. The current firmware completed an enclosure lap in
 83.3 simulated seconds after adding braking when PI output reaches zero during
 a nonzero RPM command. Previously that wheel coasted, and observed 30/30 RPM
 could defeat a requested 30/21 correction. This changes the shared motor driver,

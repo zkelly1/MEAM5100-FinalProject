@@ -11,8 +11,11 @@ The beacon emits simulated IR, alternating 25 Hz and 662 Hz every 30 simulation
 seconds. There is no scoring logic. All assets are local.
 
 - `worlds/full_game_map.wbt`: complete game course, including ramps, goals, obstacles, beacon, cubes, and robot.
-- `worlds/wall_following_map.wbt`: enclosure with four continuous walls, the full course's ramps, raised platform and railings, and the same robot/firmware.
-- `generate_wall_following_map.py`: derives the enclosure test from the full map's floor, walls, hill geometry, and contact settings; omits goals, obstacles, beacon, and cubes.
+- `worlds/wall_following_easy.wbt` is the flat perimeter test with both low goals.
+- `worlds/wall_following_medium.wbt` is the hill-only test with ramps, platform, railings and high goals.
+- `worlds/wall_following_hard.wbt` adds the green end-wall bin and two blue side-wall containers from the lab photos. Their fixed collision boxes approximate the outer footprints.
+- `generate_wall_following_map.py` derives all three tests from the full game's geometry. Each uses the same robot starting pose.
+
 - `config/field.json`: dimensions, sample object placements, and provisional physics.
 - `generate_world.py`: generates the robot PROTO, combined world, and field plan.
 - `generate_map_obstacles.py`: reads static collision geometry from the saved full-game world and generates `../../src/robot/src/data/mapInfo.h` for navigation.
@@ -26,6 +29,7 @@ To regenerate the robot PROTO, world, and field SVG from the repository root:
 
 ```sh
 python3 code/sim/world/generate_world.py
+python3 code/sim/world/generate_wall_following_map.py
 ```
 
 Reload the world in Webots afterward. Regeneration overwrites the WBT and SVG;
@@ -102,7 +106,7 @@ were used instead of scaling the picture or its rounded centimeter equivalents.
 | Central platform | 36 in long | x = 54 to 90 in, joins both ramps |
 | Raised surface | 8.5 in | Height above the playing floor; datum interpretation below |
 | Perimeter | 3.5 in | Height above the playing floor; datum interpretation below |
-| Low goal | 5 in wide; 2.5 in | Open-top wall notch with sill at z = 2.5 in, following G2 |
+| Low goal | 5 in wide | Open-top notch with a photo-estimated 1 in sill |
 | Goal box | 25 × 10 in | Painted zone, 10 in from the front edge, 10 in deep from the end-wall inner face |
 | High goals | 5 × 5 in, 2 in deep | Clear internal opening; floor 2 in below the platform |
 | Obstacles | Approximately 3 × 3 in | Box footprint 3 × 3 in; circular obstacle diameter 3 in |
@@ -144,12 +148,9 @@ kept explicit so they can be corrected after measuring the actual field.
    distinguish board underside from playing-floor surface; this model measures
    both from the playing floor. Confirm these datums before designing ramp gearing
    or lift travel from the model.
-2. **Low goals.** Page 1 says “2 in tall” with an erroneous centimeter conversion;
-   page 7 says 2.5 in, and G2 places the opening about 2.5 in above the floor.
-   This model prioritizes page 7 and G2. The top is unobstructed, matching the
-   notch illustration. The longitudinal opening center is inferred at y = 30 in;
-   no dimension locates it precisely. No external catch tray has been invented.
-   A cube pushed through can fall off the board; scoring/collection comes later.
+2. **Low goals.** The December lab photos show a white-lined notch with its sill
+   roughly one third of the way up the 3.5 in perimeter board. The model uses
+   1 in above the playing floor as a provisional estimate and a 5 in opening.
 3. **High goals.** The bins sit beside the platform at the ramp junctions. Their
    exact offsets are inferred from the plan. The 5 × 5 in dimensions are treated
    as internal clear openings; bin walls and floors are 0.25 in thick. The bins
