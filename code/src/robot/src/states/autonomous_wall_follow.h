@@ -8,16 +8,16 @@
 #define TEAM12_HILL_WALL_CALIBRATION 0
 #endif
 #if TEAM12_HILL_WALL_CALIBRATION
-constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{80.0f, 80.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{44.0f, 80.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{80.0f, 44.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-30.0f, 30.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{65.0f, 65.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{39.0f, 65.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{65.0f, 39.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-32.0f, 32.0f};
 
 // Front blocked/clear and side tracking distances in millimeters.
 constexpr uint16_t WALL_FOLLOWING_FRONT_DISTANCE_MM = 170;
 constexpr uint16_t WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM = 260;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM = 120;
-constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 240;
+constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 230;
 #else
 constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{10.0f, 10.0f};
 constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{8.0f, 10.0f};
