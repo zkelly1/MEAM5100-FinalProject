@@ -400,3 +400,24 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 
 .map_card[data-manual-goal="true"] [data-field-goal] { cursor:pointer; }
 .map_card[data-manual-goal="true"] [data-field-goal]:is(:hover, :focus-visible) { stroke:var(--ink); stroke-width:1; }
+
+/* Mirror the right range indicator about the chassis centerline. */
+.cad_robot_body .distance_left {
+    right:97.7778%; top:54.3333%; transform:translateY(-50%);
+}
+.side_distance { color:#087b85; }
+.side_distance[data-valid="false"] { color:#8b9b9f; }
+.side_distance circle { fill:currentColor; }
+.side_distance text { fill:currentColor; font:10px system-ui,sans-serif; }
+.side_distance .tof_value { font:600 11px ui-monospace,monospace; }
+.tof_beam { fill:none; stroke:currentColor; stroke-width:1.2; stroke-dasharray:3 3; opacity:.6; }
+.tof_target,.tof_leader { fill:none; stroke:currentColor; stroke-width:1; }
+.tof_bay { fill:currentColor; fill-opacity:.08; stroke:currentColor; stroke-dasharray:3 3; }
+.robot_side { max-height:270px; }
+
+@media(max-width:800px) {
+    .robot_stage .cad_robot_body { width:calc(100% - 104px); }
+}
+
+/* Front ToF now lives at its mounting point within the top-view SVG. */
+.robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage { padding-top:16px; }

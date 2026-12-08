@@ -4,13 +4,14 @@
 
 #include <utility>
 
-// Check displacement or heading over one second of the same commanded motion.
+// Check displacement or heading over two seconds of the same commanded motion.
+// Allow brief tracking jitter without declaring a stall.
 // Vive positions are raw coordinate units, not millimeters.
-constexpr uint32_t STUCK_CHECK_INTERVAL_MS = 1000;
+constexpr uint32_t STUCK_CHECK_INTERVAL_MS = 2000;
 constexpr float STUCK_CHECK_MIN_DISPLACEMENT = 30.0f;
 constexpr float STUCK_CHECK_MIN_HEADING_CHANGE_DEGREES = 10.0f;
 constexpr uint32_t STUCK_RECOVERY_TIME_MS = 3000;
-constexpr std::pair<float, float> STUCK_RECOVERY_SPEED{-20.0f, -10.0f};
+constexpr std::pair<float, float> STUCK_RECOVERY_SPEED{-25.0f, -15.0f};
 
 enum class StuckStatus : uint8_t { RECOVERING, FREED, NOT_RECOVERABLE };
 extern const char *const STUCK_STATUS_STRS[3];

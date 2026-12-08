@@ -87,3 +87,7 @@ htmlcov/
 # Temporary file bundles and concept renders
 /new_state_only_changed_files.zip
 /media/design_renders/
+
+# Local TOF test handoff from Team 12 Drive
+/ToF_handoff_Zach.zip
+/ToF_handoff_Zach/

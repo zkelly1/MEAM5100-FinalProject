@@ -19,9 +19,10 @@ constexpr uint32_t ARMS_MEASUREMENT_INTERVAL_MS = 20;
 
 
 // Starting limits for each servo; tune them independently for each mechanism.
-// Expanded kicker travel for calibration; back off endpoints if it binds.
-constexpr uint16_t SWING_MIN_PULSE_US = 250;
-constexpr uint16_t SWING_MAX_PULSE_US = 3000;
+// Kicker pulse range: 90 degrees maps to a 1500 us pulse.
+constexpr uint16_t SWING_MIN_PULSE_US = 1000;
+constexpr uint16_t SWING_MAX_PULSE_US = 2000;
+
 // Installed kicker: 0 degrees is tucked at minimum pulse; increase to swing out.
 constexpr bool SWING_REVERSE_DIRECTION = false;
 constexpr float SWING_MIN_ANGLE_DEGREES = 0.0f;

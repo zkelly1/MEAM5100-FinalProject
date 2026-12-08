@@ -14,7 +14,7 @@ const VIVE_MIN_COORD = 1000;
 const VIVE_MAX_COORD = 8000;
 const DRIVE_COMMAND_INTERVAL_MS = 150;
 const REQUEST_TIMEOUT_MS = 5000;
-const GAMEPAD_MAX_RPM = 100;
+const GAMEPAD_MAX_RPM = 50;
 const AUTO_REFRESH_INTERVAL_MS = SIMULATOR_MODE ? 100 : 250;
 let demoOnly = false;
 let requestGeneration = 0;
@@ -534,11 +534,11 @@ updateGoalMarker();
 // Show each distance independently; a missing reading is not a distance of zero.
 function updateDistanceReadings(distance)
 {
-    for (const side of ['front', 'right']) {
-        const value = distance?.[side === 'front' ? 'front_bottom' : 'front_right'];
+    for (const readout of document.querySelectorAll('[data-distance]')) {
+        const value = distance?.[readout.dataset.distance];
         const valid = typeof value === 'number' && Number.isFinite(value) && value >= 0;
-        element(`distance_${side}`).textContent = valid ? Math.round(value) : '—';
-        element(`distance_${side}_sensor`).dataset.valid = String(valid);
+        readout.textContent = valid ? Math.round(value) : '—';
+        readout.closest('[data-valid]').dataset.valid = String(valid);
     }
 }
 
@@ -681,7 +681,7 @@ function toggleDemoOnly()
     element('mobility').textContent = 'Unknown Mobility';
     element('mobility').dataset.status = '';
     demoOnly = enabled;
-    updateDistanceReadings(enabled ? { front_bottom: 450, front_right: 280 } : null);
+    updateDistanceReadings(enabled ? { front_top: 600, front_bottom: 450, front_right: 280, left: 320, cube_bay: 85 } : null);
     updateManualControlOptions();
     element('demo_only').setAttribute('aria-pressed', String(enabled));
     element('demo_only').textContent = `Demo Only: ${enabled ? 'On' : 'Off'}`;

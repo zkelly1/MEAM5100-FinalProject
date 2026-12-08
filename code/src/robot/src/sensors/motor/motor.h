@@ -33,7 +33,7 @@ const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 #define MOTOR_BRAKE LEDC_RESOLUTION
 
 // Speed and duty limits for normal PI control.
-const int MAX_WHEEL_SPEED_RPM = 100;
+const int MAX_WHEEL_SPEED_RPM = 50;
 const int MAX_MOTOR_DUTY_PERCENT = 100;
 
 // Shared limit for stale motor commands and autonomous sensor-dropout holds.

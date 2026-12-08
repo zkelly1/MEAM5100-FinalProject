@@ -1,3 +1,4 @@
+#include "../data/vive_calibration.h"
 #include "autonomous_goal.h"
 #include <cstring>
 #include "autonomous_find_cube.h"
@@ -53,7 +54,7 @@ GoalStatus autonomous_goal(const WebReading &webInput,
             // Resolve both automatic and manual selections using the shared map.
             for (const MapGoals &mapGoal : MAP_GOALS) {
                 if (std::strcmp(name, mapGoal.name) == 0) {
-                    activeGoal = mapGoal.coordinates;
+                    activeGoal = mapToVive(mapGoal.coordinates.first, mapGoal.coordinates.second);
                     break;
                 }
             }

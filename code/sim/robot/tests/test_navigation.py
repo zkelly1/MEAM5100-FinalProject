@@ -31,20 +31,24 @@ class NavigationTests(unittest.TestCase):
         self.fail('Planner did not finish')
 
     def test_slow_forward_turn_directions_and_angle_wrap(self):
-        self.assertEqual(self.start([4950, 6850]), (30, 30))
+        self.assertEqual(self.start([4950, 6850]), (40, 40))
         for heading, left_sign in ((90, 1), (-90, -1), (179, 1), (-179, -1)):
             with self.subTest(heading=heading):
                 self.inputs['vive']['heading'] = heading
+                self.inputs['vive']['back'] = [round(4550-100*math.cos(math.radians(heading))),
+                                               round(6850-100*math.sin(math.radians(heading)))]
                 left, right = self.step()
                 self.assertGreater(left * left_sign, 0)
                 self.assertLess(right * left_sign, 0)
                 self.assertAlmostEqual(left, -right)
-                self.assertLessEqual(max(abs(left), abs(right)), 24)
+                self.assertLessEqual(max(abs(left), abs(right)), 30)
 
         # A target west of us is only one degree from either side of +/-180.
         self.start([4250, 6850])
         for heading, turns_left in ((179, True), (-179, False)):
             self.inputs['vive']['heading'] = heading
+            self.inputs['vive']['back'] = [round(4550-1000*math.cos(math.radians(heading))),
+                                           round(6850-1000*math.sin(math.radians(heading)))]
             left, right = self.step()
             self.assertGreater(min(left, right), 0)
             self.assertEqual(right > left, turns_left)
@@ -55,7 +59,7 @@ class NavigationTests(unittest.TestCase):
         for x in (4650, 4750):
             self.inputs['vive']['front'] = [x, 6850]
             self.inputs['vive']['back'] = [x - 100, 6850]
-            self.assertEqual(self.step(), (30, 30))
+            self.assertEqual(self.step(), (40, 40))
         self.inputs['vive']['front'] = [4801, 6850]
         self.assertEqual(self.step(), (0, 0))
         data = self.data()
@@ -72,7 +76,7 @@ class NavigationTests(unittest.TestCase):
                 container[key] = None
                 self.assertEqual(self.step(), (0, 0))
                 self.inputs = copy.deepcopy(original)
-                self.assertEqual(self.step(), (30, 30))
+                self.assertEqual(self.step(), (40, 40))
         self.inputs['stamina'] = 0
         self.assertEqual(self.step(), (0, 0))
 
@@ -88,7 +92,7 @@ class NavigationTests(unittest.TestCase):
 
     def test_removed_box_location_can_be_used_as_a_goal(self):
         self.inputs['vive'] = {'front': [2250, 2750], 'back': [2150, 2750], 'heading': 0}
-        self.assertEqual(self.start([2850, 2750]), (30, 30))
+        self.assertEqual(self.start([2850, 2750]), (40, 40))
         self.assertEqual(len(self.data()['navigator']['path']), 7)
 
     def test_goal_waits_for_valid_start_without_another_command(self):
@@ -102,7 +106,7 @@ class NavigationTests(unittest.TestCase):
             speeds = self.step()
             if speeds != (0, 0):
                 break
-        self.assertEqual(speeds, (30, 30))
+        self.assertEqual(speeds, (40, 40))
 
     def test_new_goal_and_reentry_reset_path_progress(self):
         self.start([5150, 6850])
@@ -113,7 +117,7 @@ class NavigationTests(unittest.TestCase):
         self.assertLess(left * right, 0)  # New target is behind us.
         self.step(command(0, left=0, right=0))
         self.inputs['vive']['front'] = [4550, 6850]
-        self.assertEqual(self.start([4950, 6850]), (30, 30))
+        self.assertEqual(self.start([4950, 6850]), (40, 40))
 
     def test_blocked_goal_and_same_cell_goal_finish_without_motion(self):
         # The fixed beacon remains blocked.
@@ -144,7 +148,7 @@ class NavigationTests(unittest.TestCase):
             if data['navigator']['mode_name'] == 'ArrivedAtDestination':
                 self.assertEqual((left, right), (0, 0))
                 break
-            self.assertLessEqual(max(abs(left), abs(right)), 30.001)
+            self.assertLessEqual(max(abs(left), abs(right)), 50.001)
             # 10 RPM corresponds to 100 coordinate units/s in this simple model.
             # Include the front receiver's offset when the robot rotates.
             yaw = math.radians(heading)

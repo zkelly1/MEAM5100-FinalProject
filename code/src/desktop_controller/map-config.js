@@ -1,9 +1,13 @@
 // All geometry is in inches. Field origin: lower-left; +X along its 144-inch side.
-// WORK IN PROGRESS: placeholder dimensions and raw-coordinate bounds, not calibration.
+// Four-corner planar calibration: TL (6680,2334), BL (5110,5131),
+// BR (1246,5214), TR (1361,2827). Match vive_calibration.h.
 window.ROBOT_MAP_CONFIG = {
-    // [a,b,c,d,e,f]: fieldX=a*viveX+b*viveY+c; fieldY=d*viveX+e*viveY+f.
-    // Solve from at least three non-collinear paired Vive / field measurements.
-    viveToField: [144/7000, 0, -144/7, 0, 60/7000, -60/7],
+    // Row-major 3x3 homography. Divide both output coordinates by row 3.
+    viveToField: [
+        -0.00015777861900212388*144, -0.00008856361524252217*144, 1.2606686529102342*144,
+        -0.000007166590546518172*60, -0.0003336350105029672*60, 1.7485025165834327*60,
+        0.000016325691604233827, -0.00008017568238968127, 1
+    ],
     // Keep this in sync with autonomous_navigate.h. IDs are y * width + x.
     navigationGrid: { width: 71, height: 71, origin: [1000, 1000], unitsPerCell: 100, blockedCells: [[30, 30], [30, 31], [30, 32]] },
     // Body coordinates: +X forward, +Y left. Origin is midpoint of Vive receivers.
@@ -17,7 +21,25 @@ window.ROBOT_MAP_CONFIG = {
 // Match the provisional Webots footprint only when viewing the local simulator.
 if (new URLSearchParams(window.location.search).get('sim') === '1'
     && ['127.0.0.1', 'localhost'].includes(window.location.hostname)) {
+    window.ROBOT_MAP_CONFIG.viveToField = [144/7000, 0, -144/7, 0, 60/7000, -60/7, 0, 0, 1];
     window.ROBOT_MAP_CONFIG.bodyLength = 10;
     window.ROBOT_MAP_CONFIG.bodyWidth = 8;
     window.ROBOT_MAP_CONFIG.bodyCenter = [-1.75, 0];
 }
+
+// Shared by map rendering, goal clicks and calibration tests.
+window.ROBOT_MAP_CONFIG.project = ([x, y]) => {
+    const m = window.ROBOT_MAP_CONFIG.viveToField;
+    const w = m[6]*x + m[7]*y + m[8];
+    if (!Number.isFinite(w) || Math.abs(w) < 1e-12) return [NaN, NaN];
+    return [(m[0]*x+m[1]*y+m[2])/w, (m[3]*x+m[4]*y+m[5])/w];
+};
+window.ROBOT_MAP_CONFIG.unproject = (x, y) => {
+    const m = window.ROBOT_MAP_CONFIG.viveToField;
+    // Solve the two projective equations for raw X/Y.
+    const a = m[0]-x*m[6], b = m[1]-x*m[7], c = x*m[8]-m[2];
+    const d = m[3]-y*m[6], e = m[4]-y*m[7], f = y*m[8]-m[5];
+    const determinant = a*e-b*d;
+    if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) return [NaN, NaN];
+    return [(c*e-b*f)/determinant, (a*f-c*d)/determinant];
+};

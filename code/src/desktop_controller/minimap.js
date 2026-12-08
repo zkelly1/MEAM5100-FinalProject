@@ -16,32 +16,29 @@
             red && blue ? 'Goals: red 25 Hz + blue 662 Hz detected.' :
             red ? 'Red goals · 25 Hz detected' : blue ? 'Blue goals · 662 Hz detected' : 'Goals: no beacon detected.';
     };
-    // Use the same calibration in both directions so clicks and typed goals agree.
+    // Use the same projective calibration in both directions.
     const calibrationValid = () => {
         const m = config.viveToField;
-        return Array.isArray(m) && m.length === 6 && m.every(finite)
-            && Math.abs(m[0] * m[4] - m[1] * m[3]) >= 1e-12;
+        return Array.isArray(m) && m.length === 9 && m.every(finite)
+            && Math.abs(m[0]*(m[4]*m[8]-m[5]*m[7])
+                - m[1]*(m[3]*m[8]-m[5]*m[6])
+                + m[2]*(m[3]*m[7]-m[4]*m[6])) >= 1e-12;
     };
-    const project = p => {
-        const m = config.viveToField;
-        return [m[0] * p[0] + m[1] * p[1] + m[2], m[3] * p[0] + m[4] * p[1] + m[5]];
-    };
-    const fieldToVive = (x, y) => {
-        const m = config.viveToField;
-        const determinant = m[0] * m[4] - m[1] * m[3];
-        return [
-            Math.round(((x - m[2]) * m[4] - m[1] * (y - m[5])) / determinant),
-            Math.round((m[0] * (y - m[5]) - (x - m[2]) * m[3]) / determinant)
-        ];
-    };
+    const project = config.project;
+    const fieldToVive = (x, y) => config.unproject(x, y).map(Math.round);
     const goalStatus = document.getElementById('map_goal_status');
     const grid = config.navigationGrid;
     const blocked = new Set(grid.blockedCells.map(([x,y]) => `${x},${y}`));
-    const blockedPoint = ([x,y]) => blocked.has(`${Math.floor((x-grid.origin[0])/grid.unitsPerCell)},${Math.floor((y-grid.origin[1])/grid.unitsPerCell)}`);
+    // Planner cells use normalized field coordinates, independent of raw calibration.
+    const projectGrid = ([x,y]) => [(x-1000)*144/7000, (y-1000)*60/7000];
+    const blockedPoint = raw => {
+        const [x,y] = project(raw);
+        return blocked.has(`${Math.floor(x/144*70)},${Math.floor(y/60*70)}`);
+    };
     if (calibrationValid()) {
         const tiles = grid.blockedCells.map(([x,y]) => {
-            const [a,b] = project([grid.origin[0]+x*grid.unitsPerCell,grid.origin[1]+y*grid.unitsPerCell]);
-            const [c,d] = project([Math.min(8000,grid.origin[0]+(x+1)*grid.unitsPerCell),Math.min(8000,grid.origin[1]+(y+1)*grid.unitsPerCell)]);
+            const [a,b] = projectGrid([grid.origin[0]+x*grid.unitsPerCell,grid.origin[1]+y*grid.unitsPerCell]);
+            const [c,d] = projectGrid([Math.min(8000,grid.origin[0]+(x+1)*grid.unitsPerCell),Math.min(8000,grid.origin[1]+(y+1)*grid.unitsPerCell)]);
             return `M${a} ${b}H${c}V${d}H${a}Z`;
         }).join(' ');
         attrs('map_blocked', {d: tiles});
@@ -82,8 +79,8 @@
         map.dispatchEvent(new CustomEvent('goal-selected', { detail: fieldToVive(point.x, point.y) }));
     });
 
-    // Decode each planner cell into Vive coordinates before applying field calibration.
-    // Use the cell's lower bound, matching the planner's floor-based conversion.
+    // Decode planner cells in normalized field space, independently of Vive calibration.
+    // Draw cell centers, matching the planner's waypoint targets.
     const showPath = (navigator, preview = false) => {
         attrs('map_route', { visibility: 'hidden' });
         attrs('map_path', { points: '' });
@@ -108,7 +105,7 @@
             label.textContent = 'Cannot display path: check grid configuration and received cell IDs.';
             return;
         }
-        const points = path.map(id => project([
+        const points = path.map(id => projectGrid([
             Math.min(8000, grid.origin[0] + ((id % grid.width) + .5) * grid.unitsPerCell),
             Math.min(8000, grid.origin[1] + (Math.floor(id / grid.width) + .5) * grid.unitsPerCell)
         ]));
@@ -137,7 +134,7 @@
                 return;
             }
             const [x, y] = project(coordinates);
-            if (x < -1e-8 || x > 144 + 1e-8 || y < -1e-8 || y > 60 + 1e-8) {
+            if (!finite(x) || !finite(y) || x < -1e-8 || x > 144 + 1e-8 || y < -1e-8 || y > 60 + 1e-8) {
                 goalStatus.textContent = 'The entered goal is outside the displayed field.';
                 return;
             }
@@ -161,9 +158,7 @@
             showPath(response.navigator, response.preview);
             if (!response.preview) beaconTimer = setTimeout(() => showBeacons(null), 5000);
             robot.setAttribute('visibility','hidden');
-            const m = config.viveToField;
-            if (!Array.isArray(m) || m.length !== 6 || !m.every(finite) ||
-                Math.abs(m[0]*m[4]-m[1]*m[3]) < 1e-12 ||
+            if (!calibrationValid() ||
                 ![config.bodyLength,config.bodyWidth,config.armsLength].every(n => finite(n) && n > 0) ||
                 !pair(config.bodyCenter) || !pair(config.armsPivot)) {
                 status.textContent = 'Field calibration and robot dimensions required.';
@@ -177,6 +172,7 @@
                 return;
             }
             const f=project(front), b=project(back);
+            if (!pair(f) || !pair(b)) { status.textContent="Vive pose outside calibration."; return; }
             const x=(f[0]+b[0])/2, y=(f[1]+b[1])/2;
             if (Math.hypot(f[0]-b[0],f[1]-b[1]) < .001) { status.textContent='Heading unavailable.'; return; }
             // Transform the receiver baseline too: raw heading is in Vive coordinates.

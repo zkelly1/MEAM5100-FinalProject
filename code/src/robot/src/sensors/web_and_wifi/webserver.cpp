@@ -190,6 +190,16 @@ static void sendState()
         stateSnapshot.distance.right.status == TimeOfFlightStatus::WALL_DETECTED) {
         response["distance"]["front_right"] = stateSnapshot.distance.right.distanceMm;
     }
+    response["distance"]["left"] = nullptr;
+    if (stateSnapshot.distance.left.valid &&
+        stateSnapshot.distance.left.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["left"] = stateSnapshot.distance.left.distanceMm;
+    }
+    response["distance"]["cube_bay"] = nullptr;
+    if (stateSnapshot.distance.cubeBay.valid &&
+        stateSnapshot.distance.cubeBay.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["cube_bay"] = stateSnapshot.distance.cubeBay.distanceMm;
+    }
     response["distance"]["back_right"] = nullptr;
     // Navigator: mode, planned cell IDs, and raw/grid coordinates for this search.
     response["navigator"]["mode_idx"] = static_cast<uint8_t>(stateSnapshot.navigator.mode);

@@ -12,12 +12,12 @@
 // Planning budget per main-loop iteration, in microseconds.
 constexpr uint32_t PER_ITERATION_PLANNING_TIME_US = 1000;
 
-// Move slowly, reducing forward speed as the heading error grows.
-constexpr float NAV_FORWARD_SPEED_RPM = 30.0f;
-constexpr float NAV_MAX_TURN_SPEED_RPM = 24.0f;
-constexpr float NAV_HEADING_KP_RPM_PER_DEGREE = 0.45f;
+// Cruise below the 50 RPM limit, reducing speed as heading error grows.
+constexpr float NAV_FORWARD_SPEED_RPM = 40.0f;
+constexpr float NAV_MAX_TURN_SPEED_RPM = 30.0f;
+constexpr float NAV_HEADING_KP_RPM_PER_DEGREE = 0.6f;
 constexpr float NAV_TURN_IN_PLACE_ANGLE_DEGREES = 45.0f;
-constexpr float NAV_WAYPOINT_TOLERANCE_VIVE_UNITS = 20.0f;
+constexpr float NAV_WAYPOINT_TOLERANCE_MM = 10.0f;
 
 // A failed search returns this as the only path entry. Valid cell IDs are nonnegative.
 constexpr int NAV_NO_PATH = -INT_MAX;

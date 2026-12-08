@@ -42,9 +42,10 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // With the Top Hat connected, keep the wheels stopped until stamina is known.
-    const bool requiredSensorsValid = distance.frontTop.valid && distance.right.valid &&
-        position.front.valid && (!ROBOT_TOPHAT_IS_CONNECTED || stamina.valid);
+    // TEMPORARY ToF-only wall-follow test. Restore the original gate below afterwards.
+    // const bool requiredSensorsValid = distance.frontTop.valid && distance.right.valid &&
+    //     position.front.valid && (!ROBOT_TOPHAT_IS_CONNECTED || stamina.valid);
+    const bool requiredSensorsValid = distance.frontTop.valid && distance.right.valid;
 
     switch (wallFollowStatus) {
         // If we are just following the wall, let's make sure
@@ -52,11 +53,11 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         // still have the wall. If both of this is true,
         // we can simply move forward
         case WallFollowStatus::FOLLOWING: {
-            // Check if we have become stuck.
-            if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-                wallFollowStatus = WallFollowStatus::STUCK;
-                break;
-            }
+            // TEMPORARY: disable Vive-based stuck detection for the ToF-only test.
+            // if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
+            //     wallFollowStatus = WallFollowStatus::STUCK;
+            //     break;
+            // }
 
             // We need all required sensors valid to continue measuring.
             // Send a stop command until we get valid readings again.
@@ -102,11 +103,11 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         // we need to rotate to the left (our sensor is on the right)
         // until we are not blocked.
         case WallFollowStatus::PATH_BLOCKED: {
-            // Check if we have become stuck.
-            if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-                wallFollowStatus = WallFollowStatus::STUCK;
-                break;
-            }
+            // TEMPORARY: disable Vive-based stuck detection for the ToF-only test.
+            // if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
+            //     wallFollowStatus = WallFollowStatus::STUCK;
+            //     break;
+            // }
 
             // We need all required sensors valid to continue measuring.
             // Send a stop command until we get valid readings again.
@@ -152,21 +153,17 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         // If we do not have a wall on our right,
         // let's search for one
         case WallFollowStatus::FINDING_WALL: {
-            // Check if we have become stuck.
-            if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-                wallFollowStatus = WallFollowStatus::STUCK;
-                break;
-            }
+            // TEMPORARY: disable Vive-based stuck detection for the ToF-only test.
+            // if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
+            //     wallFollowStatus = WallFollowStatus::STUCK;
+            //     break;
+            // }
 
             // We need all required sensors valid to continue measuring.
             // Send a stop command until we get valid readings again.
             if (!requiredSensorsValid) {
                 break;
             }
-
-            // Define a delta here so we give a little wiggle room after we acquire the wall
-            // so we don't go back and forth between states
-            constexpr uint16_t SIDE_DISTANCE_DELTA_MM = 30;
 
             // If our path becomes blocked, we need to go into the path blocked state
             if(wallDetected(distance.frontTop, WALL_FOLLOWING_FRONT_DISTANCE_MM)) {
@@ -178,7 +175,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
 
             // Otherwise, if we have the wall again, we can just go into the
             // wall following state
-            if(wallDetected(distance.right, WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM - SIDE_DISTANCE_DELTA_MM)) {
+            if(wallDetected(distance.right, WALL_FOLLOWING_SIDE_ACQUIRE_DISTANCE_MM)) {
                 wallFollowStatus = WallFollowStatus::FOLLOWING;
                 if (wallDetected(distance.right, WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM)) {
                     motorInput.leftRpm = WALL_FOLLOWING_TOO_CLOSE_SPEED.first;
@@ -198,6 +195,9 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
             break;
         }
 
+        // TEMPORARY: recovery is disabled with stuck detection. Keep the enum
+        // entry for telemetry compatibility; this state cannot be entered above.
+        /*
         case WallFollowStatus::STUCK: {
             // Recovery sends its own motor command while it is active.
             const StuckStatus status = stuck(webInput, position, stamina, beacon, motor, arms, distance, true);
@@ -207,6 +207,7 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
             
             // If we have become FREED, let's go back to wall following
             resetWallFollow();
+            
             // Wait for the wall sensors before driving forward again.
             if (!requiredSensorsValid) {
                 break;
@@ -215,13 +216,20 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                           WALL_FOLLOWING_FINDING_WALL_SPEED.second, true};
             break;
         }
+        */
+        case WallFollowStatus::STUCK:
+            break;
+
     }
 
+    // TEMPORARY ToF-only test: retain the original Top Hat stop for restoration.
+    /*
     // Stop following the wall if the connected Top Hat reports zero stamina.
     if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
         motorInput.leftRpm = WALL_FOLLOWING_STOP_SPEED.first;
         motorInput.rightRpm = WALL_FOLLOWING_STOP_SPEED.second;
     }
+    */
 
     updateMotorRPM(motorInput);
     lastSentCommand = motorInput;

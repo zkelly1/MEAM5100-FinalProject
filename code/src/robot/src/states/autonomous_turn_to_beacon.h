@@ -4,7 +4,7 @@
 #include <utility>
 
 // Motor speeds in RPM: first is left, second is right.
-constexpr std::pair<float, float> BEACON_DETECTION_TURN_SPEED{-10.0f, 10.0f};
+constexpr std::pair<float, float> BEACON_DETECTION_TURN_SPEED{-20.0f, 20.0f};
 
 // Valid headings are between -180 and 180 degrees.
 #define UNDEFINED (-1000.0f)

@@ -4,7 +4,7 @@
 #include "../../../robot.h"
 #include "distance_sensors.h"
 
-// We use two sensors on the second I2C bus, since the Top Hat uses Wire.
+// We use five sensors on the second I2C bus, since the Top Hat uses Wire.
 static Adafruit_VL53L0X distanceSensors[DISTANCE_SENSOR_COUNT];
 static DistanceReading reading{};
 static uint32_t lastReadTimeMs = 0;
@@ -16,11 +16,13 @@ void setupDistance()
         return;
     }
 
-    // Both sensors start at the same address, so keep them off before we 
+    // The sensors start at the same address, so keep switched sensors off before we
     // reassign their addresses
     for (uint8_t i = 0; i < DISTANCE_SENSOR_COUNT; ++i) {
-        digitalWrite(DISTANCE_XSHUT_PINS[i], LOW);
-        pinMode(DISTANCE_XSHUT_PINS[i], OUTPUT);
+        if (DISTANCE_XSHUT_PINS[i] >= 0) {
+            digitalWrite(DISTANCE_XSHUT_PINS[i], LOW);
+            pinMode(DISTANCE_XSHUT_PINS[i], OUTPUT);
+        }
     }
     delay(10);
 
@@ -29,13 +31,32 @@ void setupDistance()
         return;
     }
 
-    // Then, enable one sensor at a time and give it its own address.
-    for (uint8_t i = 0; i < DISTANCE_SENSOR_COUNT; ++i) {
+    // S4 stays powered across ESP32 resets and can retain its old address.
+    // With every switched sensor off, restore it to the default address.
+    for (uint8_t address : DISTANCE_I2C_ADDRESSES) {
+        Wire1.beginTransmission(address);
+        if (Wire1.endTransmission() == 0) {
+            Wire1.beginTransmission(address);
+            Wire1.write(0x8A); // Select the sensor's register that stores its I2C address.
+            Wire1.write(0x29); // Set that register to the default address (0x29).
+            // Send both bytes to S4 at its old address; it will then respond at 0x29.
+            if (Wire1.endTransmission() != 0) {
+                return;
+            }
+            delay(10);
+        }
+    }
+
+    // S4 has no XSHUT, so address it first; then enable the others one at a time.
+    const uint8_t startOrder[DISTANCE_SENSOR_COUNT] = {3, 0, 1, 2, 4};
+    for (uint8_t i : startOrder) {
         // Stop driving XSHUT low by making the ESP32 pin an input.
         // The sensor board's pull-up then brings XSHUT high, enabling this sensor.
         // Wait 10 ms for it to start before communicating over I2C.
-        pinMode(DISTANCE_XSHUT_PINS[i], INPUT);
-        delay(10);
+        if (DISTANCE_XSHUT_PINS[i] >= 0) {
+            pinMode(DISTANCE_XSHUT_PINS[i], INPUT);
+            delay(10);
+        }
 
         // Start the sensor and start making measurements
         const bool initialized = distanceSensors[i].begin(DISTANCE_I2C_ADDRESSES[i], false, &Wire1);
@@ -43,7 +64,7 @@ void setupDistance()
             distanceSensors[i].startRangeContinuous(DISTANCE_MEASUREMENT_INTERVAL_MS);
 
         // If setup failed, keep this sensor off so it cannot conflict with the next one.
-        if (!started) {
+        if (!started && DISTANCE_XSHUT_PINS[i] >= 0) {
             digitalWrite(DISTANCE_XSHUT_PINS[i], LOW);
             pinMode(DISTANCE_XSHUT_PINS[i], OUTPUT);
         }
@@ -54,20 +75,38 @@ void setupDistance()
 
 static void readSensor(Adafruit_VL53L0X &sensor, uint8_t address, TimeOfFlightReading &sensorReading)
 {
-    // Start with an invalid reading unless we get a new valid measurement.
-    sensorReading = TimeOfFlightReading{};
-    sensorReading.lastUpdateMs = millis();
+    const uint32_t nowMs = millis();
 
-    // First, check that this sensor responds at its assigned I2C address.
-    // A zero result means communication succeeded, just like with the Top Hat.
+    // First check that the sensor responds at its assigned address.
     Wire1.beginTransmission(address);
     if (Wire1.endTransmission() != 0) {
+        sensorReading = TimeOfFlightReading{};
+        sensorReading.lastUpdateMs = nowMs;
         return;
     }
 
-    // If the measurement is still running, let the main loop continue instead of waiting.
-    if (!sensor.isRangeComplete() || sensor.Status != VL53L0X_ERROR_NONE) {
+    const bool measurementComplete = sensor.isRangeComplete();
+
+    // A communication error invalidates the reading immediately.
+    if (sensor.Status != VL53L0X_ERROR_NONE) {
+        sensorReading = TimeOfFlightReading{};
+        sensorReading.lastUpdateMs = nowMs;
         return;
+
+    // Otherwise, if the next measurement is not ready, keep our previous reading.
+    } else if (!measurementComplete) {
+        // Don't keep using that reading forever if the sensor stops completing.
+        if (sensorReading.valid && nowMs - sensorReading.lastUpdateMs >= DISTANCE_READING_MAX_AGE_MS) {
+            sensorReading = TimeOfFlightReading{};
+            sensorReading.lastUpdateMs = nowMs;
+        }
+        // Pending polls do not change the previous measurement's timestamp.
+        return;
+
+    // Otherwise, replace the previous reading with this completed measurement.
+    } else {
+        sensorReading = TimeOfFlightReading{};
+        sensorReading.lastUpdateMs = nowMs;
     }
 
     // Read the distance and acknowledge this measurement so the next one can complete.
@@ -77,20 +116,35 @@ static void readSensor(Adafruit_VL53L0X &sensor, uint8_t address, TimeOfFlightRe
 
     // Only use the result if reading and acknowledging it both succeeded.
     if (readStatus == VL53L0X_ERROR_NONE && clearStatus == VL53L0X_ERROR_NONE) {
-        // Status 0: a surface was detected at a usable distance.
-        if (measurement.RangeStatus == 0) {
-            sensorReading.valid = true;
-            sensorReading.status = TimeOfFlightStatus::WALL_DETECTED;
-            sensorReading.distanceMm = measurement.RangeMilliMeter;
-    
-        // Status 2: the return signal was too weak. No usable distance.
-        // Accept this as "no wall detected," though a wall may still exist.
-        } else if (measurement.RangeStatus == 2) {
-            sensorReading.valid = true;
-            sensorReading.status = TimeOfFlightStatus::NO_WALL_DETECTED;
-        }
+        // A completed result; rejected distances keep the default NO_WALL_DETECTED.
+        sensorReading.valid = true;
         
-        // Other statuses leave valid false
+        // VL53L0X range statuses:
+        // 0 = valid range; 1 = sigma (distance uncertainty) check failed;
+        // 2 = signal-strength check failed; 3 = minimum-range check failed;
+        // 4 = phase check failed; 5 = hardware failure; 255 = no update.
+        switch (measurement.RangeStatus) {
+            //case 1: // Sigma (distance uncertainty) failure
+            case 5: // Hardware failure
+            case 255: // No updated result
+                sensorReading.valid = false;
+                break;
+            case 4: { // Phase failure / no usable return
+                sensorReading.status = TimeOfFlightStatus::NO_WALL_DETECTED;
+                break;
+            }
+
+            default: {
+                if (measurement.RangeMilliMeter >= DISTANCE_REJECTION_THRESHOLD_MM) {
+                    sensorReading.status = TimeOfFlightStatus::NO_WALL_DETECTED;
+                    break;
+                }
+
+                sensorReading.status = TimeOfFlightStatus::WALL_DETECTED;
+                sensorReading.distanceMm = measurement.RangeMilliMeter;
+                break;
+            }
+        }
     }
     sensorReading.lastUpdateMs = millis();
 }
@@ -105,8 +159,12 @@ DistanceReading readDistance()
     if (currentTimeMs - lastReadTimeMs >= DISTANCE_MEASUREMENT_INTERVAL_MS) {
         // Only access the hardware when it is connected.
         if (ROBOT_DISTANCE_IS_CONNECTED) {
-            // GPIO41 is the lower front sensor. GPIO40's position is still unconfirmed.
+            // S1 through S5: front top, front bottom, right, left, cube bay.
+            readSensor(distanceSensors[0], DISTANCE_I2C_ADDRESSES[0], reading.frontTop);
             readSensor(distanceSensors[1], DISTANCE_I2C_ADDRESSES[1], reading.frontBottom);
+            readSensor(distanceSensors[2], DISTANCE_I2C_ADDRESSES[2], reading.right);
+            readSensor(distanceSensors[3], DISTANCE_I2C_ADDRESSES[3], reading.left);
+            readSensor(distanceSensors[4], DISTANCE_I2C_ADDRESSES[4], reading.cubeBay);
         }
 
         // The combined reading is valid only if all five sensor readings are valid.

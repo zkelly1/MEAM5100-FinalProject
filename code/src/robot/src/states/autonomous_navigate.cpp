@@ -1,3 +1,4 @@
+#include "../data/vive_calibration.h"
 #include "autonomous_navigate.h"
 #include <Arduino.h>
 #include "../../robot.h"
@@ -216,17 +217,17 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
 
             // Get how far we are from the target in each direction.
             // Convert to floats first so these differences can be negative.
-            const float dx = static_cast<float>(target.first) - position.front.x;
-            const float dy = static_cast<float>(target.second) - position.front.y;
+            const auto targetMm = viveToFieldMm(target.first, target.second);
+            const auto frontMm = viveToFieldMm(position.front.x, position.front.y);
 
             // Combine the X and Y differences to get the straight-line distance.
-            const float distanceToTarget = std::hypot(dx, dy);
+            const float distanceToTarget = std::hypot(targetMm.first-frontMm.first, targetMm.second-frontMm.second);
 
             // If our front receiver has entered this cell, we've reached it.
             // We can also accept a point within the small distance tolerance.
             // Don't keep turning back toward the center of a cell we're already
             // in, since rotating also moves the front receiver around the axle.
-            if ((currentCell == nextCell || distanceToTarget <= NAV_WAYPOINT_TOLERANCE_VIVE_UNITS) &&
+            if ((currentCell == nextCell || distanceToTarget <= NAV_WAYPOINT_TOLERANCE_MM) &&
                 currentPathIndex + 1 < static_cast<int>(path.size())) {
 
                 ++currentPathIndex;
@@ -278,31 +279,23 @@ static std::pair<int, int> cellToVive(const std::pair<int, int> &cell)
 
     // The last row and column may only contain part of a full cell.
     // Keep their targets inside the range that the Vive accepts.
-    return {
-        std::min(int(VIVE_MAX_COORD), centerX),
-        std::min(int(VIVE_MAX_COORD), centerY)
-    };
+    return mapToVive(std::min(MAP_VIVE_MAX_COORD, centerX),
+                     std::min(MAP_VIVE_MAX_COORD, centerY));
 }
 
-// Set slow wheel speeds from the direction to the next point in the Vive frame.
+// Compute steering in physical field space, using the transformed receiver baseline.
 static void setNavigationMotorSpeeds(const PositionReading &position,
                                     const std::pair<int, int> &target,
                                     MotorInput &motorInput)
 {
-    constexpr float RADIANS_TO_DEGREES = 180.0f / 3.14159265358979323846f;
 
-    // First, let's get the direction from our front receiver to the target.
-    const float dx = static_cast<float>(target.first) - position.front.x;
-    const float dy = static_cast<float>(target.second) - position.front.y;
-
-    // atan2 gives the angle of that direction in radians, so convert it to
-    // degrees to match the heading we get from the Vive receivers.
-    const float targetHeading = std::atan2(dy, dx) * RADIANS_TO_DEGREES;
-
-    // Figure out how much we need to turn from our current heading.
-    // Wrap the difference to +/-180 degrees so we take the shorter turn,
-    // including when the two headings are on opposite sides of +/-180.
-    const float headingError = std::remainder(targetHeading - position.heading, 360.0f);
+    const float targetHeading = viveFieldHeading(position.front.x, position.front.y,
+                                                 target.first, target.second);
+    const float fieldHeading = viveFieldHeading(position.back.x, position.back.y,
+                                                position.front.x, position.front.y);
+    // Coincident receivers or a singular projection cannot supply a steering angle.
+    if (!std::isfinite(targetHeading) || !std::isfinite(fieldHeading)) return;
+    const float headingError = std::remainder(targetHeading - fieldHeading, 360.0f);
 
     // The further we are from facing the target, the more we should turn.
     // Limit that correction so we still turn slowly even for a large error.
@@ -425,9 +418,14 @@ NavigatorReading readNavigator()
 // Convert raw Vive coordinates to grid cells.
 std::pair<int, int> viveToCell(const std::pair<int, int> &coordinates)
 {
+    const auto p = viveToMap(coordinates.first, coordinates.second);
+    // Reject singular/outside points before converting to integer grid indices.
+    if (!std::isfinite(p.first) || !std::isfinite(p.second) ||
+        p.first < 1000-1e-7 || p.second < 1000-1e-7 ||
+        p.first > 8000+1e-7 || p.second > 8000+1e-7) return {-1, -1};
     return {
-        static_cast<int>(std::floor(float(coordinates.first - MAP_VIVE_ORIGIN_X) / MAP_VIVE_UNITS_PER_CELL)),
-        static_cast<int>(std::floor(float(coordinates.second - MAP_VIVE_ORIGIN_Y) / MAP_VIVE_UNITS_PER_CELL))
+        static_cast<int>(std::floor((p.first - MAP_VIVE_ORIGIN_X + 1e-7) / MAP_VIVE_UNITS_PER_CELL)),
+        static_cast<int>(std::floor((p.second - MAP_VIVE_ORIGIN_Y + 1e-7) / MAP_VIVE_UNITS_PER_CELL))
     };
 }
 

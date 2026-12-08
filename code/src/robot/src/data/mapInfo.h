@@ -12,7 +12,8 @@
 // Cell centers inside inflated footprints are blocked, including walls.
 // 53 static collision shapes occupy 2001 cells.
 
-// Shared coordinate bounds for Vive validation and navigation.
+// Normalized planning bounds; hardware raw coordinates are transformed by vive_calibration.h.
+// Also retained as broad receiver validity bounds, not measured field edges.
 constexpr int MAP_VIVE_MIN_COORD = 1000;
 constexpr int MAP_VIVE_MAX_COORD = 8000;
 constexpr int MAP_VIVE_ORIGIN_X = MAP_VIVE_MIN_COORD;
@@ -35,7 +36,7 @@ struct MapGoals {
     std::pair<int, int> coordinates;
 };
 
-// Website goal names and their centers in the provisional raw Vive calibration.
+// Website goal centers in normalized planning coordinates; convert with mapToVive.
 constexpr MapGoals MAP_GOALS[] = {
     {"red low",   {1261, 3625}},
     {"red high",  {3759, 5419}},

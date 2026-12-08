@@ -95,24 +95,24 @@
             <section class="motor motor_left" aria-label="Left Motor">
         <h3>Left Motor <span>RPM</span></h3>
         <div class="rpm_track" role="group" aria-label="Left Motor RPM Comparison">
-            <div class="rpm_scale" aria-hidden="true"><span>+100</span><span>0</span><span>−100</span></div>
-            <div class="rpm_series observed" id="leftObservedRPM_gauge" role="group" aria-label="Left Motor Observed RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
+            <div class="rpm_scale" aria-hidden="true"><span>+50</span><span>0</span><span>−50</span></div>
+            <div class="rpm_series observed" id="leftObservedRPM_gauge" role="group" aria-label="Left Motor Observed RPM" aria-valuemin="-50" aria-valuemax="50" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
-            <div class="rpm_series requested" id="leftRequestedRPM_gauge" role="meter" aria-label="Left Motor Requested RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
+            <div class="rpm_series requested" id="leftRequestedRPM_gauge" role="meter" aria-label="Left Motor Requested RPM" aria-valuemin="-50" aria-valuemax="50" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
         </div>
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="leftRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="leftObservedRPM">—</output></span></div>
     </section>
             <div class="robot_body cad_robot_body" role="group" aria-label="Robot mechanisms at their CAD mounting locations">
-            <div class="distance_sensor distance_front" id="distance_front_sensor" data-valid="false" role="group" aria-label="Front bottom time-of-flight distance">
-                <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M32 27 L8 3 M32 27 L56 3 M32 27 V3"/><path d="M8 3 H56" class="distance_target"/><circle cx="32" cy="27" r="3"/></svg>
-                <span class="distance_value"><output id="distance_front">—</output> <span>mm</span></span>
+            <div class="distance_sensor distance_left" id="distance_left_sensor" data-valid="false" role="group" aria-label="Left time-of-flight distance">
+                <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M59 15 L9 3 M59 15 L9 27 M59 15 H9"/><path d="M9 3 V27" class="distance_target"/><circle cx="59" cy="15" r="3"/></svg>
+                <span class="distance_value"><output id="distance_left" data-distance="left">—</output> <span>mm</span></span>
             </div>
             <div class="distance_sensor distance_right" id="distance_right_sensor" data-valid="false" role="group" aria-label="Front right time-of-flight distance">
                 <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M5 15 L55 3 M5 15 L55 27 M5 15 H55"/><path d="M55 3 V27" class="distance_target"/><circle cx="5" cy="15" r="3"/></svg>
-                <span class="distance_value"><output id="distance_right">—</output> <span>mm</span></span>
+                <span class="distance_value"><output id="distance_right" data-distance="front_right">—</output> <span>mm</span></span>
             </div>
                 <svg class="robot_plan" viewBox="-88 -174 225 330" role="group" aria-label="Top view: scoop across the front; whisker on the rear right upper deck">
                     <text class="plan_direction" x="0" y="-165" text-anchor="middle">FRONT</text>
@@ -155,27 +155,34 @@
                         <text class="onboard_requested" y="12" text-anchor="middle">Req. <tspan id="requested_angle">90°</tspan></text>
                         <text class="onboard_observed" y="24" text-anchor="middle">Obs. <tspan id="observed_angle">—</tspan></text>
                     </g>
+                    <!-- CAD-derived frontTop: forward 117.5, right 64.37 mm. -->
+                    <g class="side_distance" id="distance_front_sensor" data-valid="false" role="group" aria-label="Front top time-of-flight distance">
+                        <path class="tof_beam" d="M64.37 -117.5 L52.37 -153 M64.37 -117.5 L76.37 -153 M64.37 -117.5 V-153"/>
+                        <path class="tof_target" d="M52.37 -153 H76.37"/>
+                        <circle cx="64.37" cy="-117.5" r="3"/>
+                        <text class="tof_value" x="64.37" y="-160" text-anchor="middle"><tspan id="distance_front" data-distance="front_top">—</tspan> mm</text>
+                    </g>
                     <text class="plan_direction" x="0" y="146" text-anchor="middle">BACK</text>
                 </svg>
             </div>
             <section class="motor motor_right" aria-label="Right Motor">
         <h3>Right Motor <span>RPM</span></h3>
         <div class="rpm_track" role="group" aria-label="Right Motor RPM Comparison">
-            <div class="rpm_scale" aria-hidden="true"><span>+100</span><span>0</span><span>−100</span></div>
-            <div class="rpm_series observed" id="rightObservedRPM_gauge" role="group" aria-label="Right Motor Observed RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
+            <div class="rpm_scale" aria-hidden="true"><span>+50</span><span>0</span><span>−50</span></div>
+            <div class="rpm_series observed" id="rightObservedRPM_gauge" role="group" aria-label="Right Motor Observed RPM" aria-valuemin="-50" aria-valuemax="50" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
-            <div class="rpm_series requested" id="rightRequestedRPM_gauge" role="meter" aria-label="Right Motor Requested RPM" aria-valuemin="-100" aria-valuemax="100" aria-valuetext="No Reading">
+            <div class="rpm_series requested" id="rightRequestedRPM_gauge" role="meter" aria-label="Right Motor Requested RPM" aria-valuemin="-50" aria-valuemax="50" aria-valuetext="No Reading">
                 <div class="rpm_fill"></div><div class="rpm_marker"></div>
             </div>
         </div>
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="rightRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="rightObservedRPM">—</output></span></div>
     </section>
             <section class="robot_side_panel" aria-labelledby="side_view_title">
-                <div class="side_view_header"><h3 id="side_view_title">Side View</h3><span>Right side · scoop pitch</span></div>
+                <div class="side_view_header"><h3 id="side_view_title">Side View</h3><span>Right side · scoop + ToF</span></div>
                 <!-- Millimeters in the CAD robot frame: screen x = forward, screen y = -height. -->
-                <svg class="robot_side" viewBox="-145 -195 330 220" role="img" aria-labelledby="side_view_description">
-                    <title id="side_view_description">Robot right-side profile with live requested and observed scoop positions</title>
+                <svg class="robot_side" viewBox="-145 -225 445 250" role="img" aria-labelledby="side_view_description">
+                    <title id="side_view_description">Robot right-side profile with scoop positions and schematic front top, front bottom, and cube bay distance sensors</title>
                     <path class="side_ground" d="M-130 1 H175"/>
                     <circle class="plan_wheel" cx="-77.93" cy="-24.76" r="24.6"/>
                     <path class="side_support" d="M-109.6 -46.35 V-89.35 M24 -46.35 V-89.35 M-91.6 -95.7 V-145.7 M-32.6 -95.7 V-145.7"/>
@@ -194,6 +201,29 @@
                         <g id="observed_scoop_side" class="scoop_shape scoop_observed"><path d="M0 0 L40 0 L46 -22 L62 -22 L62 21 L40 21 Z"/></g>
                         <g id="requested_scoop_side" class="scoop_shape scoop_requested"><path d="M0 0 L40 0 L46 -22 L62 -22 L62 21 L40 21 Z"/></g>
                         <circle class="servo_pivot" r="3"/>
+                    </g>
+                    <!-- CAD-derived front sensor origins: x=117.5; z=76.32 / 25.52 mm. -->
+                    <g class="side_distance" data-valid="false" role="group" aria-label="Front top time-of-flight distance">
+                        <path class="tof_beam" d="M117.5 -76.32 L190 -88.32 M117.5 -76.32 L190 -64.32 M117.5 -76.32 H190"/>
+                        <circle cx="117.5" cy="-76.32" r="3"/>
+                        <path class="tof_target" d="M190 -88.32 V-64.32"/>
+                        <text x="200" y="-82.32">Front top</text>
+                        <text class="tof_value" x="200" y="-67.32"><tspan data-distance="front_top">—</tspan> mm</text>
+                    </g>
+                    <g class="side_distance" data-valid="false" role="group" aria-label="Front bottom time-of-flight distance">
+                        <path class="tof_beam" d="M117.5 -25.52 L190 -37.52 M117.5 -25.52 L190 -13.52 M117.5 -25.52 H190"/>
+                        <circle cx="117.5" cy="-25.52" r="3"/>
+                        <path class="tof_target" d="M190 -37.52 V-13.52"/>
+                        <text x="200" y="-31.52">Front bottom</text>
+                        <text class="tof_value" x="200" y="-16.52"><tspan data-distance="front_bottom">—</tspan> mm</text>
+                    </g>
+                    <g class="side_distance" data-valid="false" role="group" aria-label="Cube bay downward-facing time-of-flight distance">
+                        <path class="tof_bay" d="M25 -87 H93 V-49 H25 Z"/>
+                        <path class="tof_beam" d="M55 -87 L43 -49 M55 -87 L67 -49 M55 -87 V-49"/>
+                        <circle cx="55" cy="-87" r="3"/>
+                        <path class="tof_leader" d="M55 -87 V-193 H90"/>
+                        <text x="95" y="-198">Cube bay</text>
+                        <text class="tof_value" x="95" y="-183"><tspan data-distance="cube_bay">—</tspan> mm</text>
                     </g>
                     <text class="plan_direction" x="-115" y="18">BACK</text>
                     <text class="plan_direction" x="158" y="18" text-anchor="end">FRONT</text>
@@ -304,8 +334,8 @@
                     </svg>
                 </div>
                 <div id="screen_speed" class="speed_control">
-                    <label for="drive_speed" class="label">Target Speed <output id="speed_value">100 RPM</output></label>
-                    <meter id="drive_speed" min="0" max="100" value="0" aria-label="Target Speed in RPM"></meter>
+                    <label for="drive_speed" class="label">Target Speed <output id="speed_value">50 RPM</output></label>
+                    <meter id="drive_speed" min="0" max="50" value="0" aria-label="Target Speed in RPM"></meter>
                 </div>
                 <div id="servo_control" class="servo_control">
                     <div class="label">Kicker arm <output id="servo_control_value">90°</output></div>
@@ -341,10 +371,10 @@
     </section>
 </main>
     <script src="gamepad.js?v=scoop190"></script>
-    <script src="map-config.js?v=demo-navigation"></script>
+    <script src="map-config.js?v=four-corner-2"></script>
     <script src="navigation-grid.js?v=narrow-passages"></script>
-    <script src="minimap.js?v=named-goals"></script>
+    <script src="minimap.js?v=four-corner-2"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=named-goals"></script>
+    <script src="controller.js?v=four-corner-2"></script>
 </body>
 </html>
