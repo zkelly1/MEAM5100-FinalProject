@@ -51,10 +51,10 @@ tracking RMSE from 7.14 to 12.06 RPM.
 ## Wall-Following Settings We Kept
 
 The native simulator build enables `TEAM12_HILL_WALL_CALIBRATION=1`. Physical
-builds keep the previous 10/8 RPM settings, ±20 RPM turns, and lower sensor:
-the hardware driver currently populates only `frontBottom` and `frontRight`.
-Deploying the hill profile to hardware requires implementing and calibrating
-the upper sensor first. The table below describes the simulator profile.
+builds keep the 10/8 RPM settings and ±20 RPM turns. Both builds use
+`frontTop` for wall following. The hardware driver currently populates only
+`frontBottom` and `frontRight`, so wall follow waits for a valid upper reading.
+The table below describes the simulator profile.
 
 | Setting | Value |
 | --- | --- |

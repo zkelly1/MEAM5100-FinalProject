@@ -9,117 +9,112 @@ const char *const BEACON_DETECTION_STATUS_STRS[BEACON_DETECTION_STATUS_COUNT] = 
     "NoBeaconFound"
 };
 
+// Keep the last valid heading and the signed rotation accumulated during this sweep.
 static float previousHeading = UNDEFINED;
 static float sweptDegrees = 0.0f;
+
 static BeaconDetectionStatus detectionStatus = BeaconDetectionStatus::FINDING_BEACON;
-static MotorInputHistory previousMotorInput{};
-static uint32_t lastValidMotorUpdateMs = 0;
 
 void resetBeaconSweep()
 {
     previousHeading = UNDEFINED;
     sweptDegrees = 0.0f;
     detectionStatus = BeaconDetectionStatus::FINDING_BEACON;
-    previousMotorInput = {};
-    lastValidMotorUpdateMs = 0;
 }
 
-BeaconDetectionStatus autonomous_turn_to_beacon(const WebReading &webInput,
-                     const PositionReading &position,
-                     const StaminaReading &stamina,
-                     const BeaconReading &beacon,
-                     const MotorReading &motor,
-                     const ArmsReading &arms,
-                     const DistanceReading &distance,
-                     const bool calledAsSubstate)
+BeaconDetectionStatus autonomous_turn_to_beacon(
+    const WebReading &webInput,
+    const PositionReading &position,
+    const StaminaReading &stamina,
+    const BeaconReading &beacon,
+    const MotorReading &motor,
+    const ArmsReading &arms,
+    const DistanceReading &distance,
+    const bool calledAsSubstate)
 {
-    // Default to stopped before the first valid decision, or after a scan.
+    // Start each loop stopped. Only an active sweep with valid tracking requests a turn.
     MotorInput motorInput{};
     motorInput.valid = true;
-    const uint32_t nowMs = millis();
 
-    // A new decision needs valid heading measurements.
+    // We need both Vive sensors to be valid to get a heading 
+    // and to measure progress in our rotation
     if (position.allReadingsValid && std::isfinite(position.heading)) {
 
-        // If we are finding the beacon (e.g. haven't completed a 360 degree turn / not found it yet)
-        if (detectionStatus == BeaconDetectionStatus::FINDING_BEACON) {
-            if (previousHeading != UNDEFINED) {
-                // Use the shortest signed change across the -180/180 boundary.
-                // Accumulate signed motion so small back-and-forth noise cancels.
-                const float delta = std::remainder(position.heading - previousHeading, 360.0f);
-                sweptDegrees += delta;
+        // Handle the different substates accordingly
+        switch (detectionStatus) {
+            // If we are finding the beacon, we need to keep sweeping 
+            // via a turn and measure how far we've turned in degrees
+            case BeaconDetectionStatus::FINDING_BEACON: {
+                // Accumulate signed rotation so heading wrap and small reversals
+                // do not count as additional sweep distance.
+                if (previousHeading != UNDEFINED) {
+                    sweptDegrees += std::remainder(position.heading - previousHeading, 360.0f);
+                }
+
+                // See if we have found the beacon
+                const bool beaconFound = beacon.valid &&
+                    (beacon.clamped25Hz == BEACON_25_FREQUENCY_HZ ||
+                     beacon.clamped662Hz == BEACON_662_FREQUENCY_HZ);
+                
+                // If we found the beacon, we can just stop
+                if (beaconFound) {
+                    detectionStatus = BeaconDetectionStatus::BEACON_FOUND;
+                
+                // Otherwise, if we spun in a circle and didn't find it, 
+                // let's enter the no beacon found status
+                } else if (std::fabs(sweptDegrees) >= 360.0f) {
+                    detectionStatus = BeaconDetectionStatus::NO_BEACON_FOUND;
+                
+                
+                // Otherwise, keep turning until we hopefully find the beacon
+                } else {
+                    // Keep turning until we see a beacon or finish one revolution.
+                    motorInput.leftRpm = BEACON_DETECTION_TURN_SPEED.first;
+                    motorInput.rightRpm = BEACON_DETECTION_TURN_SPEED.second;
+                }
+
+                break;
             }
-            previousHeading = position.heading;
 
-            // See if we found the beacon
-            const bool beaconFound = beacon.valid &&
-                (beacon.clamped25Hz == BEACON_25_FREQUENCY_HZ ||
-                 beacon.clamped662Hz == BEACON_662_FREQUENCY_HZ);
+            case BeaconDetectionStatus::BEACON_FOUND: {
+                break; 
+            }
 
-            // If we found the beacon, simply update our status
-            if (beaconFound) {
-                detectionStatus = BeaconDetectionStatus::BEACON_FOUND;
+            case BeaconDetectionStatus::NO_BEACON_FOUND: {
+                break;
+            }
             
-            // Otherwise, if we have completed a 360 degree rotation, 
-            // without finding the beacon before, then update status to no beacon found
-            } else if (std::fabs(sweptDegrees) >= 360.0f) {
-                detectionStatus = BeaconDetectionStatus::NO_BEACON_FOUND;
-            
-            
-            // Otherwise, just keep turning
-            } else {
-                motorInput.leftRpm = BEACON_DETECTION_TURN_SPEED.first;
-                motorInput.rightRpm = BEACON_DETECTION_TURN_SPEED.second;
+            default: {
+                break; 
             }
         }
 
-        // Cache the sensor-based decision so that if we lose readings 
-        // for a brief time we don't abruptly stop. 
-        previousMotorInput.calculated = motorInput;
-        lastValidMotorUpdateMs = nowMs;
-
-    } else {
-        // If we've elapsed the timeout period of just using the cached reading, 
-        // let's just stop everything and wait until we have sensors again 
-        if (nowMs - lastValidMotorUpdateMs > MOTOR_COMMAND_TIMEOUT_MS) {
-            motorInput = {0.0f, 0.0f, true};
-        } else {
-            motorInput = previousMotorInput.calculated;
-        }
-        
-        // Do not infer rotation across a tracking gap. Resume measuring from
-        // the next valid heading; any unobserved rotation is not counted.
-        previousHeading = UNDEFINED;
+        // Keep the last valid heading for the next sweep measurement.
+        previousHeading = position.heading;
     }
 
-    
-    // Keep the stamina override and motor update common to every path.
-    if (stamina.valid && stamina.points == 0) {
+    // Stop the turn if the connected Top Hat reports zero stamina.
+    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
         motorInput.leftRpm = 0.0f;
         motorInput.rightRpm = 0.0f;
     }
-    updateMotorRPM(motorInput);
-    previousMotorInput.sent = motorInput;
 
-    // Get the result before resetBeaconSweep() clears detectionStatus
-    // if we are about to end
+    updateMotorRPM(motorInput);
+
+    // Save the result for the caller before clearing the sweep for its next use.
     const BeaconDetectionStatus status = detectionStatus;
 
-    // If we are finished in this state, reset the variables 
-    // used in this state
-    if(detectionStatus == BeaconDetectionStatus::BEACON_FOUND || detectionStatus == BeaconDetectionStatus::NO_BEACON_FOUND) {
-        resetBeaconSweep(); 
+    if (detectionStatus == BeaconDetectionStatus::BEACON_FOUND ||
+        detectionStatus == BeaconDetectionStatus::NO_BEACON_FOUND) {
+        resetBeaconSweep();
 
-        // If we are finished in this state and we are 
-        // not called as a substate, then we can 
-        // just switch back to manual control
-        if(!calledAsSubstate) {
+        // A standalone sweep returns to manual control. A parent state handles
+        // the result itself when it calls this sweep as a substate.
+        if (!calledAsSubstate) {
             previousState = currentState;
             currentState = RobotState::MANUAL_CONTROL;
         }
     }
-
-    // Otherwise, we are still in the FindingBeacon status
 
     return status;
 }

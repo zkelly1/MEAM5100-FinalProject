@@ -59,9 +59,9 @@ def run(args):
                 gx = side*.85 if target == 'ramp' else side*.2
                 gy = .51
                 goal = [round(1000+(gx/.0254+72)*7000/144), round(1000+(gy/.0254+30)*7000/60)]
-                cmd = {'state': {'requested_state_idx': 1}, 'motor': {'leftRPM':0,'rightRPM':0},
+                cmd = {'state': {'requested_state_idx': 1, 'args': {'goal': goal}}, 'motor': {'leftRPM':0,'rightRPM':0},
                        'arms': {'swing': {'angleDegrees':90}, 'scoop': {'angleDegrees':SCOOP}},
-                       'vive': {'goal': goal}, 'metadata': {'timestamp':12}}
+                       'metadata': {'timestamp':12}}
                 request = {'method':'POST', 'body':json.dumps(cmd)}
                 sent = True
 ''')
@@ -120,9 +120,9 @@ def run(args):
         trial += 1''')
         source = source.replace('            if elapsed > 1 and not sent:', '''            if not cube_prepared:
                 request = {'method':'POST', 'body':json.dumps({
-                    'state': {'requested_state_idx':0}, 'motor': {'leftRPM':0,'rightRPM':0},
+                    'state': {'requested_state_idx':0,'args':{}}, 'motor': {'leftRPM':0,'rightRPM':0},
                     'arms': {'swing': {'angleDegrees':90}, 'scoop': {'angleDegrees':CUBE_SCOOP}},
-                    'vive': {'goal':None}, 'metadata': {'timestamp':1}})}
+                    'metadata': {'timestamp':1}})}
                 cube_prepared = True
             if elapsed >= .8 and not cube_placed:
                 pose = body.getPose()

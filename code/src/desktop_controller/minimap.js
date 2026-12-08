@@ -49,6 +49,25 @@
     const marker = document.getElementById('map_selected_goal');
     const map = document.getElementById('field_map');
     const field = document.getElementById('map_coordinates');
+    const goals = map.querySelectorAll('[data-field-goal]');
+    function selectFieldGoal(event) {
+        if (document.getElementById('map_card').dataset.manualGoal !== 'true') return;
+        const goal = event.target.closest('[data-field-goal]');
+        if (!goal || !calibrationValid()) return;
+        const box = goal.getBBox();
+        map.dispatchEvent(new CustomEvent('field-goal-selected', { detail: {
+            value: goal.dataset.fieldGoal,
+            name: goal.getAttribute('aria-label'),
+            coordinates: fieldToVive(box.x + box.width / 2, box.y + box.height / 2)
+        }}));
+    }
+    map.addEventListener('keydown', event => {
+        if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-field-goal]')) {
+            event.preventDefault();
+            selectFieldGoal(event);
+        }
+    });
+    map.addEventListener('click', selectFieldGoal);
     map.addEventListener('click', event => {
         if (document.getElementById('map_card').dataset.selectable !== 'true') return;
         if (!calibrationValid()) {
@@ -102,6 +121,11 @@
     };
 
     window.robotMap = {
+        setGoalMode(manualGoal) {
+            map.setAttribute('role', manualGoal ? 'group' : 'img');
+            map.setAttribute('aria-label', manualGoal ? 'Select a field goal' : 'Field map');
+            for (const goal of goals) goal.setAttribute('tabindex', manualGoal ? '0' : '-1');
+        },
         setGoal(coordinates) {
             marker.setAttribute('visibility', 'hidden');
             if (!pair(coordinates)) {

@@ -27,7 +27,7 @@ static void sendState();
 static void receiveState();
 static void sendJson(int statusCode, const JsonDocument &document);
 static void sendError(int statusCode, const char *message);
-static bool readViveEndpoint(JsonVariantConst value, std::pair<int, int> &point);
+static bool validViveEndpoint(JsonVariantConst value);
 
 // Setup: register the GET and POST endpoints, then start the server.
 void setupServer()
@@ -79,7 +79,7 @@ WebReading communicateWithController(const PositionReading &position,
     // Then, handle any GETs or POSTs
     nextCommand.valid = false;
     server.handleClient();
-    return nextCommand;
+    return std::move(nextCommand);
 }
 
 
@@ -174,7 +174,7 @@ static void sendState()
         response["vive"]["heading"] = stateSnapshot.position.heading;
     }
 
-    // Report all four distance sensors in millimeters; unavailable returns null.
+    // Report the distance sensors in millimeters; unavailable returns null.
     response["distance"]["front_bottom"] = nullptr;
     if (stateSnapshot.distance.frontBottom.valid &&
         stateSnapshot.distance.frontBottom.status == TimeOfFlightStatus::WALL_DETECTED) {
@@ -186,16 +186,11 @@ static void sendState()
         response["distance"]["front_top"] = stateSnapshot.distance.frontTop.distanceMm;
     }
     response["distance"]["front_right"] = nullptr;
-    if (stateSnapshot.distance.frontRight.valid &&
-        stateSnapshot.distance.frontRight.status == TimeOfFlightStatus::WALL_DETECTED) {
-        response["distance"]["front_right"] = stateSnapshot.distance.frontRight.distanceMm;
+    if (stateSnapshot.distance.right.valid &&
+        stateSnapshot.distance.right.status == TimeOfFlightStatus::WALL_DETECTED) {
+        response["distance"]["front_right"] = stateSnapshot.distance.right.distanceMm;
     }
     response["distance"]["back_right"] = nullptr;
-    if (stateSnapshot.distance.backRight.valid &&
-        stateSnapshot.distance.backRight.status == TimeOfFlightStatus::WALL_DETECTED) {
-        response["distance"]["back_right"] = stateSnapshot.distance.backRight.distanceMm;
-    }
-
     // Navigator: mode, planned cell IDs, and raw/grid coordinates for this search.
     response["navigator"]["mode_idx"] = static_cast<uint8_t>(stateSnapshot.navigator.mode);
     response["navigator"]["mode_name"] = stateSnapshot.navigator.modeName;
@@ -219,7 +214,7 @@ static void sendState()
     sendJson(200, response);
 }
 
-// POST /state groups commands under state, motor, arms, vive, and metadata.
+// POST /state groups commands under state, motor, arms, and metadata.
 static void receiveState()
 {
     // Per EdStem #194, increment whenever the device RECEIVES data:
@@ -267,6 +262,42 @@ static void receiveState()
     }
 
 
+    const JsonVariantConst args = command["state"]["args"];
+    if (!args.is<JsonObjectConst>()) {
+        sendError(400, "state.args must be a JSON object");
+        return;
+    }
+    const JsonVariantConst goal = args["goal"];
+    const bool navigating = requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_NAVIGATE);
+    if (navigating || goal.is<JsonArrayConst>()) {
+        if (!validViveEndpoint(goal)) {
+            sendError(400, "state.args.goal must be a pair of integers within the Vive bounds");
+            return;
+        }
+    } else if (!goal.isUnbound() && !goal.is<const char *>()) {
+        sendError(400, "state.args.goal must be a string or a coordinate pair");
+        return;
+    }
+
+    // Metadata: timestamp is milliseconds since the controller started.
+    if (command["metadata"].isUnbound()) {
+        sendError(400, "Missing required key: metadata");
+        return;
+    }
+    if (!command["metadata"].is<JsonObject>()) {
+        sendError(400, "metadata must be a JSON object");
+        return;
+    }
+    if (command["metadata"]["timestamp"].isUnbound()) {
+        sendError(400, "Missing required key: metadata.timestamp");
+        return;
+    }
+
+    if (!command["metadata"]["timestamp"].is<uint32_t>()) {
+        sendError(400, "Expected metadata.timestamp integer");
+        return;
+    }
+
     // Motor: both requested wheel speeds must be finite numbers.
     if (command["motor"].isUnbound()) {
         sendError(400, "Missing required key: motor");
@@ -312,17 +343,10 @@ static void receiveState()
     for (uint8_t i = 0; i < 2; ++i) {
         const bool swing = i == 0;
         const char *name = swing ? "swing" : "scoop";
-        // The swing command is required; an omitted or empty scoop leaves it unchanged.
         JsonVariantConst arm = command["arms"][name];
-        if (!swing && arm.isUnbound()) {
-            continue;
-        }
         if (!arm.is<JsonObjectConst>()) {
             sendError(400, "arms.swing and arms.scoop must be JSON objects");
             return;
-        }
-        if (!swing && arm.as<JsonObjectConst>().size() == 0) {
-            continue;
         }
 
         // Null and strings are not valid angles.
@@ -345,61 +369,18 @@ static void receiveState()
     }
 
 
-    // Vive: require the goal key, even when its value is null.
-    if (command["vive"].isUnbound()) {
-        sendError(400, "Missing required key: vive");
-        return;
-    }
-    if (!command["vive"].is<JsonObject>()) {
-        sendError(400, "vive must be a JSON object");
-        return;
-    }
-    if (command["vive"]["goal"].isUnbound()) {
-        sendError(400, "Missing required key: vive.goal");
-        return;
-    }
-
-    // A null goal is allowed in other states, but not during navigation.
-    const bool hasGoal = !command["vive"]["goal"].isNull();
-    if (static_cast<RobotState>(requestedStateIdx) == RobotState::AUTONOMOUS_NAVIGATE && !hasGoal) {
-        sendError(400, "vive.goal cannot be null for autonomous navigation");
-        return;
-    }
-
-    // Read the supplied goal into its coordinate pair.
-    std::pair<int, int> goalPosXy{};
-    if (hasGoal && !readViveEndpoint(command["vive"]["goal"], goalPosXy)) {
-        sendError(400, "vive.goal must be [x, y]: exactly two integers within the configured Vive bounds");
-        return;
-    }
-
-
-    // Metadata: timestamp is milliseconds since the controller started.
-    if (command["metadata"].isUnbound()) {
-        sendError(400, "Missing required key: metadata");
-        return;
-    }
-    if (!command["metadata"].is<JsonObject>()) {
-        sendError(400, "metadata must be a JSON object");
-        return;
-    }
-    if (command["metadata"]["timestamp"].isUnbound()) {
-        sendError(400, "Missing required key: metadata.timestamp");
-        return;
-    }
-
-    if (!command["metadata"]["timestamp"].is<uint32_t>()) {
-        sendError(400, "Expected metadata.timestamp integer");
-        return;
-    }
-
     // If everything checks out, update the next command.
     // We wait until here so a bad request cannot partially change it.
+    JsonDocument stateArgs;
+    if (!stateArgs.set(args)) {
+        sendError(503, "Insufficient memory for state.args");
+        return;
+    }
+    nextCommand.args = std::move(stateArgs);
     nextCommand.leftRpm = leftRpm;
     nextCommand.rightRpm = rightRpm;
     nextCommand.requestedStateIdx = static_cast<RobotState>(requestedStateIdx);
     nextCommand.timestampMs = command["metadata"]["timestamp"];
-    nextCommand.goalPosXy = goalPosXy;
     nextCommand.arms = armsInput;
     nextCommand.valid = true;
 
@@ -426,8 +407,8 @@ static void sendError(int statusCode, const char *message)
     sendJson(statusCode, response);
 }
 
-// Read a raw Vive endpoint. Leave the output pair unchanged if validation fails.
-static bool readViveEndpoint(JsonVariantConst value, std::pair<int, int> &point)
+// Validate a raw Vive coordinate pair.
+static bool validViveEndpoint(JsonVariantConst value)
 {
     // The endpoint must be an array with exactly two coordinates.
     if (!value.is<JsonArrayConst>()) {
@@ -447,12 +428,6 @@ static bool readViveEndpoint(JsonVariantConst value, std::pair<int, int> &point)
     const int y = coordinates[1].as<int>();
 
     // Both coordinates must be within the same bounds used by the Vive readings.
-    if (x < VIVE_MIN_COORD || x > VIVE_MAX_COORD ||
-        y < VIVE_MIN_COORD || y > VIVE_MAX_COORD) {
-        return false;
-    }
-
-    // Only populate the pair once both coordinates have passed every check.
-    point = {x, y};
-    return true;
+    return x >= VIVE_MIN_COORD && x <= VIVE_MAX_COORD &&
+           y >= VIVE_MIN_COORD && y <= VIVE_MAX_COORD;
 }

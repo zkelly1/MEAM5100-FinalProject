@@ -7,6 +7,8 @@ const ROBOT_ADDRESS = SIMULATOR_MODE ? window.location.origin : "http://192.168.
 const SCOOP_TUCKED_PITCH = 182;
 const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
+const STATE_AUTONOMOUS_GOAL = 3;
+let selectedFieldGoal = null;
 // Keep these raw-coordinate bounds aligned with vive_detection.h.
 const VIVE_MIN_COORD = 1000;
 const VIVE_MAX_COORD = 8000;
@@ -39,13 +41,23 @@ function updateManualControlOptions()
     const manual = requestedState === STATE_MANUAL_CONTROL;
     const navigating = requestedState === STATE_AUTONOMOUS_NAVIGATE;
     element('navigation_options').hidden = !navigating;
-    const mapSlot = element(navigating ? 'navigation_map_slot' : 'manual_map_slot');
+    const goalMode = requestedState === STATE_AUTONOMOUS_GOAL;
+    const manualGoal = goalMode && element('goal_source').value === 'manual';
+    const expanded = navigating || goalMode;
+    element('goal_options').hidden = !goalMode;
+    element('field_goal_hint').hidden = !manualGoal;
+    element('field_goal_hint').textContent = selectedFieldGoal?.name || 'Select a red or blue goal on the map.';
+    const mapSlot = element(goalMode ? 'goal_map_slot' : navigating ? 'navigation_map_slot' : 'manual_map_slot');
     const mapCard = element('map_card');
     if (mapCard.parentElement !== mapSlot) mapSlot.appendChild(mapCard);
-    element('manual_map_slot').hidden = navigating;
-    element('manual_map_slot').parentElement.classList.toggle('navigation_selected', navigating);
-    element('controller_dashboard').classList.toggle('navigation_selected', navigating);
+    element('manual_map_slot').hidden = expanded;
+    element('manual_map_slot').parentElement.classList.toggle('navigation_selected', expanded);
+    element('controller_dashboard').classList.toggle('navigation_selected', expanded);
     mapCard.dataset.selectable = String(navigating);
+    mapCard.dataset.manualGoal = String(manualGoal);
+    window.robotMap?.setGoalMode?.(manualGoal);
+    if (goalMode) window.robotMap?.setGoal(manualGoal ? selectedFieldGoal?.coordinates : null);
+    else updateGoalMarker();
     for (const id of ['goal_x', 'goal_y']) {
         element(id).disabled = !navigating;
         element(id).required = navigating;
@@ -103,18 +115,23 @@ let pendingCommand = null;
 let sendingCommand = false;
 
 // Coordinates are absent until the user supplies a navigation request.
-function readNavigationCommand(requestedState)
+function readStateArgs(requestedState)
 {
-    const vive = { goal: null };
-    if (requestedState !== STATE_AUTONOMOUS_NAVIGATE) return vive;
+    const args = {};
+    if (requestedState === STATE_AUTONOMOUS_GOAL) {
+        if (element('goal_source').value === 'beacon') return { goal: 'auto' };
+        if (!selectedFieldGoal) throw new Error('Select a goal on the map before applying the state.');
+        return { goal: selectedFieldGoal.value };
+    }
+    if (requestedState !== STATE_AUTONOMOUS_NAVIGATE) return args;
     const values = ['x', 'y'].map(axis => element(`goal_${axis}`).value.trim());
     const coordinates = values.map(Number);
     if (values.some(value => value === '') || coordinates.some(value =>
         !Number.isInteger(value) || value < VIVE_MIN_COORD || value > VIVE_MAX_COORD)) {
         throw new Error(`Navigation goal needs X and Y integers from ${VIVE_MIN_COORD} to ${VIVE_MAX_COORD}.`);
     }
-    vive.goal = coordinates;
-    return vive;
+    args.goal = coordinates;
+    return args;
 }
 
 // Serialize POSTs and keep only the latest intent: release replaces any
@@ -122,9 +139,9 @@ function readNavigationCommand(requestedState)
 async function sendDriveCommand()
 {
     const requestedState = Number(element('requested_state').value);
-    let vive;
+    let args;
     try {
-        vive = readNavigationCommand(requestedState);
+        args = readStateArgs(requestedState);
     } catch (error) {
         pendingCommand = null;
         element('request_error').hidden = false;
@@ -143,10 +160,9 @@ async function sendDriveCommand()
         return;
     }
     pendingCommand = {
-        state: { requested_state_idx: requestedState },
+        state: { requested_state_idx: requestedState, args },
         motor: { leftRPM, rightRPM },
         arms: { swing: { angleDegrees: requestedArmsAngle }, scoop: { angleDegrees: requestedScoopAngle } },
-        vive,
         metadata: { timestamp: Math.floor(performance.now()) >>> 0 }
     };
     lastSentArmsAngle = requestedArmsAngle;
@@ -485,8 +501,8 @@ function updateRobotStatus(status)
 function updateGoalMarker()
 {
     try {
-        const vive = readNavigationCommand(STATE_AUTONOMOUS_NAVIGATE);
-        window.robotMap?.setGoal(vive.goal);
+        const args = readStateArgs(STATE_AUTONOMOUS_NAVIGATE);
+        window.robotMap?.setGoal(args.goal);
     } catch (error) {
         window.robotMap?.setGoal(null);
         const anyInput = element('goal_x').value !== '' || element('goal_y').value !== '';
@@ -497,6 +513,11 @@ function updateGoalMarker()
 for (const id of ['goal_x', 'goal_y']) {
     element(id).addEventListener('input', updateGoalMarker);
 }
+element('goal_source').addEventListener('change', updateManualControlOptions);
+element('field_map').addEventListener('field-goal-selected', event => {
+    selectedFieldGoal = event.detail;
+    updateManualControlOptions();
+});
 element('field_map').addEventListener('goal-selected', event => {
     if (Number(element('requested_state').value) !== STATE_AUTONOMOUS_NAVIGATE) return;
     const [x, y] = event.detail;
@@ -677,7 +698,7 @@ function toggleDemoOnly()
 function previewNavigation()
 {
     try {
-        const { goal } = readNavigationCommand(STATE_AUTONOMOUS_NAVIGATE);
+        const { goal } = readStateArgs(STATE_AUTONOMOUS_NAVIGATE);
         const result = window.planDemoPath(goal);
         const navigator = { mode_idx: 2, mode_name: 'FollowingPath', path: result.path };
         window.robotMap.update({

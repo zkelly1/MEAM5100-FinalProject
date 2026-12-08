@@ -2,7 +2,10 @@
 #include "../../robot.h"
 #include "../sensors/web_and_wifi/webserver.h"
 
-void manual_control(const WebReading &webInput,
+const char *const MANUAL_CONTROL_STATUS_STRS[1] = {"RECEIVING_CONTROL"};
+static ManualControlStatus manualControlStatus = ManualControlStatus::RECEIVING_CONTROL;
+
+ManualControlStatus manual_control(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
@@ -11,23 +14,40 @@ void manual_control(const WebReading &webInput,
                      const DistanceReading &distance,
                      const bool calledAsSubstate)
 {
-    // Manual tasks: score cubes, drive the ramp, read a beacon, and tackle the TA bot.
+    // Define the motor and arms input. Motor input 
+    // is defined as a stop with valid true to force a stop 
+    // on invalid commands
     MotorInput motorInput{};
-    motorInput.valid = webInput.valid;
-    motorInput.leftRpm = webInput.leftRpm;
-    motorInput.rightRpm = webInput.rightRpm;
+    motorInput.valid = true;
+    ArmsInput armsInput{};
 
-    // If we have no stamina, stop even if there is no new web input.
-    if (stamina.valid && stamina.points == 0) {
+    switch (manualControlStatus) {
+        // Hnalde the receiving command state
+        case ManualControlStatus::RECEIVING_CONTROL:
+
+            // If we received valid input from the 
+            // web, let's control the robot
+            if (webInput.valid) {
+                motorInput = {webInput.leftRpm, webInput.rightRpm, true};
+                armsInput = webInput.arms;
+            }
+            
+            break;
+        
+        default:
+            break; 
+    }
+
+    // Stop on zero stamina from the connected Top Hat, even between controller commands.
+    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
         motorInput.leftRpm = 0.0f;
         motorInput.rightRpm = 0.0f;
         motorInput.valid = true;
     }
 
+    // Update the motor and the arms input
     updateMotorRPM(motorInput);
+    updateArms(armsInput);
 
-    // Send the requested arm angle when we have a new web command.
-    if (webInput.valid) {
-        updateArms(webInput.arms);
-    }
+    return manualControlStatus;
 }

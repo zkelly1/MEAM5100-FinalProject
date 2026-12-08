@@ -31,13 +31,11 @@
     "clear": 40
   },
   {
-    "name": "top60",
-    "upper": 1
+    "name": "top60"
   },
   {
     "name": "top80",
     "speed": 80,
-    "turn": 50,
-    "upper": 1
+    "turn": 50
   }
 ]

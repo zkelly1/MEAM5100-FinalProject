@@ -3,6 +3,7 @@
 #include "src/sensors/web_and_wifi/webserver.h"
 
 #include "src/states/manual_control.h"
+#include "src/states/stuck.h"
 #include "src/states/autonomous_navigate.h"
 #include "src/states/autonomous_wall_follow.h"
 #include "src/states/autonomous_goal.h"
@@ -54,12 +55,12 @@ void manuallyChangeState(const WebReading &webInput)
         {0.0f, true}, // Swing: forward, along the chassis.
         {0.0f, true}  // Scoop: tucked inside the robot.
     };
-    updateArms(tuckedArmsInput);
 
     switch (currentState) {
         // If we are entering an the autonomous beacon finding state, let's clear it
         // to prepare for this search
         case RobotState::AUTONOMOUS_FIND_BEACON: {
+            updateArms(tuckedArmsInput);
             resetBeaconSearch();
             break;
         }
@@ -67,6 +68,7 @@ void manuallyChangeState(const WebReading &webInput)
         // If we are entering an the autonomous beacon finding state, let's clear it
         // to prepare for this search
         case RobotState::AUTONOMOUS_TURN_TO_BEACON: {
+            updateArms(tuckedArmsInput);
             resetBeaconSweep();
             break;
         }
@@ -74,31 +76,38 @@ void manuallyChangeState(const WebReading &webInput)
         // If we are entering the navigation state, let's clear it to prepare for this
         // search
         case RobotState::AUTONOMOUS_NAVIGATE: {
+            updateArms(tuckedArmsInput);
             resetNav();
             break;
         }
 
-        // Start wall following with a fresh status and motor cache.
+        // Start wall following with a fresh status and stuck tracking.
         case RobotState::AUTONOMOUS_WALL_FOLLOW: {
+            updateArms(tuckedArmsInput);
             resetWallFollow();
             break;
         }
 
         case RobotState::AUTONOMOUS_FIND_CUBE: {
+            updateArms(tuckedArmsInput);
             resetCubeSearch();
             break;
         }
 
         case RobotState::AUTONOMOUS_GOAL: {
+            updateArms(tuckedArmsInput);
             resetGoal();
             break;
         }
 
+        case RobotState::STUCK:
+            resetStuck();
+            break;
+        
         default: {
             break;
         }
     }
-
 }
 
 void loop()
@@ -121,16 +130,8 @@ void loop()
         manuallyChangeState(webInput);
     }
 
-    // TODO: Instead of going back to manual control, let's make it go back
-    // to previous state, so we can use other states as substates of others
-    // e.g. for find the beacon, turn to face the beacon for a little bit,
-    // then move to a different map position, rotate, etc
-
-    // Reset sweep progress on entry, including after an interrupted scan.
-
     // Run the behavior for the current state.
     // States without a returned status use UNKNOWN instead of the previous status.
-    robotStatus = "UNKNOWN";
     switch (currentState) {
 
         /* We will accomplish the following with manual control:
@@ -142,7 +143,8 @@ void loop()
            // DONE
         */
         case RobotState::MANUAL_CONTROL: {
-            manual_control(webInput, position, stamina, beacon, motor, arms, distance);
+            const ManualControlStatus status = manual_control(webInput, position, stamina, beacon, motor, arms, distance);
+            robotStatus = MANUAL_CONTROL_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
@@ -205,6 +207,12 @@ void loop()
         case RobotState::AUTONOMOUS_FIND_CUBE: {
             const CubeSearchStatus status = autonomous_find_cube(webInput, position, stamina, beacon, motor, arms, distance);
             robotStatus = CUBE_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
+            break;
+        }
+
+        case RobotState::STUCK: {
+            const StuckStatus status = stuck(webInput, position, stamina, beacon, motor, arms, distance);
+            robotStatus = STUCK_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 

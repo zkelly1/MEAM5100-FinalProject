@@ -41,9 +41,9 @@ class Recorder:
         if now >= 1 and not self.sent:
             self.sent = True
             return {'method':'POST','body':json.dumps({
-                'state':{'requested_state_idx':2},'motor':{'leftRPM':0,'rightRPM':0},
+                'state':{'requested_state_idx':2,'args':{}},'motor':{'leftRPM':0,'rightRPM':0},
                 'arms':{'swing':{'angleDegrees':0},'scoop':{'angleDegrees':0}},
-                'vive':{'goal':None},'metadata':{'timestamp':1}})}
+                'metadata':{'timestamp':1}})}
         return None
 
     def capture(self, now):

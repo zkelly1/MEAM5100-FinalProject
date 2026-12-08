@@ -5,6 +5,7 @@
 #pragma once
 
 #include <utility>
+#include <ArduinoJson.h>
 #include "../../../robot.h"
 
 struct NavigatorReading;
@@ -18,8 +19,7 @@ struct NavigatorReading;
 
 struct WebReading {
     bool valid = false;
-    // An unused goal keeps its default coordinates; navigation goals are validated on receipt.
-    std::pair<int, int> goalPosXy{};
+    JsonDocument args;
     float leftRpm = 0.0f;
     float rightRpm = 0.0f;
     RobotState requestedStateIdx = RobotState::MANUAL_CONTROL;

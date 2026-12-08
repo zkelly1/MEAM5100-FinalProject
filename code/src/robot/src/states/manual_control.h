@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
+enum class ManualControlStatus : uint8_t { RECEIVING_CONTROL };
+extern const char *const MANUAL_CONTROL_STATUS_STRS[1];
+
 struct WebReading;
 struct PositionReading;
 struct StaminaReading;
@@ -8,7 +13,7 @@ struct MotorReading;
 struct ArmsReading;
 struct DistanceReading;
 
-void manual_control(const WebReading &webInput,
+ManualControlStatus manual_control(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,

@@ -193,7 +193,7 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 .map_goal.blue[data-detected="true"] { fill:#268cff; stroke:#145ac4; }
 
 /* Navigation inputs use the same raw Vive coordinates as telemetry. */
-#navigation_options { grid-column:1 / -1; min-width:0; margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:8px; }
+#goal_options, #navigation_options { grid-column:1 / -1; min-width:0; margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:8px; }
 #navigation_options legend { font-size:.875rem; }
 .navigation_coordinates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
 .navigation_coordinates label { display:grid; gap:6px; font-size:.875rem; }
@@ -397,3 +397,6 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 #beacon_frequency { font-size:.875rem; font-weight:600; margin-top:4px; }
 @keyframes beacon-flow { to { transform:translateX(-320px); } }
 @media(prefers-reduced-motion:reduce) { .beacon_signal .beacon_trace { animation:none; } }
+
+.map_card[data-manual-goal="true"] [data-field-goal] { cursor:pointer; }
+.map_card[data-manual-goal="true"] [data-field-goal]:is(:hover, :focus-visible) { stroke:var(--ink); stroke-width:1; }

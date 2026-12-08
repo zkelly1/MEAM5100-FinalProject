@@ -97,17 +97,18 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // Start a new search by ensuring all previous search related
-    // functionality is cleared and start / goal are established
-    if (webInput.valid && searchGoalXy != webInput.goalPosXy) {
-        // Clear out any searching we have so far.
-        resetNav();
+    // The website and parent states both supply a Vive coordinate pair in args["goal"].
+    if (webInput.valid) {
+        const JsonArrayConst coordinates = webInput.args["goal"].as<JsonArrayConst>();
+        const std::pair<int, int> goal{coordinates[0].as<int>(), coordinates[1].as<int>()};
 
-        // Save the goal even if we need to wait for a valid starting position.
-        searchGoalXy = webInput.goalPosXy;
-        searchGoalCell = viveToCell(searchGoalXy);
+        // If we have a new goal, update the target goal we are searching for
+        if (goal != searchGoalXy) {
+            resetNav();
+            searchGoalXy = goal;
+            searchGoalCell = viveToCell(goal);
+        }
     }
-
 
     // If we are planning the path, we need to continue
     // expanding A* while not moving, otherwise, just follow it
@@ -241,8 +242,8 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
         }
     }
 
-    // Stamina affects motor output, not planning.
-    if (!stamina.valid || stamina.points == 0) {
+    // Keep planning, but stop the wheels if the connected Top Hat reports zero stamina or has no valid reading.
+    if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0)) {
         motorInput.leftRpm = 0.0f;
         motorInput.rightRpm = 0.0f;
     }

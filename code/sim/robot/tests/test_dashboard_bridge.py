@@ -23,9 +23,9 @@ from dashboard_bridge import Exchange, start_server
 
 
 def command(state=0, left=40, right=20, goal=None):
-    return {'state': {'requested_state_idx': state}, 'motor': {'leftRPM': left, 'rightRPM': right},
-            'arms': {'swing': {'angleDegrees': 60}, 'scoop': {}},
-            'vive': {'goal': goal}, 'metadata': {'timestamp': 12}}
+    return {'state': {'requested_state_idx': state, 'args': {} if goal is None else {'goal': goal}}, 'motor': {'leftRPM': left, 'rightRPM': right},
+            'arms': {'swing': {'angleDegrees': 60}, 'scoop': {'angleDegrees': 0}},
+            'metadata': {'timestamp': 12}}
 
 
 def readings():
@@ -208,17 +208,17 @@ class FirmwareTests(unittest.TestCase):
         # No minimum turn time: exit as soon as the clear threshold is reached.
         self.assertEqual(sample(200), 'FOLLOWING')
 
-    def test_wall_follow_stops_after_prolonged_sensor_failure(self):
+    def test_wall_follow_stops_on_required_sensor_failure(self):
         self.inputs['distance'] = {'front_top': 900, 'front_right': 100}
         self.post(command(2))
         self.tick(ticks=8)
         fields = [(self.inputs['distance'], 'front_top'), (self.inputs['distance'], 'front_right'),
-                  (self.inputs['vive'], 'front'), (self.inputs, 'stamina')]
+                  (self.inputs['vive'], 'front')]
         for container, key in fields:
             with self.subTest(sensor=key):
                 original = container[key]
                 container[key] = None
-                self.tick(ticks=150)
+                self.tick()
                 data = self.get()
                 self.assertEqual(data['state']['status'], 'FOLLOWING')
                 self.assertEqual(data['motor']['leftRequestedRPM'], 0)
@@ -229,53 +229,20 @@ class FirmwareTests(unittest.TestCase):
                 self.assertEqual(data['state']['status'], 'FOLLOWING')
                 self.assertEqual(data['motor']['leftRequestedRPM'], 60)
 
-    def test_autonomous_sensor_dropout_holds_then_expires_and_recovers(self):
-        scenarios = [
-            (2, 'distance', 'front_top', (60, 48)),
-            (2, 'distance', 'front_right', (60, 48)),
-            (2, 'vive', 'front', (60, 48)),
-            (2, None, 'stamina', (60, 48)),
-            (5, 'vive', 'front', (-10, 10)),
-            (5, 'vive', 'back', (-10, 10)),
-        ]
-        for state, group, key, expected in scenarios:
-            # Exercise unsigned millis() rollover as well as ordinary time.
-            for start in (100, 0xfffffe00):
-                with self.subTest(state=state, sensor=(group, key), start=start):
-                    firmware, inputs = Firmware(), readings()
-                    self.addCleanup(firmware.close)
-                    inputs['distance']['front_right'] = 300
-                    self.assertEqual(requested_motor_at(firmware, inputs, start, command(state)), expected)
-                    self.assertEqual(requested_motor_at(firmware, inputs, start+100), expected)
-                    container = inputs[group] if group else inputs
-                    original = container[key]
-                    container[key] = None
-                    # Repeated holds must not renew the last-valid timestamp.
-                    for elapsed in (50, 300, 749, 750):
-                        self.assertEqual(requested_motor_at(firmware, inputs, start+100+elapsed), expected)
-                    for elapsed in (751, 900, 1000):
-                        self.assertEqual(requested_motor_at(firmware, inputs, start+100+elapsed), (0, 0))
-                    container[key] = original
-                    self.assertEqual(requested_motor_at(firmware, inputs, start+1200), expected)
-
-    def test_autonomous_hold_cache_is_saved_before_stamina_override(self):
-        for state, expected in ((2, (60, 48)), (5, (-10, 10))):
-            with self.subTest(state=state):
+    def test_beacon_turn_stops_on_tracking_loss_and_resumes(self):
+        for sensor in ('front', 'back'):
+            with self.subTest(sensor=sensor):
                 firmware, inputs = Firmware(), readings()
                 self.addCleanup(firmware.close)
-                inputs['distance']['front_right'] = 300
-                inputs['stamina'] = 0
-                self.assertEqual(requested_motor_at(firmware, inputs, 100, command(state)), (0, 0))
-                inputs['vive']['front'] = None
-                inputs['stamina'] = 100
-                self.assertEqual(requested_motor_at(firmware, inputs, 150), expected)
-                inputs['stamina'] = 0
-                self.assertEqual(requested_motor_at(firmware, inputs, 200), (0, 0))
-                inputs['stamina'] = 100
-                self.assertEqual(requested_motor_at(firmware, inputs, 250), expected)
-                self.assertEqual(requested_motor_at(firmware, inputs, 851), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 100, command(5)), (-10, 10))
+                original = inputs['vive'][sensor]
+                inputs['vive'][sensor] = None
+                self.assertEqual(requested_motor_at(firmware, inputs, 101), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 1100), (0, 0))
+                inputs['vive'][sensor] = original
+                self.assertEqual(requested_motor_at(firmware, inputs, 1101), (-10, 10))
 
-    def test_autonomous_hold_cache_starts_empty_and_resets_on_reentry(self):
+    def test_autonomous_states_stop_on_entry_without_tracking(self):
         for state, expected in ((2, (60, 48)), (5, (-10, 10))):
             with self.subTest(state=state):
                 firmware, inputs = Firmware(), readings()
@@ -288,16 +255,15 @@ class FirmwareTests(unittest.TestCase):
                 self.assertEqual(requested_motor_at(firmware, inputs, 100), expected)
                 self.assertEqual(requested_motor_at(firmware, inputs, 150, command(0, left=0, right=0)), (0, 0))
                 inputs['vive']['front'] = None
-                # Reenter before the old cache would otherwise have expired.
                 self.assertEqual(requested_motor_at(firmware, inputs, 200, command(state)), (0, 0))
 
-    def test_wall_follow_holds_the_latest_transition_command(self):
+    def test_wall_follow_stops_when_blocked_turn_loses_front_reading(self):
         self.inputs['distance'] = {'front_top': 900, 'front_right': 300}
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 100, command(2)), (60, 48))
         self.inputs['distance']['front_top'] = 50
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 150), (-40, 40))
         self.inputs['distance']['front_top'] = None
-        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 200), (-40, 40))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 200), (0, 0))
 
     def test_stall_reverse_turns_then_searches(self):
         for right, recovery in ((50, (-10, -20)), (100, (-20, -10)), (300, (-20, -10))):
@@ -308,7 +274,8 @@ class FirmwareTests(unittest.TestCase):
                 requested_motor_at(firmware, inputs, 0, command(2))
                 for now in range(50, 1000, 50):
                     self.assertNotEqual(requested_motor_at(firmware, inputs, now), recovery)
-                for now in range(1000, 4000, 50):
+                self.assertEqual(requested_motor_at(firmware, inputs, 1000), (0, 0))
+                for now in range(1050, 4000, 50):
                     self.assertEqual(requested_motor_at(firmware, inputs, now), recovery)
                 self.assertEqual(requested_motor_at(firmware, inputs, 4000), (60, 48))
 
@@ -331,7 +298,8 @@ class FirmwareTests(unittest.TestCase):
         requested_motor_at(self.firmware, self.inputs, 0, command(2))
         for now in range(50, 1000, 50):
             self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-40, 40))
-        for now in range(1000, 4000, 50):
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1000), (0, 0))
+        for now in range(1050, 4000, 50):
             self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (40, -40))
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 4000), (60, 48))
 
@@ -342,7 +310,8 @@ class FirmwareTests(unittest.TestCase):
         self.inputs['vive']['heading'] = -179
         for now in range(50, 1050, 50):
             speeds = requested_motor_at(self.firmware, self.inputs, now)
-        self.assertEqual(speeds, (40, -40))
+        self.assertEqual(speeds, (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1050), (40, -40))
 
     def test_heading_loss_restarts_turn_progress_window(self):
         self.inputs['distance'] = {'front_top': 50, 'front_right': 100}
@@ -355,7 +324,8 @@ class FirmwareTests(unittest.TestCase):
         self.inputs['vive']['heading'] = 0
         for now in range(2500, 3500, 50):
             self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-40, 40))
-        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 3500), (40, -40))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 3500), (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 3550), (40, -40))
 
     def test_forward_to_turn_starts_new_progress_window(self):
         self.inputs['distance'] = {'front_top': 900, 'front_right': 100}
@@ -365,7 +335,8 @@ class FirmwareTests(unittest.TestCase):
         self.inputs['distance']['front_top'] = 50
         for now in range(500, 1500, 50):
             self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (-40, 40))
-        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1500), (40, -40))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1500), (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1550), (40, -40))
 
     def test_stall_window_restarts_after_stamina_or_position_loss(self):
         for missing in ('position', 'stamina'):
@@ -522,7 +493,7 @@ class FirmwareTests(unittest.TestCase):
         cmd['arms']['scoop'] = {'angleDegrees': 150}
         self.post(cmd)
         self.assertEqual(self.tick(ticks=3)['servo_degrees'], {'swing': 60, 'scoop': 150})
-        cmd['arms'] = {'swing': {'angleDegrees': 25}, 'scoop': {}}
+        cmd['arms'] = {'swing': {'angleDegrees': 25}, 'scoop': {'angleDegrees': 150}}
         self.post(cmd)
         self.assertEqual(self.tick(ticks=3)['servo_degrees'], {'swing': 25, 'scoop': 150})
 
@@ -536,6 +507,21 @@ class FirmwareTests(unittest.TestCase):
                 self.assertEqual(self.tick()['servo_degrees'], {'swing': 120, 'scoop': 150})
                 self.post(command(state, goal=[2250,2650]))
                 self.assertEqual(self.tick()['servo_degrees'], {'swing': 0, 'scoop': 0})
+
+    def test_direct_stuck_recovery_finishes_and_restarts_on_reentry(self):
+        initial = command(0)
+        initial["arms"]["scoop"] = {"angleDegrees": 120}
+        self.post(initial)
+        for start in (100, 4000):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, start, command(7)), (-20, -10))
+            self.assertEqual(self.get()['state']['status'], 'RECOVERING')
+            self.assertEqual(self.tick()['servo_degrees']['scoop'], 120)
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, start + 3000), (0, 0))
+            state = self.get()['state']
+            self.assertEqual(state['current_state_idx'], 0)
+            self.assertEqual(state['previous_state_idx'], 7)
+            self.assertEqual(state['status'], 'RECEIVING_CONTROL')
+            self.assertEqual(self.tick()['servo_degrees']['scoop'], 120)
 
     def test_find_cube_placeholder_stops_and_reports_searching(self):
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 100,
@@ -623,10 +609,24 @@ class FirmwareTests(unittest.TestCase):
         self.assertFalse(data['tophat']['is_mobile'])
         self.assertIsNone(data['distance']['front_right'])
 
+    def test_goal_argument_types(self):
+        for state, goal, expected in [
+            (3, 'high', 202), (3, [2500, 3000], 202), (3, None, 202),
+            (3, True, 400), (3, [999, 3000], 400),
+            (1, 'high', 400), (1, None, 400), (1, [2500, 3000], 202),
+        ]:
+            with self.subTest(state=state, goal=goal):
+                self.assertEqual(self.tick('POST', command(state, goal=goal))['http_status'], expected)
+
     def test_original_http_validation_is_atomic(self):
         self.post(command())
         for mutate in [lambda c: c['motor'].update(leftRPM='invalid'),
                        lambda c: c['arms']['swing'].update(angleDegrees=181),
+                       lambda c: c['arms'].pop('swing'),
+                       lambda c: c['arms'].pop('scoop'),
+                       lambda c: c['arms']['scoop'].clear(),
+                       lambda c: c['state'].update(args=[]),
+                       lambda c: c['state'].update(args={'goal': [1, 2]}),
                        lambda c: c['state'].update(requested_state_idx=99),
                        lambda c: c['state'].update(requested_state_idx=1)]:
             bad = command(left=80)

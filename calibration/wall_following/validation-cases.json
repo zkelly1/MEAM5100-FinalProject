@@ -1,29 +1,23 @@
 [
   {
-    "name": "repeat1",
-    "upper": 1
+    "name": "repeat1"
   },
   {
-    "name": "repeat2",
-    "upper": 1
+    "name": "repeat2"
   },
   {
-    "name": "repeat3",
-    "upper": 1
+    "name": "repeat3"
   },
   {
     "name": "yaw-minus3",
-    "upper": 1,
     "yaw": -3
   },
   {
     "name": "yaw-plus3",
-    "upper": 1,
     "yaw": 3
   },
   {
     "name": "start-low",
-    "upper": 1,
     "start": [
       -1.1,
       -0.52,
@@ -32,7 +26,6 @@
   },
   {
     "name": "start-high",
-    "upper": 1,
     "start": [
       -1.1,
       -0.48,
@@ -41,7 +34,6 @@
   },
   {
     "name": "top65",
-    "upper": 1,
     "speed": 65
   }
 ]

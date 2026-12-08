@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Robot Controller</title>
-    <link rel="stylesheet" href="controller.css?v=corner-map-170">
+    <link rel="stylesheet" href="controller.css?v=goal-selection">
 </head>
 <body>
 <main>
@@ -48,17 +48,25 @@
             <div class="card_header"><h2 id="map_title">Field Map</h2><span class="view_label">Top + Side Views</span></div>
             <svg id="field_map" viewBox="-4 -4 152 68" role="img" aria-label="Field map: click to select a navigation goal, then Apply State" aria-describedby="map_goal_status" preserveAspectRatio="xMidYMid meet">
                 <g id="map_coordinates" transform="translate(0 60) scale(1 -1)">
-                    <image href="field-map.svg?v=open-field" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
+                    <image href="field-map.svg?v=fixed-field" width="144" height="60" transform="translate(0 60) scale(1 -1)"/>
                     <path id="map_blocked" fill="#64748b" opacity=".25" pointer-events="none"/>
                     <g id="map_goal_red" class="map_goal red" data-detected="false">
-                        <rect x=".75" y="10" width="10" height="25"/>
-                        <rect x="0" y="27.5" width=".75" height="5"/>
-                        <rect x="54" y="35.25" width="5.5" height="5.25"/>
+                        <g data-field-goal="red low" role="button" aria-label="Red low goal">
+                            <rect x=".75" y="10" width="10" height="25"/>
+                            <rect x="0" y="27.5" width=".75" height="5"/>
+                        </g>
+                        <g data-field-goal="red high" role="button" aria-label="Red high goal">
+                            <rect x="54" y="35.25" width="5.5" height="5.25"/>
+                        </g>
                     </g>
                     <g id="map_goal_blue" class="map_goal blue" data-detected="false">
-                        <rect x="133.25" y="10" width="10" height="25"/>
-                        <rect x="143.25" y="27.5" width=".75" height="5"/>
-                        <rect x="84.5" y="35.25" width="5.5" height="5.25"/>
+                        <g data-field-goal="blue low" role="button" aria-label="Blue low goal">
+                            <rect x="133.25" y="10" width="10" height="25"/>
+                            <rect x="143.25" y="27.5" width=".75" height="5"/>
+                        </g>
+                        <g data-field-goal="blue high" role="button" aria-label="Blue high goal">
+                            <rect x="84.5" y="35.25" width="5.5" height="5.25"/>
+                        </g>
                     </g>
                     <g id="map_route" visibility="hidden" pointer-events="none">
                         <polyline id="map_path" fill="none" stroke="#087e8b" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
@@ -206,6 +214,7 @@
                         <option value="4">Autonomous · Find Beacon</option>
                         <option value="5">Autonomous · Turn to Beacon</option>
                         <option value="6">Autonomous · Find Cube</option>
+                        <option value="7">Stuck recovery</option>
                     </select>
                     <button id="send" class="primary" type="submit">Apply State</button>
                 </div>
@@ -217,6 +226,16 @@
                         <label for="goal_y">Goal Y<input id="goal_y" type="number" step="1" disabled></label>
                     </div>
                     <div id="navigation_map_slot"></div>
+                </fieldset>
+                <fieldset id="goal_options" hidden>
+                    <legend>Goal selection</legend>
+                    <label for="goal_source">Goal source</label>
+                    <select id="goal_source">
+                        <option value="beacon">Auto</option>
+                        <option value="manual">Manually select a goal</option>
+                    </select>
+                    <p id="field_goal_hint" class="hint" aria-live="polite" hidden></p>
+                    <div id="goal_map_slot"></div>
                 </fieldset>
                 <!-- Manual input options. Input selection does not start movement until controls are released. -->
                 <div id="manual_control_options" class="manual_control_options" role="group" aria-label="Manual Control input">
@@ -324,8 +343,8 @@
     <script src="gamepad.js?v=scoop190"></script>
     <script src="map-config.js?v=demo-navigation"></script>
     <script src="navigation-grid.js?v=narrow-passages"></script>
-    <script src="minimap.js?v=navigation-clearance"></script>
+    <script src="minimap.js?v=named-goals"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=scoop-pitch3"></script>
+    <script src="controller.js?v=named-goals"></script>
 </body>
 </html>

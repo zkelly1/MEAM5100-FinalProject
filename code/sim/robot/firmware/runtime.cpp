@@ -77,10 +77,11 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     };
     fill_distance(distance.frontBottom, "front_bottom");
     fill_distance(distance.frontTop, "front_top");
-    fill_distance(distance.frontRight, "front_right");
-    fill_distance(distance.backRight, "back_right");
+    fill_distance(distance.right, "front_right");
+    fill_distance(distance.left, "left");
+    fill_distance(distance.cubeBay, "cube_bay");
     distance.allReadingsValid = distance.frontBottom.valid && distance.frontTop.valid &&
-                                distance.frontRight.valid && distance.backRight.valid;
+                                distance.right.valid && distance.left.valid && distance.cubeBay.valid;
     distance.lastUpdateMs = now_ms;
     stamina.valid = data["stamina"].is<uint8_t>();
     stamina.points = data["stamina"] | 0;

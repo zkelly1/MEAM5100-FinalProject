@@ -10,8 +10,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BUILD = ROOT/'code/sim/robot/firmware/build/hill-tuning'
 
-PARAMS = ['speed','ratio','turn','front','clear','side_min','side_max','delta','upper','stuck_ms','recovery_ms']
-DEFAULT = dict(speed=60,ratio=.8,turn=40,front=100,clear=200,side_min=80,side_max=150,delta=30,upper=0,stuck_ms=1000,recovery_ms=3000)
+PARAMS = ['speed','ratio','turn','front','clear','side_min','side_max','delta','stuck_ms','recovery_ms']
+DEFAULT = dict(speed=60,ratio=.8,turn=40,front=100,clear=200,side_min=80,side_max=150,delta=30,stuck_ms=1000,recovery_ms=3000)
 
 SETUP = r"""
     import ctypes
@@ -37,7 +37,7 @@ SETUP = r"""
         body.resetPhysics()
         firmware.close()
         firmware = Firmware()
-        values = (ctypes.c_double*11)(*[cases[trial][key] for key in PARAM_NAMES])
+        values = (ctypes.c_double*len(PARAM_NAMES))(*[cases[trial][key] for key in PARAM_NAMES])
         firmware.lib.calibration_configure.argtypes = [ctypes.POINTER(ctypes.c_double)]
         firmware.lib.calibration_configure(values)
         previous_angles = [None,None]
@@ -53,9 +53,9 @@ REQUEST = r"""            request = None
             elapsed = now-started
             if elapsed >= 1 and not sent:
                 request = {'method':'POST','body':json.dumps({
-                    'state':{'requested_state_idx':2},'motor':{'leftRPM':0,'rightRPM':0},
+                    'state':{'requested_state_idx':2,'args':{}},'motor':{'leftRPM':0,'rightRPM':0},
                     'arms':{'swing':{'angleDegrees':0},'scoop':{'angleDegrees':0}},
-                    'vive':{'goal':None},'metadata':{'timestamp':1}})}
+                    'metadata':{'timestamp':1}})}
                 sent = True
 """
 SAMPLE = r"""            if elapsed + 1e-8 >= next_sample:
@@ -101,17 +101,18 @@ def prepare():
     for line in s.splitlines():
         if 'constexpr' in line and 'WALL_FOLLOWING_' in line:
             s=s.replace(line,line.replace('constexpr','inline'))
-    s+='\ninline unsigned short CALIBRATION_SIDE_DELTA = 30;\ninline bool CALIBRATION_UPPER_FRONT = false;\n'
+    s+='\ninline unsigned short CALIBRATION_SIDE_DELTA = 30;\n'
     h.write_text(s)
     cpp=h.with_suffix('.cpp');s=cpp.read_text()
     s=s.replace('constexpr uint16_t SIDE_DISTANCE_DELTA_MM = 30;', 'const uint16_t SIDE_DISTANCE_DELTA_MM = CALIBRATION_SIDE_DELTA;')
-    s=s.replace('WALL_FOLLOWING_USE_UPPER_FRONT ? distance.frontTop : distance.frontBottom',
-                'CALIBRATION_UPPER_FRONT ? distance.frontTop : distance.frontBottom')
     cpp.write_text(s)
+    stuck_header = h.with_name('stuck.h')
+    stuck_header.write_text(stuck_header.read_text().replace('constexpr ', 'inline '))
     runtime=repo/'code/sim/robot/firmware/runtime.cpp'
     with runtime.open('a') as f:
         f.write(r"""
 #include "src/states/autonomous_wall_follow.h"
+#include "src/states/stuck.h"
 extern "C" void calibration_configure(const double* p) {
     WALL_FOLLOWING_FOLLOWING_SPEED={float(p[0]),float(p[0])};
     WALL_FOLLOWING_TOO_CLOSE_SPEED={float(p[0]*p[1]),float(p[0])};
@@ -119,8 +120,8 @@ extern "C" void calibration_configure(const double* p) {
     WALL_FOLLOWING_PATH_BLOCKED_SPEED={float(-p[2]),float(p[2])};
     WALL_FOLLOWING_FRONT_DISTANCE_MM=p[3]; WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM=p[4];
     WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM=p[5]; WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM=p[6];
-    CALIBRATION_SIDE_DELTA=p[7]; CALIBRATION_UPPER_FRONT=p[8]!=0;
-    WALL_FOLLOWING_BECOME_STUCK_CHECK_INTERVAL_MS=p[9]; WALL_FOLLOWING_RECOVERY_TIME_MS=p[10];
+    CALIBRATION_SIDE_DELTA=p[7];
+    STUCK_CHECK_INTERVAL_MS=p[8]; STUCK_RECOVERY_TIME_MS=p[9];
 }
 """)
     return repo

@@ -52,14 +52,14 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
                 ? std::pair<int, int>{position.front.x, position.front.y}
                 : AUTONOMOUS_FIND_BEACON_WAYPOINTS[currentWaypointIdx];
 
-            // Let's navigate to that waypoint
-            // We make a fake webInput here so we can act as if we were commanded to go to this
-            // point
-            WebReading navigationCommand;
-            navigationCommand.valid = true;
-            navigationCommand.goalPosXy = nextNavPoint;
+            // Build a local WebReading so Navigate receives the search waypoint in
+            // args["goal"], just as it would for a command from the website.
+            WebReading navigationInput;
+            navigationInput.args["goal"][0] = nextNavPoint.first;
+            navigationInput.args["goal"][1] = nextNavPoint.second;
+            navigationInput.valid = !navigationInput.args.overflowed();
             const NavigationStatus navStatus = autonomous_navigate(
-                navigationCommand, position, stamina, beacon, motor, arms, distance, true);
+                navigationInput, position, stamina, beacon, motor, arms, distance, true);
 
             // If the navigation couldn't find a path to a waypoint, we need to throw an error
             if (navStatus == NavigationStatus::NO_PATH_FOUND) {

@@ -30,6 +30,19 @@ constexpr float MAP_FIELD_WIDTH_MM = 1524.000000f;
 constexpr float MAP_FIELD_ORIGIN_X_MM = -1828.800000f;
 constexpr float MAP_FIELD_ORIGIN_Y_MM = -762.000000f;
 
+struct MapGoals {
+    const char *name;
+    std::pair<int, int> coordinates;
+};
+
+// Website goal names and their centers in the provisional raw Vive calibration.
+constexpr MapGoals MAP_GOALS[] = {
+    {"red low",   {1261, 3625}},
+    {"red high",  {3759, 5419}},
+    {"blue low",  {7739, 3625}},
+    {"blue high", {5241, 5419}},
+};
+
 // Padding used when generating the blocked cells below.
 constexpr int MAP_ROBOT_RADIUS_MM = 102;
 constexpr int MAP_CLEARANCE_MARGIN_MM = 5;

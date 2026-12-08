@@ -1,94 +1,78 @@
 [
   {
     "name": "top55-turn30",
-    "upper": 1,
     "speed": 55,
     "turn": 30
   },
   {
     "name": "top55-turn35",
-    "upper": 1,
     "speed": 55,
     "turn": 35
   },
   {
     "name": "top55-turn45",
-    "upper": 1,
     "speed": 55,
     "turn": 45
   },
   {
     "name": "top58-turn30",
-    "upper": 1,
     "speed": 58,
     "turn": 30
   },
   {
     "name": "top58-turn35",
-    "upper": 1,
     "speed": 58,
     "turn": 35
   },
   {
     "name": "top58-turn45",
-    "upper": 1,
     "speed": 58,
     "turn": 45
   },
   {
     "name": "top60-turn30",
-    "upper": 1,
     "speed": 60,
     "turn": 30
   },
   {
     "name": "top60-turn35",
-    "upper": 1,
     "speed": 60,
     "turn": 35
   },
   {
     "name": "top60-turn45",
-    "upper": 1,
     "speed": 60,
     "turn": 45
   },
   {
     "name": "ratio0.7",
-    "upper": 1,
     "ratio": 0.7
   },
   {
     "name": "ratio0.85",
-    "upper": 1,
     "ratio": 0.85
   },
   {
     "name": "ratio0.9",
-    "upper": 1,
     "ratio": 0.9
   },
   {
     "name": "front120-clear200",
-    "upper": 1,
     "front": 120,
     "clear": 200
   },
   {
     "name": "front150-clear250",
-    "upper": 1,
     "front": 150,
     "clear": 250
   },
   {
     "name": "front80-clear150",
-    "upper": 1,
     "front": 80,
     "clear": 150
   },
   {
     "name": "front100-clear150",
-    "upper": 1,
     "front": 100,
     "clear": 150
   }

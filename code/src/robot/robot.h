@@ -21,7 +21,7 @@ constexpr bool ROBOT_ARMS_IS_CONNECTED = true;
 constexpr bool ROBOT_DISTANCE_IS_CONNECTED = false;
 
 // States: Enums for quick reference 
-constexpr uint8_t STATE_COUNT = 7;
+constexpr uint8_t STATE_COUNT = 8;
 enum class RobotState : uint8_t {
     MANUAL_CONTROL = 0,
     AUTONOMOUS_NAVIGATE = 1,
@@ -29,7 +29,8 @@ enum class RobotState : uint8_t {
     AUTONOMOUS_GOAL = 3,
     AUTONOMOUS_FIND_BEACON = 4,
     AUTONOMOUS_TURN_TO_BEACON = 5,
-    AUTONOMOUS_FIND_CUBE = 6
+    AUTONOMOUS_FIND_CUBE = 6,
+    STUCK = 7
 };
 
 // States: Also we will make a list of string representations of those 

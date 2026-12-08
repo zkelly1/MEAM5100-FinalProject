@@ -105,11 +105,21 @@ test('dashboard sends both angles and displays independent telemetry', async () 
         vm.runInContext('if (autoRefreshTimer !== null) toggleAutoRefresh()', ctx);
     }
     assert.equal(requests.at(-1).state.requested_state_idx, 1);
-    assert.deepEqual(requests.at(-1).vive.goal, [3000,2300]);
+    assert.deepEqual(requests.at(-1).state.args.goal, [3000,2300]);
     assert.equal(node('auto_refresh')['aria-pressed'], 'false');
     const count = requests.length;
     await node('field_map').listeners['goal-selected']({detail:[9000,2300]});
     assert.equal(requests.length, count);
+    node('requested_state').value = '3';
+    node('goal_source').value = 'manual';
+    for (const value of ['red high', 'red low', 'blue high', 'blue low']) {
+        node('field_map').listeners['field-goal-selected']({detail: {value, coordinates: [3000,2300]}});
+        await vm.runInContext('sendDriveCommand()', ctx);
+        assert.deepEqual(requests.at(-1).state, {requested_state_idx: 3, args: {goal: value}});
+    }
+    node('goal_source').value = 'beacon';
+    await vm.runInContext('sendDriveCommand()', ctx);
+    assert.deepEqual(requests.at(-1).state.args, {goal: 'auto'});
 });
 
 const buttons = (values = {}) => Array.from({length: 16}, (_, i) =>

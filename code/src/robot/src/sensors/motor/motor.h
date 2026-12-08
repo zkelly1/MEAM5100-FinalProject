@@ -72,13 +72,6 @@ struct MotorInput {
     bool valid = false;
 };
 
-// Keep the latest sensor-based decision separate from the command sent after overrides.
-// Sent commands describe requested motion, not encoder-confirmed movement.
-struct MotorInputHistory {
-    MotorInput calculated{0.0f, 0.0f, true};
-    MotorInput sent{0.0f, 0.0f, true};
-};
-
 // Readings returned to the controller.
 struct MotorReading {
     float leftRequestedRpm = 0.0f;

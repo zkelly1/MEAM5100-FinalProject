@@ -105,13 +105,13 @@ DistanceReading readDistance()
     if (currentTimeMs - lastReadTimeMs >= DISTANCE_MEASUREMENT_INTERVAL_MS) {
         // Only access the hardware when it is connected.
         if (ROBOT_DISTANCE_IS_CONNECTED) {
-            readSensor(distanceSensors[0], DISTANCE_I2C_ADDRESSES[0], reading.frontBottom);
-            readSensor(distanceSensors[1], DISTANCE_I2C_ADDRESSES[1], reading.frontRight);
+            // GPIO41 is the lower front sensor. GPIO40's position is still unconfirmed.
+            readSensor(distanceSensors[1], DISTANCE_I2C_ADDRESSES[1], reading.frontBottom);
         }
 
-        // The combined reading is valid only if all four sensor readings are valid.
+        // The combined reading is valid only if all five sensor readings are valid.
         reading.allReadingsValid = reading.frontBottom.valid && reading.frontTop.valid &&
-                                   reading.frontRight.valid && reading.backRight.valid;
+                                   reading.right.valid && reading.left.valid && reading.cubeBay.valid;
         reading.lastUpdateMs = millis();
 
         // Advance the interval even when the sensors are disconnected.

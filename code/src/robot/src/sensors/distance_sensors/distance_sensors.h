@@ -35,13 +35,13 @@ struct TimeOfFlightReading {
 };
 
 struct DistanceReading {
-    // Webots populates all four. Hardware currently populates frontBottom
-    // (XSHUT 40) and frontRight (XSHUT 41); the others remain invalid.
-    TimeOfFlightReading frontBottom;
     TimeOfFlightReading frontTop;
-    TimeOfFlightReading frontRight;
-    TimeOfFlightReading backRight;
-    // True only when all four are valid; behaviors check their required pair.
+    TimeOfFlightReading frontBottom;
+    TimeOfFlightReading right;
+    TimeOfFlightReading left;
+    TimeOfFlightReading cubeBay;
+
+    // Individual behaviors may require only a subset of the five sensors.
     bool allReadingsValid = false;
 
     // Time of the latest combined read attempt, including invalid readings.

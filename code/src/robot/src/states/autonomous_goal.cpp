@@ -1,7 +1,9 @@
 #include "autonomous_goal.h"
+#include <cstring>
 #include "autonomous_find_cube.h"
 #include "autonomous_navigate.h"
 #include "../../robot.h"
+#include "../data/mapInfo.h"
 #include "../sensors/web_and_wifi/webserver.h"
 
 const char *const GOAL_STATUS_STRS[GOAL_STATUS_COUNT] = {
@@ -12,11 +14,11 @@ const char *const GOAL_STATUS_STRS[GOAL_STATUS_COUNT] = {
 };
 
 static GoalStatus goalStatus = GoalStatus::FINDING_CUBE;
-static std::pair<int, int> currentGoal{};
+static std::pair<int, int> activeGoal{};
 
 void resetGoal() {
     goalStatus = GoalStatus::FINDING_CUBE;
-    currentGoal = {};
+    activeGoal = {};
     resetCubeSearch();
     resetNav();
 }
@@ -30,28 +32,48 @@ GoalStatus autonomous_goal(const WebReading &webInput,
                      const DistanceReading &distance,
                      const bool calledAsSubstate)
 {
-    // The browser will supply whether this is a high goal or a low goal through goalPosXy.
-    // TODO: I will clean this up more.
-    if (webInput.valid && currentGoal != webInput.goalPosXy) {
-        currentGoal = webInput.goalPosXy;
-        // TODO: We might have to reset nav and things here. Need to do experimentation.
+    // If the website sent an update with a new goal
+    if (webInput.valid) {
+        // Interpret the goal as a string
+        const JsonVariantConst goal = webInput.args["goal"];
+        const char *name = goal.as<const char *>();
+
+        // Clear the existing active goal
+        activeGoal = {};
+
+        // If we passed in coordinates, then we can just use those
+        if (goal.is<JsonArrayConst>()) {
+            activeGoal = {goal[0].as<int>(), goal[1].as<int>()};
+        } else if (name) {
+            if (std::strcmp(name, "auto") == 0) {
+                // TODO: Find and read the beacon here to choose the goal.
+                name = "red high";
+            }
+
+            // Resolve both automatic and manual selections using the shared map.
+            for (const MapGoals &mapGoal : MAP_GOALS) {
+                if (std::strcmp(name, mapGoal.name) == 0) {
+                    activeGoal = mapGoal.coordinates;
+                    break;
+                }
+            }
+        }
     }
 
-    // Stay stopped while planning or waiting for valid position readings.
+    // A zero-speed command holds position while waiting for a goal or scoring.
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // Handle the different substates
     switch (goalStatus) {
-
-        // If our goal is to find the cube, call the specific state for this
+        // If we want to find a cube autonomously, let's use the autonomous find cube 
+        // state
         case GoalStatus::FINDING_CUBE: {
 
-            // Call the cube finding state 
+            // Get the status of the cube search
             const CubeSearchStatus cubeStatus = autonomous_find_cube(
                 webInput, position, stamina, beacon, motor, arms, distance, true);
-            
-            // If we captured the cube, let's begin navigating to the goal
+
+            // If we have the cube, then we can navigate to the goal
             if (cubeStatus == CubeSearchStatus::CAPTURED) {
                 goalStatus = GoalStatus::NAVIGATING_TO_GOAL;
             }
@@ -59,23 +81,27 @@ GoalStatus autonomous_goal(const WebReading &webInput,
             break;
         }
 
-        // If we are navigating to the GOAL (either high or low)
-        // let's rely on the navigation substate to help us with this
         case GoalStatus::NAVIGATING_TO_GOAL: {
-            // TODO: need to clean this up
+            // TODO: if no active goal, just stop, will fill this in later
+            if (activeGoal.first == 0) {
+                updateMotorRPM(motorInput);
+                break;
+            }
+            // Build a local WebReading so Navigate receives the selected goal in
+            // args["goal"], just as it would for a command from the website.
+            WebReading navigationInput;
+            navigationInput.args["goal"][0] = activeGoal.first;
+            navigationInput.args["goal"][1] = activeGoal.second;
+            navigationInput.valid = !navigationInput.args.overflowed();
             const NavigationStatus navigationStatus = autonomous_navigate(
-                webInput, position, stamina, beacon, motor, arms, distance, true);
-            
-            // If we arrived at the destination, then we will attempt to score
+                navigationInput, position, stamina, beacon, motor, arms, distance, true);
+
             if (navigationStatus == NavigationStatus::ARRIVED_AT_DESTINATION) {
                 goalStatus = GoalStatus::SCORING;
             }
             break;
         }
 
-        // If we are scoring, we will get our angle right, then 
-        // activate the servo kicker. Maybe handle this differently 
-        // for high and low goals
         case GoalStatus::SCORING: {
             updateMotorRPM(motorInput);
             // TODO: Score the cube in the selected goal.
@@ -83,15 +109,14 @@ GoalStatus autonomous_goal(const WebReading &webInput,
             break;
         }
 
-        // If we scored, then just send a stop command
         case GoalStatus::SCORED: {
             updateMotorRPM(motorInput);
             break;
         }
     }
 
-    // Override the substate's motor command if we have no stamina.
-    if (stamina.valid && stamina.points == 0) {
+    // Stop the motors if the connected Top Hat reports zero stamina.
+    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
         motorInput.leftRpm = 0.0f;
         motorInput.rightRpm = 0.0f;
         updateMotorRPM(motorInput);
