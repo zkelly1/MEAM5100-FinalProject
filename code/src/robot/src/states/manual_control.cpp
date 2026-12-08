@@ -14,11 +14,9 @@ ManualControlStatus manual_control(const WebReading &webInput,
                      const DistanceReading &distance,
                      const bool calledAsSubstate)
 {
-    // Define the motor and arms input. Motor input 
-    // is defined as a stop with valid true to force a stop 
-    // on invalid commands
+    // No new command means keep the previous motor target. The motor watchdog
+    // stops it after 750 ms without a fresh command; telemetry GETs do not renew it.
     MotorInput motorInput{};
-    motorInput.valid = true;
     ArmsInput armsInput{};
 
     switch (manualControlStatus) {
@@ -35,7 +33,8 @@ ManualControlStatus manual_control(const WebReading &webInput,
             break;
         
         default:
-            break; 
+            motorInput.valid = true; // Unknown manual state: explicitly stop.
+            break;
     }
 
     // Stop on zero stamina from the connected Top Hat, even between controller commands.
