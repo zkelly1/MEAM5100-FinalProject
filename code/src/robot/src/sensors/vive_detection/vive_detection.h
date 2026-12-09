@@ -10,6 +10,8 @@ constexpr uint8_t VIVE_BACK_PIN = 16;
 
 // 10 ms read interval retained from Lab 4 Part 2
 constexpr uint32_t VIVE_MEASUREMENT_INTERVAL_MS = 10;
+// Maximum age of the last accepted receiver poll, in milliseconds.
+constexpr uint32_t VIVE_READING_TIMEOUT = 150;
 
 // Use the same raw coordinate bounds as our saved navigation map.
 constexpr uint16_t VIVE_MIN_COORD = MAP_VIVE_MIN_COORD;
@@ -20,6 +22,7 @@ struct ViveReading {
     uint16_t x = 0;
     uint16_t y = 0;
     bool valid = false;
+    // Time of the latest poll that returned valid coordinates for this receiver.
     uint32_t lastUpdateMs = 0;
 };
 

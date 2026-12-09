@@ -46,33 +46,22 @@ static void readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
         history.x0 = vive.xCoord();
         history.y0 = vive.yCoord();
 
-        reading.x = med3filt(history.x0, history.oldX1, history.oldX2);
-        reading.y = med3filt(history.y0, history.oldY1, history.oldY2);
-        reading.valid = reading.x >= VIVE_MIN_COORD && reading.x <= VIVE_MAX_COORD &&
-                        reading.y >= VIVE_MIN_COORD && reading.y <= VIVE_MAX_COORD;
-
-        // In the example, only out-of-range coordinates are set to zero.
-        if (!reading.valid) {
-            reading.x = 0;
-            reading.y = 0;
+        const uint16_t x = med3filt(history.x0, history.oldX1, history.oldX2);
+        const uint16_t y = med3filt(history.y0, history.oldY1, history.oldY2);
+        if (x >= VIVE_MIN_COORD && x <= VIVE_MAX_COORD &&
+            y >= VIVE_MIN_COORD && y <= VIVE_MAX_COORD) {
+            reading.x = x;
+            reading.y = y;
+            reading.valid = true;
+            reading.lastUpdateMs = millis();
         }
-
-
     } else {
-        // The example sets coordinates to zero when not synchronized.
-        reading.x = 0;
-        reading.y = 0;
-        reading.valid = false;
-
-        // Discard history on loss so recalculation doens't use super bad coords
+        // Clear filter history on sync loss. The last accepted reading ages separately.
         history = ViveHistory{};
 
         // Resync just like the example
         vive.sync(5);
     }
-
-    // Save the last time we updated this sensor
-    reading.lastUpdateMs = millis();
 }
 
 // Point from the back receiver toward the front receiver to get orientation.
@@ -87,6 +76,11 @@ static float calculate_heading(const ViveReading &front, const ViveReading &back
     
     // atan2f returns radians, convert to degrees for the returned heading.
     return atan2f(dy, dx) * RADIANS_TO_DEGREES;
+}
+
+static bool viveReadingExpired(const ViveReading &reading, uint32_t nowMs)
+{
+    return nowMs - reading.lastUpdateMs >= VIVE_READING_TIMEOUT;
 }
 
 PositionReading readPosition()
@@ -105,8 +99,6 @@ PositionReading readPosition()
     // Then, let's get the current time
     const uint32_t currentTimeMs = millis();
 
-
-
     // Let's get the current reading
     if (currentTimeMs - lastReadTimeMs >= VIVE_MEASUREMENT_INTERVAL_MS) {
 
@@ -115,6 +107,15 @@ PositionReading readPosition()
             // Read from the vive sensor on both the front and the back
             readReceiver(viveFront, frontHistory, reading.front);
             readReceiver(viveBack, backHistory, reading.back);
+        }
+
+        const uint32_t nowMs = millis();
+        for (ViveReading *receiver : {&reading.front, &reading.back}) {
+            receiver->valid = receiver->valid && !viveReadingExpired(*receiver, nowMs);
+            if (!receiver->valid) {
+                receiver->x = 0;
+                receiver->y = 0;
+            }
         }
 
         // Get the heading of the sensor if both positions are valid, otherwise

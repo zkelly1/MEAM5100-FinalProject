@@ -40,17 +40,28 @@ class WallFollowCommandTests(unittest.TestCase):
         self.inputs['distance']['front_top'] = None
         self.assertEqual(self.step(200), (0, 0))
 
-    def test_temporary_tof_only_search_runs_without_vive_or_stamina(self):
+    def test_search_runs_without_vive_or_stamina(self):
         self.step(50, command(2))
         self.inputs['vive'] = {'front': None, 'back': None, 'heading': None}
         self.inputs['stamina'] = None
         for now in range(100, 5100, 50):
             self.assertEqual(self.step(now), (45, 30))
 
-    def test_stationary_pose_does_not_trigger_temporary_disabled_stuck_detection(self):
+    def test_rear_vive_dropout_restarts_stall_check_and_recovery_finishes(self):
         self.step(50, command(2))
-        for now in range(100, 5100, 50):
+        for now in range(100, 1800, 50):
             self.assertEqual(self.step(now), (45, 30))
+
+        self.inputs['vive']['back'] = None
+        for now in range(1800, 5000, 50):
+            self.assertEqual(self.step(now), (45, 30))
+
+        self.inputs['vive']['back'] = [1900, 2000]
+        for now in range(5000, 7000, 50):
+            self.assertEqual(self.step(now), (45, 30))
+        for now in range(7000, 10000, 50):
+            self.assertEqual(self.step(now), (-25, -15))
+        self.assertEqual(self.step(10000), (45, 30))
 
 
 if __name__ == '__main__':

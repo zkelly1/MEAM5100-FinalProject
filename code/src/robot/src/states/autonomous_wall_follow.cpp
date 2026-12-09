@@ -42,10 +42,19 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // TEMPORARY ToF-only wall-follow test. Restore the original gate below afterwards.
-    // const bool requiredSensorsValid = distance.frontTop.valid && distance.right.valid &&
-    //     position.front.valid && (!ROBOT_TOPHAT_IS_CONNECTED || stamina.valid);
     const bool requiredSensorsValid = distance.frontTop.valid && distance.right.valid;
+
+    if (wallFollowStatus != WallFollowStatus::STUCK) {
+        // If we lost the vive sensors, our measurements of if we are stuck are not
+        // we need to remeasure
+        if (!position.allReadingsValid || !requiredSensorsValid) {
+            resetStuck();
+        
+        // If we have all the sensors, we can check if we became stuck
+        } else if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
+            wallFollowStatus = WallFollowStatus::STUCK;
+        }
+    }
 
     switch (wallFollowStatus) {
         // If we are just following the wall, let's make sure
@@ -53,12 +62,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         // still have the wall. If both of this is true,
         // we can simply move forward
         case WallFollowStatus::FOLLOWING: {
-            // TEMPORARY: disable Vive-based stuck detection for the ToF-only test.
-            // if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-            //     wallFollowStatus = WallFollowStatus::STUCK;
-            //     break;
-            // }
-
             // We need all required sensors valid to continue measuring.
             // Send a stop command until we get valid readings again.
             if (!requiredSensorsValid) {
@@ -103,12 +106,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         // we need to rotate to the left (our sensor is on the right)
         // until we are not blocked.
         case WallFollowStatus::PATH_BLOCKED: {
-            // TEMPORARY: disable Vive-based stuck detection for the ToF-only test.
-            // if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-            //     wallFollowStatus = WallFollowStatus::STUCK;
-            //     break;
-            // }
-
             // We need all required sensors valid to continue measuring.
             // Send a stop command until we get valid readings again.
             if (!requiredSensorsValid) {
@@ -153,12 +150,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
         // If we do not have a wall on our right,
         // let's search for one
         case WallFollowStatus::FINDING_WALL: {
-            // TEMPORARY: disable Vive-based stuck detection for the ToF-only test.
-            // if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-            //     wallFollowStatus = WallFollowStatus::STUCK;
-            //     break;
-            // }
-
             // We need all required sensors valid to continue measuring.
             // Send a stop command until we get valid readings again.
             if (!requiredSensorsValid) {
@@ -195,9 +186,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
             break;
         }
 
-        // TEMPORARY: recovery is disabled with stuck detection. Keep the enum
-        // entry for telemetry compatibility; this state cannot be entered above.
-        /*
         case WallFollowStatus::STUCK: {
             // Recovery sends its own motor command while it is active.
             const StuckStatus status = stuck(webInput, position, stamina, beacon, motor, arms, distance, true);
@@ -216,9 +204,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
                           WALL_FOLLOWING_FINDING_WALL_SPEED.second, true};
             break;
         }
-        */
-        case WallFollowStatus::STUCK:
-            break;
 
     }
 

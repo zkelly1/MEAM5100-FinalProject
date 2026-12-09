@@ -51,12 +51,21 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
     step_started = std::chrono::steady_clock::now();
     auto fill_vive = [&](ViveReading& reading, const char* name) {
         auto point = data["vive"][name];
-        reading.valid = point.is<JsonArray>() && point.size() == 2 &&
+        const bool accepted = point.is<JsonArray>() && point.size() == 2 &&
             point[0].is<int>() && point[1].is<int>() &&
             point[0].as<int>() >= VIVE_MIN_COORD && point[0].as<int>() <= VIVE_MAX_COORD &&
             point[1].as<int>() >= VIVE_MIN_COORD && point[1].as<int>() <= VIVE_MAX_COORD;
-        if (reading.valid) { reading.x = point[0]; reading.y = point[1]; }
-        reading.lastUpdateMs = now_ms;
+        if (accepted) {
+            reading.valid = true;
+            reading.x = point[0];
+            reading.y = point[1];
+            reading.lastUpdateMs = now_ms;
+        }
+        if (now_ms - reading.lastUpdateMs >= VIVE_READING_TIMEOUT) {
+            reading.valid = false;
+            reading.x = 0;
+            reading.y = 0;
+        }
     };
     fill_vive(position.front, "front"); fill_vive(position.back, "back");
     position.allReadingsValid = position.front.valid && position.back.valid;

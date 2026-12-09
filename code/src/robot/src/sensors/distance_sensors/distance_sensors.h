@@ -31,8 +31,10 @@ struct TimeOfFlightReading {
     // Distance is usable only when valid and status is WallDetected.
     uint16_t distanceMm = 0;
     TimeOfFlightStatus status = TimeOfFlightStatus::NO_WALL_DETECTED;
+    
     // A completed detection result, including NoWallDetected; false on errors.
     bool valid = false;
+    
     // Timestamp of the last completed measurement or error; pending polls do not refresh it.
     uint32_t lastUpdateMs = 0;
 };
