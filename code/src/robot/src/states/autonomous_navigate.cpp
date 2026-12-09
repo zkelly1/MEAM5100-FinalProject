@@ -197,7 +197,7 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
             }
 
             // We also need the back receiver to know which way we are facing.
-            if (!position.allReadingsValid || !std::isfinite(position.heading)) {
+            if (!position.readingsSynced || !position.allReadingsValid || !std::isfinite(position.heading)) {
                 break;
             }
 

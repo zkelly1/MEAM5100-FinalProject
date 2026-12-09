@@ -66,9 +66,14 @@ extern "C" const char* firmware_step(const char* input, const char* method, cons
             reading.x = 0;
             reading.y = 0;
         }
+        return accepted;
     };
-    fill_vive(position.front, "front"); fill_vive(position.back, "back");
+    const bool frontAccepted = fill_vive(position.front, "front");
+    const bool backAccepted = fill_vive(position.back, "back");
     position.allReadingsValid = position.front.valid && position.back.valid;
+    // Simulator receivers arrive together; allow tests to model a rejected poll.
+    position.readingsSynced = frontAccepted && backAccepted && position.allReadingsValid &&
+        (data["vive"]["readings_synced"] | true);
     position.heading = position.allReadingsValid && data["vive"]["heading"].is<float>()
         ? data["vive"]["heading"].as<float>() : NAN;
     position.lastUpdateMs = now_ms;

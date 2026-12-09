@@ -9,16 +9,25 @@ constexpr float RADIANS_TO_DEGREES = 180.0f / 3.14159265358979323846f;
 static Vive510 viveFront(VIVE_FRONT_PIN);
 static Vive510 viveBack(VIVE_BACK_PIN);
 
-// Median-of-three filter from the vive2test example.
-static uint16_t med3filt(uint16_t a, uint16_t b, uint16_t c)
+constexpr uint8_t VIVE_FILTER_SIZE = 5;
+
+// Sort a copy so the history retains its insertion order. During startup,
+// use only populated entries, averaging the middle two for even counts.
+static uint16_t medianCoordinate(const uint16_t *samples, uint8_t count)
 {
-    if (a <= b && a <= c) {
-        return b <= c ? b : c;
+    uint16_t sorted[VIVE_FILTER_SIZE];
+    for (uint8_t i = 0; i < count; ++i) {
+        sorted[i] = samples[i];
+        for (uint8_t j = i; j > 0 && sorted[j] < sorted[j - 1]; --j) {
+            const uint16_t value = sorted[j];
+            sorted[j] = sorted[j - 1];
+            sorted[j - 1] = value;
+        }
     }
-    if (b <= a && b <= c) {
-        return a <= c ? a : c;
+    if (count % 2 == 0) {
+        return (static_cast<uint32_t>(sorted[count / 2 - 1]) + sorted[count / 2]) / 2;
     }
-    return a <= b ? a : b;
+    return sorted[count / 2];
 }
 
 // Set up the vive sensors
@@ -29,32 +38,34 @@ void setupVive()
 }
 
 struct ViveHistory {
-    uint16_t x0 = 0, oldX1 = 0, oldX2 = 0;
-    uint16_t y0 = 0, oldY1 = 0, oldY2 = 0;
+    uint16_t x[VIVE_FILTER_SIZE] = {};
+    uint16_t y[VIVE_FILTER_SIZE] = {};
+    uint8_t count = 0;
+    uint8_t next = 0;
 };
 
-static void readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &reading)
+static bool readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &reading)
 {
     // If the Vive sensor is receiving, use the logic given to us
     // in the demo code
     if (vive.status() == VIVE_RECEIVING) {
-        // Shift the previous coordinates back before taking the newest sample.
-        history.oldX2 = history.oldX1;
-        history.oldY2 = history.oldY1;
-        history.oldX1 = history.x0;
-        history.oldY1 = history.y0;
-        history.x0 = vive.xCoord();
-        history.y0 = vive.yCoord();
+        const uint16_t x = vive.xCoord();
+        const uint16_t y = vive.yCoord();
+        // Reject the whole raw pair before it can contaminate either history.
+        // Rejected polls leave the last accepted reading to age normally.
+        if (x < VIVE_MIN_COORD || x > VIVE_MAX_COORD ||
+            y < VIVE_MIN_COORD || y > VIVE_MAX_COORD) return false;
 
-        const uint16_t x = med3filt(history.x0, history.oldX1, history.oldX2);
-        const uint16_t y = med3filt(history.y0, history.oldY1, history.oldY2);
-        if (x >= VIVE_MIN_COORD && x <= VIVE_MAX_COORD &&
-            y >= VIVE_MIN_COORD && y <= VIVE_MAX_COORD) {
-            reading.x = x;
-            reading.y = y;
-            reading.valid = true;
-            reading.lastUpdateMs = millis();
-        }
+        history.x[history.next] = x;
+        history.y[history.next] = y;
+        history.next = (history.next + 1) % VIVE_FILTER_SIZE;
+        if (history.count < VIVE_FILTER_SIZE) ++history.count;
+
+        reading.x = medianCoordinate(history.x, history.count);
+        reading.y = medianCoordinate(history.y, history.count);
+        reading.valid = true;
+        reading.lastUpdateMs = millis();
+        return true;
     } else {
         // Clear filter history on sync loss. The last accepted reading ages separately.
         history = ViveHistory{};
@@ -62,6 +73,7 @@ static void readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
         // Resync just like the example
         vive.sync(5);
     }
+    return false;
 }
 
 // Point from the back receiver toward the front receiver to get orientation.
@@ -101,12 +113,13 @@ PositionReading readPosition()
 
     // Let's get the current reading
     if (currentTimeMs - lastReadTimeMs >= VIVE_MEASUREMENT_INTERVAL_MS) {
-
+        reading.readingsSynced = false;
         // Only access the hardware when it is connected.
         if (ROBOT_VIVE_IS_CONNECTED) {
             // Read from the vive sensor on both the front and the back
-            readReceiver(viveFront, frontHistory, reading.front);
-            readReceiver(viveBack, backHistory, reading.back);
+            const bool frontAccepted = readReceiver(viveFront, frontHistory, reading.front);
+            const bool backAccepted = readReceiver(viveBack, backHistory, reading.back);
+            reading.readingsSynced = frontAccepted && backAccepted;
         }
 
         const uint32_t nowMs = millis();
@@ -121,6 +134,7 @@ PositionReading readPosition()
         // Get the heading of the sensor if both positions are valid, otherwise
         // mark it as NAN
         reading.allReadingsValid = reading.front.valid && reading.back.valid;
+        reading.readingsSynced = reading.readingsSynced && reading.allReadingsValid;
         if (reading.allReadingsValid) {
             reading.heading = calculate_heading(reading.front, reading.back);
         } else {

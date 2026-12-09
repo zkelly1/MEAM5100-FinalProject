@@ -32,6 +32,9 @@ struct PositionReading {
     ViveReading front;
     ViveReading back;
     bool allReadingsValid = false;
+    // Both receivers accepted coordinates in the latest measurement cycle.
+    // This does not establish hardware measurement timestamps or simultaneity.
+    bool readingsSynced = false;
     
     // Heading in degrees (-180 to 180) in the raw Vive frame, measured from +X.
     float heading = NAN;

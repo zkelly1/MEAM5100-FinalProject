@@ -295,15 +295,20 @@
                         </svg>
                     </button>
                 </div>
+                <div id="record_input_options">
+                    <label><input type="checkbox" id="record_input"> Record input</label>
+                </div>
+                <p id="record_input_status" class="hint" role="status" aria-live="polite"></p>
+                <button id="save_input_recording" type="button" hidden>Retry saving recording</button>
                 <p id="input_status" class="hint" role="status" aria-live="polite" hidden></p>
                 <div id="keyboard_panel" hidden>
                     <dl class="input_guide">
                         <dt>Drive</dt><dd><kbd id="key_w">W</kbd> Forward <span><kbd id="key_s">S</kbd> Reverse</span></dd>
                         <dt>Turn</dt><dd><kbd id="key_a">A</kbd> Left <span><kbd id="key_d">D</kbd> Right</span></dd>
-                        <dt>Throttle</dt><dd><kbd>Left Shift</kbd> Increase <span><kbd>Left Ctrl</kbd> Decrease</span></dd>
-                        <dt>Whisker</dt><dd><kbd>←</kbd> / <kbd>↓</kbd> Lower Angle <span><kbd>→</kbd> / <kbd>↑</kbd> Raise Angle</span></dd>
+                        <dt>Throttle</dt><dd><kbd id="key_shift">Left Shift</kbd> Increase <span><kbd id="key_ctrl">Left Ctrl</kbd> Decrease</span></dd>
+                        <dt>Whisker</dt><dd><kbd id="key_left">←</kbd> / <kbd id="key_down">↓</kbd> Lower Angle <span><kbd id="key_right">→</kbd> / <kbd id="key_up">↑</kbd> Raise Angle</span></dd>
                     </dl>
-                    <dl class="input_guide"><dt>Scoop</dt><dd><kbd>Q</kbd> Lower Angle <span><kbd>E</kbd> Raise Angle</span></dd></dl>
+                    <dl class="input_guide"><dt>Scoop</dt><dd><kbd id="key_q">Q</kbd> Lower Angle <span><kbd id="key_e">E</kbd> Raise Angle</span></dd></dl>
                     <p class="hint">Release Movement Keys to Stop.</p>
                 </div>
                 <div id="gamepad_panel" hidden>
@@ -350,7 +355,6 @@
                         <circle class="servo_pivot" cx="100" cy="100" r="5"/>
                         <text x="10" y="118">180°</text><text x="174" y="118">0°</text>
                     </svg>
-                    <p class="hint">0° = fully tucked · 90° = sideways · 180° = outward endpoint. Drag to rotate. Angles are commands, not measured travel.</p>
                 </div>
                 <div id="scoop_control" class="scoop_control">
                     <div class="label">Scoop <output id="scoop_control_value">90°</output></div>
@@ -379,6 +383,6 @@
     <script src="navigation-grid.js?v=narrow-passages"></script>
     <script src="minimap.js?v=four-corner-2"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=four-corner-2"></script>
+    <script src="controller.js?v=four-corner-2-input-recording"></script>
 </body>
 </html>

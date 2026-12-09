@@ -34,6 +34,127 @@ function element(id)
     return document.getElementById(id);
 }
 
+// Record dispatched commands, excluding queued intentions and telemetry.
+let inputRecording = null;
+let unsavedRecording = null;
+let recordingBusy = false;
+
+function recordDispatchedInput(command)
+{
+    const recording = inputRecording;
+    if (!recording || command.state.requested_state_idx !== STATE_MANUAL_CONTROL) return null;
+    const elapsed = performance.now() - recording.startClock;
+    const previous = recording.data.commands.at(-1);
+    if (previous) previous.duration_ms = elapsed - previous.elapsed_ms;
+    const entry = {
+        timestamp: new Date().toISOString(), elapsed_ms: elapsed, duration_ms: null,
+        source: controlSource, command: JSON.parse(JSON.stringify(command)), outcome: 'pending'
+    };
+    recording.data.commands.push(entry);
+    element('record_input_status').textContent = `Recording: ${recording.data.commands.length} commands. Uncheck to save.`;
+    return entry;
+}
+
+async function saveInputRecording()
+{
+    if (!unsavedRecording || recordingBusy) return;
+    recordingBusy = true;
+    element('record_input').disabled = true;
+    const recording = unsavedRecording;
+    try {
+        await Promise.allSettled(recording.pending);
+        const contents = JSON.stringify(recording.data, null, 2);
+        if (recording.handle) {
+            const stream = await recording.handle.createWritable();
+            await stream.write(contents);
+            await stream.close();
+        } else {
+            const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = recording.filename;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        unsavedRecording = null;
+        element('record_input_status').textContent = recording.handle
+            ? `Saved ${recording.data.commands.length} commands to ${recording.filename}.`
+            : `Downloaded ${recording.filename} (${recording.data.commands.length} commands).`;
+    } catch (error) {
+        element('record_input_status').textContent = `Save failed: ${error.message}. Recording retained; retry saving.`;
+    } finally {
+        recordingBusy = false;
+        element('save_input_recording').hidden = !unsavedRecording;
+        element('record_input').disabled = demoOnly || !!unsavedRecording;
+    }
+}
+
+function finishInputRecording(reason)
+{
+    const recording = inputRecording;
+    if (!recording) return;
+    inputRecording = null;
+    const elapsed = performance.now() - recording.startClock;
+    const last = recording.data.commands.at(-1);
+    if (last) last.duration_ms = elapsed - last.elapsed_ms;
+    Object.assign(recording.data, { ended_at: new Date().toISOString(), duration_ms: elapsed, end_reason: reason });
+    unsavedRecording = recording;
+    element('record_input').checked = false;
+    void saveInputRecording();
+}
+
+async function toggleInputRecording()
+{
+    if (!element('record_input').checked) {
+        finishInputRecording('unchecked');
+        return;
+    }
+    if (recordingBusy || unsavedRecording || demoOnly) {
+        element('record_input').checked = false;
+        return;
+    }
+    recordingBusy = true;
+    element('record_input').disabled = true;
+    try {
+        let filename = `manual-input-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+        let handle = null;
+        if (window.showSaveFilePicker) {
+            handle = await window.showSaveFilePicker({ suggestedName: filename,
+                types: [{ description: 'Input recording (JSON)', accept: { 'application/json': ['.json'] } }] });
+            filename = handle.name;
+        } else {
+            filename = window.prompt('Save input recording as (downloaded when recording stops):', filename);
+            if (!filename?.trim()) { element('record_input').checked = false; return; }
+            if (!filename.endsWith('.json')) filename += '.json';
+        }
+        if (demoOnly || Number(element('requested_state').value) !== STATE_MANUAL_CONTROL) {
+            element('record_input').checked = false;
+            return;
+        }
+        inputRecording = { handle, filename, startClock: performance.now(), pending: [], data: {
+            version: 1, started_at: new Date().toISOString(), device_url: ROBOT_ADDRESS,
+            timing: 'Milliseconds on the browser monotonic clock. Each duration ends at the next dispatched manual command or recording end; not measured actuator motion. Outcomes describe HTTP responses, not device execution.',
+            commands: []
+        } };
+        element('record_input_status').textContent = 'Recording inputs sent to the device. Uncheck to save before closing this page.';
+    } catch (error) {
+        element('record_input').checked = false;
+        element('record_input_status').textContent = error.name === 'AbortError'
+            ? 'Recording cancelled.' : `Could not start recording: ${error.message}`;
+    } finally {
+        recordingBusy = false;
+        element('record_input').disabled = demoOnly;
+    }
+}
+
+element('record_input').addEventListener('change', toggleInputRecording);
+element('save_input_recording').addEventListener('click', saveInputRecording);
+window.addEventListener('beforeunload', event => {
+    if (!inputRecording && !unsavedRecording) return;
+    event.preventDefault();
+    event.returnValue = '';
+});
+
 // Only show input options for the selected manual behavior. This sends no command.
 function updateManualControlOptions()
 {
@@ -63,6 +184,9 @@ function updateManualControlOptions()
         element(id).max = VIVE_MAX_COORD;
     }
     element('manual_control_options').hidden = !manual;
+    element('record_input_options').hidden = !manual;
+    element('record_input').disabled = demoOnly || recordingBusy || !!unsavedRecording;
+    if (!manual) finishInputRecording('left_manual_control');
     element('screen_speed').hidden = !manual || controlSource === 'gamepad';
     element('screen_hint').hidden = !manual || controlSource !== 'screen';
     element('mouse_drive').hidden = !manual || controlSource !== 'screen';
@@ -173,11 +297,22 @@ async function sendDriveCommand()
         while (pendingCommand) {
             const command = pendingCommand;
             pendingCommand = null;
-            await requestState({
+            const entry = recordDispatchedInput(command);
+            const request = requestState({
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(command)
+            }).then(data => {
+                if (entry) entry.outcome = 'acknowledged';
+                return data;
+            }, error => {
+                if (entry) { entry.outcome = 'failed_or_unconfirmed'; entry.error = error.message; }
+                throw error;
+            }).finally(() => {
+                if (entry) entry.response_timestamp = new Date().toISOString();
             });
+            if (entry) inputRecording.pending.push(request);
+            await request;
             element('connection').textContent = 'Request Succeeded';
             element('connection').dataset.status = 'good';
             element('request_error').hidden = true;
@@ -653,6 +788,7 @@ function toggleAutoRefresh()
 function toggleDemoOnly()
 {
     window.robotMap?.reset();
+    finishInputRecording('demo_mode_changed');
     const enabled = !demoOnly;
     // Stop local holds while networking is blocked in either direction.
     demoOnly = true;
@@ -793,8 +929,14 @@ function traceKeyboardEvent(event)
 
 function showKeyboardKeys()
 {
-    for (const key of ['w', 'a', 's', 'd']) {
-        element(`key_${key}`).dataset.pressed = String(keyboardKeys.has(`Key${key.toUpperCase()}`));
+    const indicators = {
+        w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD',
+        shift: 'ShiftLeft', ctrl: 'ControlLeft',
+        left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
+        q: 'KeyQ', e: 'KeyE'
+    };
+    for (const [key, code] of Object.entries(indicators)) {
+        element(`key_${key}`).dataset.pressed = String(keyboardKeys.has(code));
     }
 }
 

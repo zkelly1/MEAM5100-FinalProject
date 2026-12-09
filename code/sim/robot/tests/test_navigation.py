@@ -66,6 +66,26 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(data['navigator']['mode_name'], 'ArrivedAtDestination')
         self.assertEqual(data['state']['current_state_idx'], 0)
 
+    def test_unpaired_vive_cycle_stops_and_resumes(self):
+        self.assertEqual(self.start([4950, 6850]), (40, 40))
+        self.inputs['vive']['readings_synced'] = False
+        self.assertEqual(self.step(), (0, 0))
+        self.inputs['vive']['readings_synced'] = True
+        self.assertEqual(self.step(), (40, 40))
+        # The back reading remains cached within its timeout, but cannot drive.
+        self.inputs['vive']['back'] = None
+        self.assertEqual(self.step(), (0, 0))
+        self.inputs['vive']['back'] = [4450, 6850]
+        self.assertEqual(self.step(), (40, 40))
+
+    def test_beacon_turn_requires_paired_vive_cycle(self):
+        speeds = self.step(command(5))
+        self.assertNotEqual(speeds, (0, 0))
+        self.inputs['vive']['readings_synced'] = False
+        self.assertEqual(self.step(), (0, 0))
+        self.inputs['vive']['readings_synced'] = True
+        self.assertNotEqual(self.step(), (0, 0))
+
     def test_invalid_position_heading_and_stamina_stop_then_resume(self):
         self.start([4950, 6850])
         original = copy.deepcopy(self.inputs)
