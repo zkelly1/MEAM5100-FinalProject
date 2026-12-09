@@ -63,6 +63,57 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(result['http_status'], 202, result['http_body'])
         return result
 
+    def test_timed_goal_stops_across_clock_wrap_and_repeated_requests(self):
+        cmd = command(3, goal='blue low')
+        cmd['state']['args']['method'] = 'naive'
+        start = 0xffffff00
+
+        def motor_after(ms, request=None):
+            return requested_motor_at(self.firmware, self.inputs, start + ms, request)
+
+        self.assertEqual(motor_after(0, cmd), (50, 50))
+        # The same destination can also arrive as a pair of simulated Vive coordinates.
+        cmd['state']['args']['goal'] = [7739, 3625]
+        self.assertEqual(motor_after(10000, cmd), (50, 50))
+        self.assertEqual(motor_after(18580), (50, 50))
+        self.assertEqual(self.get()['state']['status'], 'SCORING')
+        self.assertEqual(motor_after(18600), (50, 50))
+        self.assertEqual(self.firmware.step(self.inputs)['servo_degrees']['scoop'], 190)
+        self.assertEqual(motor_after(19780), (0, 0))
+        self.assertEqual(motor_after(20000, cmd), (0, 0))
+        self.assertEqual(self.get()['state']['status'], 'LINED_UP')
+
+        cmd['state']['args']['goal'] = 'blue high'
+        self.assertEqual(motor_after(21000, cmd), (50, 50))
+        self.assertEqual(motor_after(25000), (35, 50))
+        cmd['state']['args']['goal'] = [2000, 2000]
+        self.assertEqual(motor_after(25500, cmd), (0, 0))
+        cmd['state']['args']['goal'] = 'unknown goal'
+        self.assertEqual(motor_after(26000, cmd), (0, 0))
+        self.assertEqual(self.get()['state']['status'], 'NO_ROUTE_TO_GOAL')
+
+    def test_blue_high_goal_reports_the_current_motor_command(self):
+        cmd = command(3, goal='blue high')
+        cmd['state']['args']['method'] = 'naive'
+        for ms, status, wheels in (
+            (0, 'ENTERING_RAMP', (50, 50)),
+            (4000, 'CLIMBING_RAMP', (35, 50)),
+            (4650, 'CLIMBING_RAMP', (50, 50)),
+            (8750, 'CROSSING_PLATFORM', (50, 10)),
+            (10050, 'CROSSING_PLATFORM', (50, 50)),
+            (13210, 'ALIGNING_WITH_GOAL', (40, 10)),
+            (15180, 'FINAL_APPROACH', (35, 35)),
+            (15430, 'LINED_UP', (0, 0)),
+        ):
+            with self.subTest(ms=ms):
+                actual = requested_motor_at(self.firmware, self.inputs, ms, cmd if ms == 0 else None)
+                self.assertEqual(actual, wheels)
+                # The arm driver publishes the last servo command every 20 ms.
+                self.inputs['time_ms'] += 20
+                result = self.firmware.step(self.inputs)
+                self.assertEqual(result['status'], status)
+                self.assertEqual(result['servo_degrees']['scoop'], 190 if status == 'LINED_UP' else 0)
+
     def test_four_distances_are_independent_and_lower_and_rear_sensors_do_not_steer(self):
         self.inputs['distance'] = {'front_top': 900, 'front_bottom': 25,
                                    'front_right': 100, 'back_right': 30}
@@ -617,6 +668,13 @@ class FirmwareTests(unittest.TestCase):
         ]:
             with self.subTest(state=state, goal=goal):
                 self.assertEqual(self.tick('POST', command(state, goal=goal))['http_status'], expected)
+
+    def test_autonomous_goal_method(self):
+        for method, expected in [('naive', 202), ('a*', 202), ('A*', 400), (None, 400), (1, 400)]:
+            with self.subTest(method=method):
+                cmd = command(3, goal='auto')
+                cmd['state']['args']['method'] = method
+                self.assertEqual(self.tick('POST', cmd)['http_status'], expected)
 
     def test_original_http_validation_is_atomic(self):
         self.post(command())

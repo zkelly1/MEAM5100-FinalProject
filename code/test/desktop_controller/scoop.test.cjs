@@ -112,14 +112,16 @@ test('dashboard sends both angles and displays independent telemetry', async () 
     assert.equal(requests.length, count);
     node('requested_state').value = '3';
     node('goal_source').value = 'manual';
+    node('goal_method').value = 'a*';
     for (const value of ['red high', 'red low', 'blue high', 'blue low']) {
         node('field_map').listeners['field-goal-selected']({detail: {value, coordinates: [3000,2300]}});
         await vm.runInContext('sendDriveCommand()', ctx);
-        assert.deepEqual(requests.at(-1).state, {requested_state_idx: 3, args: {goal: value}});
+        assert.deepEqual(requests.at(-1).state, {requested_state_idx: 3, args: {goal: value, method: 'a*'}});
     }
     node('goal_source').value = 'beacon';
+    node('goal_method').value = 'naive';
     await vm.runInContext('sendDriveCommand()', ctx);
-    assert.deepEqual(requests.at(-1).state.args, {goal: 'auto'});
+    assert.deepEqual(requests.at(-1).state.args, {goal: 'auto', method: 'naive'});
 });
 
 const buttons = (values = {}) => Array.from({length: 16}, (_, i) =>

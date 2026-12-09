@@ -277,6 +277,13 @@ static void receiveState()
         sendError(400, "state.args must be a JSON object");
         return;
     }
+    if (requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_GOAL)) {
+        const JsonVariantConst method = args["method"];
+        if (!method.isUnbound() && method != "naive" && method != "a*") {
+            sendError(400, "state.args.method must be naive or a*");
+            return;
+        }
+    }
     const JsonVariantConst goal = args["goal"];
     const bool navigating = requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_NAVIGATE);
     if (navigating || goal.is<JsonArrayConst>()) {

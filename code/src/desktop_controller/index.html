@@ -258,13 +258,17 @@
                     <div id="navigation_map_slot"></div>
                 </fieldset>
                 <fieldset id="goal_options" hidden>
-                    <legend>Goal selection</legend>
-                    <label for="goal_source">Goal source</label>
+                    <legend>Goal Selection</legend>
+                    <label for="goal_source">Target Goal</label>
                     <select id="goal_source">
                         <option value="beacon">Auto</option>
                         <option value="manual">Manually select a goal</option>
                     </select>
-                    <p id="field_goal_hint" class="hint" aria-live="polite" hidden></p>
+                    <label for="goal_method">Method</label>
+                    <select id="goal_method">
+                        <option value="naive">Naive</option>
+                        <option value="a*">A*</option>
+                    </select>
                     <div id="goal_map_slot"></div>
                 </fieldset>
                 <!-- Manual input options. Input selection does not start movement until controls are released. -->

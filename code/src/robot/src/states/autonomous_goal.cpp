@@ -11,20 +11,41 @@ const char *const GOAL_STATUS_STRS[GOAL_STATUS_COUNT] = {
     "FINDING_CUBE",
     "NAVIGATING_TO_GOAL",
     "SCORING",
-    "SCORED"
+    "SCORED",
+    "LINED_UP",
+    "NO_ROUTE_TO_GOAL",
+    "ENTERING_RAMP",
+    "CLIMBING_RAMP",
+    "CROSSING_PLATFORM",
+    "ALIGNING_WITH_GOAL",
+    "FINAL_APPROACH"
 };
 
+enum class AUTONOMOUS_GOAL_METHOD : uint8_t { NAIVE, A_STAR };
+
+static AUTONOMOUS_GOAL_METHOD goalMethod = AUTONOMOUS_GOAL_METHOD::A_STAR;
 static GoalStatus goalStatus = GoalStatus::FINDING_CUBE;
 static std::pair<int, int> activeGoal{};
 
+static const TimedGoalRoute *naiveActiveRoute = nullptr;
+static unsigned naiveCommandIndex = 0;
+static uint32_t naiveLastUpdateMs = 0;
+static uint32_t naiveCommandElapsedMs = 0;
+static bool naiveCommandRunning = false;
+
 void resetGoal() {
+    naiveActiveRoute = nullptr;
+    naiveCommandIndex = 0;
+    naiveCommandRunning = false;
+    naiveCommandElapsedMs = 0;
+    goalMethod = AUTONOMOUS_GOAL_METHOD::A_STAR;
     goalStatus = GoalStatus::FINDING_CUBE;
     activeGoal = {};
     resetCubeSearch();
     resetNav();
 }
 
-GoalStatus autonomous_goal(const WebReading &webInput,
+static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
@@ -33,34 +54,6 @@ GoalStatus autonomous_goal(const WebReading &webInput,
                      const DistanceReading &distance,
                      const bool calledAsSubstate)
 {
-    // If the website sent an update with a new goal
-    if (webInput.valid) {
-        // Interpret the goal as a string
-        const JsonVariantConst goal = webInput.args["goal"];
-        const char *name = goal.as<const char *>();
-
-        // Clear the existing active goal
-        activeGoal = {};
-
-        // If we passed in coordinates, then we can just use those
-        if (goal.is<JsonArrayConst>()) {
-            activeGoal = {goal[0].as<int>(), goal[1].as<int>()};
-        } else if (name) {
-            if (std::strcmp(name, "auto") == 0) {
-                // TODO: Find and read the beacon here to choose the goal.
-                name = "red high";
-            }
-
-            // Resolve both automatic and manual selections using the shared map.
-            for (const MapGoals &mapGoal : MAP_GOALS) {
-                if (std::strcmp(name, mapGoal.name) == 0) {
-                    activeGoal = mapToVive(mapGoal.coordinates.first, mapGoal.coordinates.second);
-                    break;
-                }
-            }
-        }
-    }
-
     // A zero-speed command holds position while waiting for a goal or scoring.
     MotorInput motorInput{};
     motorInput.valid = true;
@@ -110,6 +103,13 @@ GoalStatus autonomous_goal(const WebReading &webInput,
             break;
         }
 
+        case GoalStatus::ENTERING_RAMP:
+        case GoalStatus::CLIMBING_RAMP:
+        case GoalStatus::CROSSING_PLATFORM:
+        case GoalStatus::ALIGNING_WITH_GOAL:
+        case GoalStatus::FINAL_APPROACH:
+        case GoalStatus::NO_ROUTE_TO_GOAL:
+        case GoalStatus::LINED_UP:
         case GoalStatus::SCORED: {
             updateMotorRPM(motorInput);
             break;
@@ -136,4 +136,159 @@ GoalStatus autonomous_goal(const WebReading &webInput,
     }
 
     return status;
+}
+
+static GoalStatus autonomous_goal_naive(const char *newGoalName,
+                                        const StaminaReading &stamina)
+{
+    // If we receive a new goal name,
+    // we need to update the route for this goal name
+    if (newGoalName) {
+
+        // Go through the saved routes and find it
+        for (const TimedGoalRoute &route : TIMED_GOAL_ROUTES) {
+            if (std::strcmp(newGoalName, route.goal) == 0) {
+                naiveActiveRoute = &route;
+                break;
+            }
+        }
+    }
+
+    // Count the time we actually spent on the current command.
+    const uint32_t now = millis();
+    if (naiveCommandRunning) {
+        naiveCommandElapsedMs += now - naiveLastUpdateMs;
+
+        // Once we've driven for the full duration, start the next command at zero.
+        const GoalMotorCommand &command = naiveActiveRoute->commands[naiveCommandIndex];
+        if (naiveCommandElapsedMs >= command.durationMs) {
+            ++naiveCommandIndex;
+            naiveCommandElapsedMs = 0;
+        }
+    }
+
+    naiveLastUpdateMs = now;
+    naiveCommandRunning = false;
+
+    // Start with the wheels stopped and the scoop tucked around the cube.
+    MotorInput motorInput{};
+    motorInput.valid = true;
+
+    ArmsInput armsInput{};
+    armsInput.scoop = {SCOOP_MIN_ANGLE_DEGREES, true};
+
+    // If we somehow have no route to the goal, let's report that here
+    if (!naiveActiveRoute) {
+        goalStatus = GoalStatus::NO_ROUTE_TO_GOAL;
+
+    // Otherwise, let's get the route to the goal
+    } else {
+        const auto &commands = naiveActiveRoute->commands;
+
+        // A short route ends at the first empty row. A full route ends after the last row.
+        if (naiveCommandIndex < AUTONOMOUS_GOAL_NAIVE_MAX_GOAL_COMMANDS && commands[naiveCommandIndex].durationMs > 0) {
+            const GoalMotorCommand &command = commands[naiveCommandIndex];
+
+            // Drive the wheels at the speeds saved for this part of the route.
+            motorInput.leftRpm = command.leftRpm;
+            motorInput.rightRpm = command.rightRpm;
+
+            if (command.extendScoop) {
+                armsInput.scoop.angleDegrees = SCOOP_MAX_ANGLE_DEGREES;
+            }
+
+            // Report which part we're driving and let its timer run.
+            goalStatus = command.status;
+            naiveCommandRunning = true;
+        } else {
+            // We're lined up. Keep the wheels stopped and kick the cube toward the goal.
+            goalStatus = GoalStatus::LINED_UP;
+            armsInput.scoop.angleDegrees = SCOOP_MAX_ANGLE_DEGREES;
+        }
+    }
+
+    // If we're out of stamina, pause the drive timer and hold the current arm position.
+    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
+        motorInput.leftRpm = 0.0f;
+        motorInput.rightRpm = 0.0f;
+        naiveCommandRunning = false;
+        armsInput.scoop.valid = false;
+    }
+
+    updateMotorRPM(motorInput);
+    updateArms(armsInput);
+    return goalStatus;
+}
+
+GoalStatus autonomous_goal(const WebReading &webInput,
+                     const PositionReading &position,
+                     const StaminaReading &stamina,
+                     const BeaconReading &beacon,
+                     const MotorReading &motor,
+                     const ArmsReading &arms,
+                     const DistanceReading &distance,
+                     const bool calledAsSubstate)
+{
+    const char *newGoalName = nullptr;
+
+    // If the website sent an update with a new goal
+    if (webInput.valid) {
+        const JsonVariantConst goal = webInput.args["goal"];
+        const char *goalName = goal.as<const char *>();
+        std::pair<int, int> requestedGoal{};
+
+        // Get the requested scoring method and goal from the website.
+        const auto method = webInput.args["method"] == "naive"
+            ? AUTONOMOUS_GOAL_METHOD::NAIVE : AUTONOMOUS_GOAL_METHOD::A_STAR;
+
+        // If we passed in coordinates, then we can just use those
+        if (goal.is<JsonArrayConst>()) {
+            requestedGoal = {goal[0].as<int>(), goal[1].as<int>()};
+
+            // Find which goal these coordinates map to
+            for (const MapGoals &mapGoal : MAP_GOALS) {
+                if (requestedGoal == mapToVive(mapGoal.coordinates.first, mapGoal.coordinates.second)) {
+                    goalName = mapGoal.name;
+                    break;
+                }
+            }
+
+        // Otherwise, if we passed in a named goal (red high red low)
+        } else if (goalName) {
+
+            // If we want to autonomously detect which goal to go to
+            // we will need to read the beacon
+            if (std::strcmp(goalName, "auto") == 0) {
+                // TODO: Find and read the beacon here to choose the goal.
+                goalName = "red high";
+            }
+
+            // Find the coordinates of this named goal
+            for (const MapGoals &mapGoal : MAP_GOALS) {
+
+                if (std::strcmp(goalName, mapGoal.name) == 0) {
+                    requestedGoal = mapToVive(mapGoal.coordinates.first, mapGoal.coordinates.second);
+                    break;
+                }
+            }
+        }
+
+        // A goal name and its Vive coordinates can refer to the same destination.
+        // Only start over if the destination or the scoring method changed.
+        if (requestedGoal != activeGoal || method != goalMethod) {
+            resetGoal();
+            activeGoal = requestedGoal;
+            goalMethod = method;
+            newGoalName = goalName;
+        }
+    }
+
+    // Score the goal based on the chosen goal method
+    switch (goalMethod) {
+        case AUTONOMOUS_GOAL_METHOD::A_STAR:
+            return autonomous_goal_a_star(webInput, position, stamina, beacon, motor, arms, distance, calledAsSubstate);
+        case AUTONOMOUS_GOAL_METHOD::NAIVE:
+            return autonomous_goal_naive(newGoalName, stamina);
+    }
+    return goalStatus;
 }

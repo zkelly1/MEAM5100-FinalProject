@@ -45,8 +45,6 @@ function updateManualControlOptions()
     const manualGoal = goalMode && element('goal_source').value === 'manual';
     const expanded = navigating || goalMode;
     element('goal_options').hidden = !goalMode;
-    element('field_goal_hint').hidden = !manualGoal;
-    element('field_goal_hint').textContent = selectedFieldGoal?.name || 'Select a red or blue goal on the map.';
     const mapSlot = element(goalMode ? 'goal_map_slot' : navigating ? 'navigation_map_slot' : 'manual_map_slot');
     const mapCard = element('map_card');
     if (mapCard.parentElement !== mapSlot) mapSlot.appendChild(mapCard);
@@ -119,9 +117,10 @@ function readStateArgs(requestedState)
 {
     const args = {};
     if (requestedState === STATE_AUTONOMOUS_GOAL) {
-        if (element('goal_source').value === 'beacon') return { goal: 'auto' };
+        const method = element('goal_method').value;
+        if (element('goal_source').value === 'beacon') return { goal: 'auto', method };
         if (!selectedFieldGoal) throw new Error('Select a goal on the map before applying the state.');
-        return { goal: selectedFieldGoal.value };
+        return { goal: selectedFieldGoal.value, method };
     }
     if (requestedState !== STATE_AUTONOMOUS_NAVIGATE) return args;
     const values = ['x', 'y'].map(axis => element(`goal_${axis}`).value.trim());

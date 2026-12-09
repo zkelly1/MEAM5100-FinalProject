@@ -161,13 +161,37 @@ To be added.
 
 To be added.
 
-### Autonomous Low-Goal Scoring
+### Autonomous Goal Scoring
 
-To be added.
+#### Naive approach
 
-### Autonomous High-Goal Scoring
+Start with a cube in the bay, select the goal on the dashboard, and place the robot
+at that goal's calibrated starting position and heading. The robot follows a
+[timed sequence of wheel speeds](code/src/robot/src/states/autonomous_goal.h).
+Beacon-based goal selection is still pending.
 
-To be added.
+For either low goal, the robot approaches at an angle to avoid pushing loose
+midfield cubes into the opening. It drives both wheels at 50 RPM for 18.58 s,
+then continues forward for 1.20 s while the scoop extends and lifts the cube
+over the sill. For the high goals, each route climbs the ramp, crosses the
+platform, and turns toward the bin before extending the scoop.
+
+| Webots replay | Red goal | Blue goal |
+| --- | --- | --- |
+| Low goal | ![Red low goal: cube crosses the sill at 19.10 s](media/videos/red-low-goal.gif) | ![Blue low goal: cube crosses the sill at 19.03 s](media/videos/blue-low-goal.gif) |
+| High goal | ![Red high goal: cube lands in the bin at 17.70 s](media/videos/red-high-goal.gif) | ![Blue high goal: cube lands in the bin at 15.83 s](media/videos/blue-high-goal.gif) |
+
+The [Webots scoring check](code/sim/robot/tests/run_goal_trials.py) tracks the
+preloaded cube through the low opening or into the high bin. All four recorded
+runs scored from their calibrated starts. Red high missed in a separate replay
+with a slight change in starting heading. Physical-field verification is pending.
+
+#### A* approach
+
+The [A* goal routine](code/src/robot/src/states/autonomous_goal.cpp) starts in
+cube search. Once cube search reports a capture, the routine passes the selected
+goal's Vive coordinates to the navigator. Arrival triggers the scoring state.
+Cube capture and the final scoop action are still placeholders in this approach.
 
 ### Autonomous Beacon Finding and Reading
 
