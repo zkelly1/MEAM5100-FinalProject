@@ -12,12 +12,17 @@
 // Planning budget per main-loop iteration, in microseconds.
 constexpr uint32_t PER_ITERATION_PLANNING_TIME_US = 1000;
 
-// Cruise below the 50 RPM limit, reducing speed as heading error grows.
-constexpr float NAV_FORWARD_SPEED_RPM = 40.0f;
-constexpr float NAV_MAX_TURN_SPEED_RPM = 30.0f;
-constexpr float NAV_HEADING_KP_RPM_PER_DEGREE = 0.6f;
+// Cruise at 80 RPM, reducing speed as heading error grows.
+constexpr float NAV_FORWARD_SPEED_RPM = 80.0f;
+constexpr float NAV_MAX_TURN_SPEED_RPM = 60.0f;
+constexpr float NAV_HEADING_KP_RPM_PER_DEGREE = 1.2f;
 constexpr float NAV_TURN_IN_PLACE_ANGLE_DEGREES = 45.0f;
 constexpr float NAV_WAYPOINT_TOLERANCE_MM = 10.0f;
+// Naive navigation works directly in raw Vive coordinates, not millimeters.
+constexpr float NAV_NAIVE_POSITION_TOLERANCE = 20.0f;
+constexpr float NAV_NAIVE_HEADING_TOLERANCE_DEGREES = 3.0f;
+constexpr float NAV_NAIVE_FORWARD_SPEED_RPM = 35.0f;
+constexpr float NAV_NAIVE_TURN_SPEED_RPM = 12.0f;
 
 // A failed search returns this as the only path entry. Valid cell IDs are nonnegative.
 constexpr int NAV_NO_PATH = -INT_MAX;
@@ -31,11 +36,12 @@ enum class NavigationStatus : uint8_t {
     PLANNING,
     FOLLOWING_PATH,
     ARRIVED_AT_DESTINATION,
-    NO_PATH_FOUND
+    NO_PATH_FOUND,
+    TURNING_TO_GOAL
 };
 
 // Keep these names in the same order as NavigationStatus, like the robot states.
-constexpr uint8_t NAVIGATION_STATUS_COUNT = 5;
+constexpr uint8_t NAVIGATION_STATUS_COUNT = 6;
 extern const char *const NAVIGATION_STATUS_STRS[NAVIGATION_STATUS_COUNT];
 
 struct NavigatorReading {
@@ -47,6 +53,10 @@ struct NavigatorReading {
     std::pair<int, int> startCellXy{};
     std::pair<int, int> goalPosXy{};
     std::pair<int, int> goalCellXy{};
+    // Physical headings used by steering, distinct from the raw Vive baseline.
+    double chassisHeadingDegrees = NAN;
+    double targetHeadingDegrees = NAN;
+    double headingErrorDegrees = NAN;
 };
 
 struct WebReading;

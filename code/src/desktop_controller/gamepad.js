@@ -78,7 +78,38 @@ function mapGamepadWhisker(buttons, previousAngle, elapsedSeconds)
         previousAngle + direction * GAMEPAD_WHISKER_DEGREES_PER_SECOND * elapsedSeconds));
 }
 
-const SCOOP_MAX_DEGREES = 190;
+const SCOOP_MAX_DEGREES = 165;
+const SCOOP_BUTTON_DEGREES_PER_SECOND = 90;
+
+// Latch a button's destination and approach it without a full-range servo step.
+// Retain fractional progress between frames; rounding happens in the dashboard.
+function createGamepadScoopControl() {
+    let angle = null;
+    let target = null;
+    return {
+        reset() { angle = null; target = null; },
+        update(axes, previousAngle, buttons, elapsedSeconds) {
+            if (angle === null) angle = previousAngle;
+            const tuck = !!buttons[GAMEPAD_A]?.pressed;
+            const extend = !!buttons[GAMEPAD_B]?.pressed;
+            if (tuck && extend) { target = null; angle = previousAngle; return angle; }
+            if (tuck || extend) target = tuck ? 0 : SCOOP_MAX_DEGREES;
+            else {
+                const x = axes[2], y = axes[3];
+                if (Number.isFinite(x) && Number.isFinite(y) && x >= 0
+                    && Math.hypot(x,y) >= GAMEPAD_STICK_DEADZONE) {
+                    target = null;
+                    angle = mapGamepadScoop(axes, previousAngle);
+                    return angle;
+                }
+            }
+            if (target === null) { angle = previousAngle; return angle; }
+            const step = SCOOP_BUTTON_DEGREES_PER_SECOND * Math.max(0, Math.min(.05, elapsedSeconds));
+            angle += Math.sign(target-angle)*Math.min(Math.abs(target-angle), step);
+            return angle;
+        }
+    };
+}
 
 // Right stick sweeps the full scoop range. Center or left holds position.
 function mapGamepadScoop(axes, previousAngle, buttons = [])

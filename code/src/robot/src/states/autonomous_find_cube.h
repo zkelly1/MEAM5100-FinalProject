@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 60;
+
 enum class CubeSearchStatus : uint8_t {
     SEARCHING,
     FOUND,

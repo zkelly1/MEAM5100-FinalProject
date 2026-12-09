@@ -62,8 +62,8 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
                 
                 // Otherwise, if we spun in a circle and didn't find it, 
                 // let's enter the no beacon found status
-                } else if (std::fabs(sweptDegrees) >= 360.0f) {
-                    detectionStatus = BeaconDetectionStatus::NO_BEACON_FOUND;
+                //} else if (std::fabs(sweptDegrees) >= 360.0f) {
+                //    detectionStatus = BeaconDetectionStatus::NO_BEACON_FOUND;
                 
                 
                 // Otherwise, keep turning until we hopefully find the beacon

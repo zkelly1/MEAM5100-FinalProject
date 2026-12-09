@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <algorithm>
 #include "../../../robot.h"
 #include "vive_detection.h"
 #include "vive510.h"
@@ -42,6 +43,8 @@ struct ViveHistory {
     uint16_t y[VIVE_FILTER_SIZE] = {};
     uint8_t count = 0;
     uint8_t next = 0;
+    uint32_t xSweepUs = 0;
+    uint32_t ySweepUs = 0;
 };
 
 static bool readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &reading)
@@ -49,8 +52,25 @@ static bool readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
     // If the Vive sensor is receiving, use the logic given to us
     // in the demo code
     if (vive.status() == VIVE_RECEIVING) {
-        const uint16_t x = vive.xCoord();
-        const uint16_t y = vive.yCoord();
+        uint16_t x, y;
+        uint32_t xUs, yUs;
+        if (!vive.readCoordinates(x, y, xUs, yUs)) return false;
+
+        // Polling a cached coordinate is not a new measurement. Expire using
+        // the older of the X/Y sweeps, even if status still says RECEIVING.
+        const uint32_t nowUs = micros();
+        const uint32_t ageUs = std::max(nowUs - xUs, nowUs - yUs);
+        if (ageUs >= VIVE_READING_TIMEOUT * 1000UL) {
+            history = ViveHistory{};
+            reading.valid = false;
+            return false;
+        }
+
+        // Do not fill the median filter with duplicate or half-updated pairs.
+        if (history.count && (history.xSweepUs == xUs || history.ySweepUs == yUs))
+            return reading.valid;
+        history.xSweepUs = xUs;
+        history.ySweepUs = yUs;
         // Reject the whole raw pair before it can contaminate either history.
         // Rejected polls leave the last accepted reading to age normally.
         if (x < VIVE_MIN_COORD || x > VIVE_MAX_COORD ||
@@ -64,7 +84,7 @@ static bool readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
         reading.x = medianCoordinate(history.x, history.count);
         reading.y = medianCoordinate(history.y, history.count);
         reading.valid = true;
-        reading.lastUpdateMs = millis();
+        reading.lastUpdateMs = millis() - ageUs / 1000;
         return true;
     } else {
         // Clear filter history on sync loss. The last accepted reading ages separately.

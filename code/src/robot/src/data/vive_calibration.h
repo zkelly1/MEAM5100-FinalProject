@@ -48,3 +48,17 @@ inline double viveFieldHeading(double fromX, double fromY, double toX, double to
     if (std::hypot(b.first-a.first, b.second-a.second) < 1e-6) return NAN;
     return std::atan2(b.second-a.second, b.first-a.first)*180.0/3.14159265358979323846;
 }
+
+// Chassis coordinates in mm: +X forward, +Y left.
+// Front (38,20), back (11,64): baseline (27,-44), length 51.6 mm.
+// Keep point-to-target bearings above independent of the receiver mounting angle.
+inline double viveRobotFieldHeading(double backX, double backY, double frontX, double frontY) {
+    const double bearing = viveFieldHeading(backX, backY, frontX, frontY);
+#if defined(TEAM12_SIMULATION) && TEAM12_SIMULATION
+    return bearing; // Synthetic receivers lie along the robot's forward axis.
+#else
+    const double mountingAngle = std::atan2(20.0-64.0, 38.0-11.0)*180.0/3.14159265358979323846;
+    // Match the minimap: remove the measured receiver mounting angle.
+    return std::remainder(bearing - mountingAngle, 360.0);
+#endif
+}

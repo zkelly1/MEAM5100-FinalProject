@@ -33,7 +33,7 @@
     const projectGrid = ([x,y]) => [(x-1000)*144/7000, (y-1000)*60/7000];
     const blockedPoint = raw => {
         const [x,y] = project(raw);
-        return blocked.has(`${Math.floor(x/144*70)},${Math.floor(y/60*70)}`);
+        return blocked.has(`${Math.floor((1000+x/144*7000-grid.origin[0])/grid.unitsPerCell)},${Math.floor((1000+y/60*7000-grid.origin[1])/grid.unitsPerCell)}`);
     };
     if (calibrationValid()) {
         const tiles = grid.blockedCells.map(([x,y]) => {
@@ -176,7 +176,7 @@
             const x=(f[0]+b[0])/2, y=(f[1]+b[1])/2;
             if (Math.hypot(f[0]-b[0],f[1]-b[1]) < .001) { status.textContent='Heading unavailable.'; return; }
             // Transform the receiver baseline too: raw heading is in Vive coordinates.
-            const heading=Math.atan2(f[1]-b[1],f[0]-b[0])*180/Math.PI;
+            const heading=config.robotHeading(b, f);
             robot.setAttribute('transform',`translate(${x} ${y}) rotate(${heading})`);
             attrs('map_body',{x:config.bodyCenter[0]-config.bodyLength/2,y:config.bodyCenter[1]-config.bodyWidth/2,width:config.bodyLength,height:config.bodyWidth,rx:1});
             const nose=config.bodyCenter[0]+config.bodyLength/2;

@@ -40,4 +40,21 @@ test('simulator keeps its synthetic coordinate system', () => {
     near(c.project([1000,1000]), [0,0]);
     near(c.project([8000,8000]), [144,60]);
     near(c.unproject(72,30), [4500,4500]);
+    near([c.robotHeading([0,0], [1,0])], [0]);
+});
+
+test('measured receiver mounting yields chassis heading after field projection', () => {
+    const c = config();
+    for (const angle of [-179, -90, 0, 90, 179]) {
+        const r = angle*Math.PI/180;
+        const dx = (27*Math.cos(r)+44*Math.sin(r))/25.4;
+        const dy = (27*Math.sin(r)-44*Math.cos(r))/25.4;
+        for (const x of [20, 70, 120]) {
+            const back = c.project(c.unproject(x,30));
+            const front = c.project(c.unproject(x+dx,30+dy));
+            const error = c.robotHeading(back,front)-angle;
+            assert.ok(Math.abs(Math.atan2(Math.sin(error*Math.PI/180), Math.cos(error*Math.PI/180))) < 1e-8);
+        }
+    }
+    assert.ok(Number.isNaN(c.robotHeading([1,1],[1,1])));
 });

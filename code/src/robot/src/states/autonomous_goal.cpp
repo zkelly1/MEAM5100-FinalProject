@@ -51,8 +51,7 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
-                     const DistanceReading &distance,
-                     const bool calledAsSubstate)
+                     const DistanceReading &distance)
 {
     // A zero-speed command holds position while waiting for a goal or scoring.
     MotorInput motorInput{};
@@ -123,19 +122,7 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
         updateMotorRPM(motorInput);
     }
 
-    // Preserve the result before resetting this state for its next use.
-    const GoalStatus status = goalStatus;
-    if (status == GoalStatus::SCORED) {
-        resetGoal();
-
-        // A parent state handles completion when this is called as a substate.
-        if (!calledAsSubstate) {
-            previousState = currentState;
-            currentState = RobotState::MANUAL_CONTROL;
-        }
-    }
-
-    return status;
+    return goalStatus;
 }
 
 static GoalStatus autonomous_goal_naive(const char *newGoalName,
@@ -175,7 +162,7 @@ static GoalStatus autonomous_goal_naive(const char *newGoalName,
     motorInput.valid = true;
 
     ArmsInput armsInput{};
-    armsInput.scoop = {SCOOP_MIN_ANGLE_DEGREES, true};
+    armsInput.scoop = {SCOOP_TUCKED, true};
 
     // If we somehow have no route to the goal, let's report that here
     if (!naiveActiveRoute) {
@@ -283,12 +270,29 @@ GoalStatus autonomous_goal(const WebReading &webInput,
         }
     }
 
-    // Score the goal based on the chosen goal method
+    // Let the chosen method work on the goal and return its status.
+    GoalStatus status = goalStatus;
     switch (goalMethod) {
         case AUTONOMOUS_GOAL_METHOD::A_STAR:
-            return autonomous_goal_a_star(webInput, position, stamina, beacon, motor, arms, distance, calledAsSubstate);
+            status = autonomous_goal_a_star(webInput, position, stamina, beacon, motor, arms, distance);
+            break;
+
         case AUTONOMOUS_GOAL_METHOD::NAIVE:
-            return autonomous_goal_naive(newGoalName, stamina);
+            status = autonomous_goal_naive(newGoalName, stamina);
+            break;
     }
-    return goalStatus;
+
+    // Save the result before clearing the goal state for its next use.
+    if (status == GoalStatus::SCORED) {
+        resetGoal();
+
+        // If a parent state called us, let it handle completion.
+        // Otherwise, return to manual control now that we have scored.
+        if (!calledAsSubstate) {
+            previousState = currentState;
+            currentState = RobotState::MANUAL_CONTROL;
+        }
+    }
+
+    return status;
 }

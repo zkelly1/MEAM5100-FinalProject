@@ -20,7 +20,7 @@ OUTPUT = ROBOT / 'src/data/mapInfo.h'
 # Vive validation both read the resulting header instead of defining their own.
 VIVE_MIN_COORD = 1000
 VIVE_MAX_COORD = 8000
-VIVE_UNITS_PER_CELL = 100
+VIVE_UNITS_PER_CELL = 200
 TERRAIN = {'FIELD_FLOOR', 'RED_RAMP', 'BLUE_RAMP', 'CENTRAL_PLATFORM'}
 # Passage clearance uses half the documented 203.2 mm robot width, rounded
 # up, plus 5 mm. This deliberately allows narrow aligned passages instead
@@ -189,7 +189,7 @@ def make_map(world_text, padding=OBSTACLE_PADDING_M):
     for y in range(count):
         for x in range(count):
             # Navigation targets cell centers. Testing the entire tile adds up to
-            # half a cell of unintended clearance (26 mm along the long axis).
+            # half a cell of unintended clearance.
             cx = min((x + .5) * cell_size, maximum-minimum)
             cy = min((y + .5) * cell_size, maximum-minimum)
             px = center_x - length/2 + cx/(maximum-minimum)*length

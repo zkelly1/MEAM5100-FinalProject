@@ -2,6 +2,10 @@
 // Four-corner planar calibration: TL (6680,2334), BL (5110,5131),
 // BR (1246,5214), TR (1361,2827). Match vive_calibration.h.
 window.ROBOT_MAP_CONFIG = {
+    // Measured chassis positions in mm, +X forward and +Y left.
+    receiverHeadingReversed: false, // Forward icon corrected after the latest field check.
+    receiverFrontMm: [38, 20],
+    receiverBackMm: [11, 64],
     // Row-major 3x3 homography. Divide both output coordinates by row 3.
     viveToField: [
         -0.00015777861900212388*144, -0.00008856361524252217*144, 1.2606686529102342*144,
@@ -9,7 +13,7 @@ window.ROBOT_MAP_CONFIG = {
         0.000016325691604233827, -0.00008017568238968127, 1
     ],
     // Keep this in sync with autonomous_navigate.h. IDs are y * width + x.
-    navigationGrid: { width: 71, height: 71, origin: [1000, 1000], unitsPerCell: 100, blockedCells: [[30, 30], [30, 31], [30, 32]] },
+    navigationGrid: { width: 36, height: 36, origin: [1000, 1000], unitsPerCell: 200, blockedCells: [] },
     // Body coordinates: +X forward, +Y left. Origin is midpoint of Vive receivers.
     bodyLength: 12,
     bodyWidth: 10,
@@ -25,7 +29,21 @@ if (new URLSearchParams(window.location.search).get('sim') === '1'
     window.ROBOT_MAP_CONFIG.bodyLength = 10;
     window.ROBOT_MAP_CONFIG.bodyWidth = 8;
     window.ROBOT_MAP_CONFIG.bodyCenter = [-1.75, 0];
+    window.ROBOT_MAP_CONFIG.receiverHeadingReversed = false;
+    window.ROBOT_MAP_CONFIG.receiverFrontMm = [1, 0];
+    window.ROBOT_MAP_CONFIG.receiverBackMm = [0, 0];
 }
+
+// Inputs are already projected field coordinates, not raw Vive readings.
+window.ROBOT_MAP_CONFIG.robotHeading = (back, front) => {
+    const c = window.ROBOT_MAP_CONFIG;
+    if (Math.hypot(front[0]-back[0], front[1]-back[1]) < 1e-9) return NaN;
+    const mounting = Math.atan2(c.receiverFrontMm[1]-c.receiverBackMm[1],
+        c.receiverFrontMm[0]-c.receiverBackMm[0]);
+    const degrees = (Math.atan2(front[1]-back[1], front[0]-back[0])-mounting)*180/Math.PI
+        + (c.receiverHeadingReversed ? 180 : 0);
+    return ((degrees+180)%360+360)%360-180;
+};
 
 // Shared by map rendering, goal clicks and calibration tests.
 window.ROBOT_MAP_CONFIG.project = ([x, y]) => {

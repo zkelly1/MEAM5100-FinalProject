@@ -10,11 +10,11 @@ int main() {
         assert(std::fabs(p.second-grid[i][1]) < 1e-6);
         assert(mapToVive(grid[i][0],grid[i][1]) == std::make_pair(raw[i][0],raw[i][1]));
     }
-    for (int x=1050; x<8000; x+=100) for (int y=1050; y<8000; y+=100) {
+    for (int x=1000+MAP_VIVE_UNITS_PER_CELL/2; x<8000; x+=MAP_VIVE_UNITS_PER_CELL) for (int y=1000+MAP_VIVE_UNITS_PER_CELL/2; y<8000; y+=MAP_VIVE_UNITS_PER_CELL) {
         const auto rawPoint=mapToVive(x,y);
         const auto p=viveToMap(rawPoint.first,rawPoint.second);
-        assert(int((p.first-1000)/100)==(x-1000)/100);
-        assert(int((p.second-1000)/100)==(y-1000)/100);
+        assert(int((p.first-1000)/MAP_VIVE_UNITS_PER_CELL)==(x-1000)/MAP_VIVE_UNITS_PER_CELL);
+        assert(int((p.second-1000)/MAP_VIVE_UNITS_PER_CELL)==(y-1000)/MAP_VIVE_UNITS_PER_CELL);
     }
     // Heading must work at different locations, not just at the field center.
     for (int x=2000; x<7000; x+=1000) for (int y=2000; y<7000; y+=1000) {
@@ -25,4 +25,18 @@ int main() {
         assert(std::fabs(viveFieldHeading(back.first,back.second,north.first,north.second)-90) < 1);
     }
     assert(std::isnan(viveFieldHeading(4000,4000,4000,4000)));
+    // Build measured receiver baselines for known chassis headings across the field.
+    for (double angle : {-179.0, -90.0, 0.0, 90.0, 179.0}) {
+        const double radians = angle*3.14159265358979323846/180;
+        const double dx = 27*std::cos(radians)+44*std::sin(radians);
+        const double dy = 27*std::sin(radians)-44*std::cos(radians);
+        for (double u : {0.2, 0.5, 0.8}) {
+            const auto back = projectVivePoint(UNIT_TO_VIVE, u, 0.5);
+            const auto front = projectVivePoint(UNIT_TO_VIVE,
+                u+dx/MAP_FIELD_LENGTH_MM, 0.5+dy/MAP_FIELD_WIDTH_MM);
+            const double heading = viveRobotFieldHeading(back.first, back.second, front.first, front.second);
+            assert(std::fabs(std::remainder(heading-angle, 360.0)) < 1e-8);
+        }
+    }
+    assert(std::isnan(viveRobotFieldHeading(4000,4000,4000,4000)));
 }

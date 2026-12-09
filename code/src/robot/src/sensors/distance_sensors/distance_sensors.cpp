@@ -124,7 +124,10 @@ static void readSensor(Adafruit_VL53L0X &sensor, uint8_t address, TimeOfFlightRe
         // 2 = signal-strength check failed; 3 = minimum-range check failed;
         // 4 = phase check failed; 5 = hardware failure; 255 = no update.
         switch (measurement.RangeStatus) {
-            //case 1: // Sigma (distance uncertainty) failure
+            // Temporarily let these statuses use the distance cutoff below.
+            // case 1: // Sigma (distance uncertainty) failure
+            // case 2: // Signal-strength failure
+            // case 3: // Minimum-range failure
             case 5: // Hardware failure
             case 255: // No updated result
                 sensorReading.valid = false;

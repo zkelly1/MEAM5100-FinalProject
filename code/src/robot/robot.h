@@ -15,7 +15,7 @@
 // and makes the read function return its default invalud / dummy reading.
 constexpr bool ROBOT_MOTOR_IS_CONNECTED = true;
 constexpr bool ROBOT_VIVE_IS_CONNECTED = true;
-constexpr bool ROBOT_TOPHAT_IS_CONNECTED = false;
+constexpr bool ROBOT_TOPHAT_IS_CONNECTED = true;
 constexpr bool ROBOT_BEACONSENSOR_IS_CONNECTED = true;
 constexpr bool ROBOT_ARMS_IS_CONNECTED = true;
 constexpr bool ROBOT_DISTANCE_IS_CONNECTED = true;

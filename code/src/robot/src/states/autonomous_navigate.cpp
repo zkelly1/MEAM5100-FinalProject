@@ -19,7 +19,8 @@ const char *const NAVIGATION_STATUS_STRS[NAVIGATION_STATUS_COUNT] = {
     "Planning",
     "FollowingPath",
     "ArrivedAtDestination",
-    "NoPathFound"
+    "NoPathFound",
+    "TurningToGoal"
 };
 
 // Load the saved obstacle points into our shared vector once at startup.
@@ -50,6 +51,18 @@ static uint16_t gScore[MAP_CELL_COUNT];
 // Each entry stores {-fScore, cellId}. std::pair compares priority first,
 // so the default max-heap pops the lowest f-score without a custom class.
 static std::priority_queue<std::pair<float, int>> frontier;
+
+enum class AUTONOMOUS_NAVIGATE_METHOD : uint8_t { NAIVE, A_STAR };
+static AUTONOMOUS_NAVIGATE_METHOD navigateMethod = AUTONOMOUS_NAVIGATE_METHOD::A_STAR;
+// Save where naive navigation started and whether we have finished turning.
+static std::pair<int, int> naiveStart{};
+static bool naiveInitialized = false;
+static bool naiveAligned = false;
+static double naiveTargetHeading = 0;
+static int naiveTurnDirection = 0;
+static double steeringHeading = NAN;
+static double steeringTargetHeading = NAN;
+static double steeringHeadingError = NAN;
 
 // Navigation stays off until a goal starts a search.
 static NavigationStatus navigationStatus = NavigationStatus::AUTO_NAV_OFF;
@@ -85,35 +98,22 @@ static void setNavigationMotorSpeeds(const PositionReading &position,
                                     MotorInput &motorInput);
 
 // State function
-NavigationStatus autonomous_navigate(const WebReading &webInput,
+static NavigationStatus autonomous_navigate_a_star(const WebReading &webInput,
                      const PositionReading &position,
                      const StaminaReading &stamina,
                      const BeaconReading &beacon,
                      const MotorReading &motor,
                      const ArmsReading &arms,
-                     const DistanceReading &distance,
-                     const bool calledAsSubstate)
+                     const DistanceReading &distance)
 {
     // Stay stopped while planning or waiting for valid position readings.
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // The website and parent states both supply a Vive coordinate pair in args["goal"].
-    if (webInput.valid) {
-        const JsonArrayConst coordinates = webInput.args["goal"].as<JsonArrayConst>();
-        const std::pair<int, int> goal{coordinates[0].as<int>(), coordinates[1].as<int>()};
-
-        // If we have a new goal, update the target goal we are searching for
-        if (goal != searchGoalXy) {
-            resetNav();
-            searchGoalXy = goal;
-            searchGoalCell = viveToCell(goal);
-        }
-    }
-
     // If we are planning the path, we need to continue
     // expanding A* while not moving, otherwise, just follow it
     switch (navigationStatus) {
+        case NavigationStatus::TURNING_TO_GOAL:
         case NavigationStatus::AUTO_NAV_OFF: {
             break; 
         }
@@ -157,9 +157,6 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
 
             // If no path was found, there is nothing to follow, that means we're done
             if (path.empty() || path.front() == NAV_NO_PATH) {
-                // Clear out all the memory we used for path finding
-                resetNav();
-
                 // Update the navigation path finding state
                 navigationStatus = NavigationStatus::NO_PATH_FOUND;
 
@@ -181,17 +178,8 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
 
             // If the front sensor has reached the goal cell, we are done.
             if (currentCell == searchGoalCell) {
-                // Clean up the memory we used for path finding
-                resetNav();
-
                 // Update the navigation path finding state
                 navigationStatus = NavigationStatus::ARRIVED_AT_DESTINATION;
-
-                // Swap states back to manual control
-                if(!calledAsSubstate) {
-                    previousState = currentState;
-                    currentState = RobotState::MANUAL_CONTROL;
-                }
 
                 break;
             }
@@ -253,9 +241,189 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
     return navigationStatus;
 }
 
+static NavigationStatus autonomous_navigate_naive(const PositionReading &position,
+                                                 const StaminaReading &stamina)
+{
+    // Start with the motors stopped. We only move once the readings are valid.
+    MotorInput motorInput{};
+    motorInput.valid = true;
+
+
+    // If we do not have a goal or valid Vive readings yet, let's wait here.
+    // Keep our saved start so we can continue when the readings come back.
+    if (searchGoalXy == std::pair<int, int>{0, 0} || !position.allReadingsValid ||
+        !position.readingsSynced || !std::isfinite(position.heading)) {
+        updateMotorRPM(motorInput);
+        return navigationStatus;
+    }
+
+
+    // When we first start navigating, save the front Vive position.
+    // We only save this once, since we want to turn toward the goal from here
+    // and then drive straight along that direction.
+    if (!naiveInitialized) {
+        naiveStart = {position.front.x, position.front.y};
+
+        // Also save the start for the navigation readout on the website.
+        searchStartXy = naiveStart;
+        searchStartCell = viveToCell(naiveStart);
+
+        // Find the direction from our starting position to the goal.
+        // Use the same calibrated axes as the minimap for both headings.
+        // Raw Vive axes are distorted, so their angles are not physical turn angles.
+        naiveTargetHeading = viveFieldHeading(naiveStart.first, naiveStart.second,
+                                              searchGoalXy.first, searchGoalXy.second);
+        naiveInitialized = true;
+    }
+
+
+    // Compare the current Vive reading directly with the requested coordinate.
+    const double distanceToGoal = std::hypot(
+        static_cast<double>(searchGoalXy.first) - position.front.x,
+        static_cast<double>(searchGoalXy.second) - position.front.y);
+
+    // The receivers are mounted diagonally, not along the robot's forward axis.
+    // Remove that mounting angle just like the minimap does.
+    const double heading = viveRobotFieldHeading(position.back.x, position.back.y,
+                                                position.front.x, position.front.y);
+
+    // If we have reached the goal, leave the motors stopped.
+    // Allow the small position tolerance because Vive readings may skip
+    // over the exact coordinate between measurements.
+    if (navigationStatus == NavigationStatus::ARRIVED_AT_DESTINATION ||
+        distanceToGoal <= NAV_NAIVE_POSITION_TOLERANCE) {
+        navigationStatus = NavigationStatus::ARRIVED_AT_DESTINATION;
+
+    // Otherwise, if our position and headings are usable, let's keep moving
+    // through the turn and straight-drive steps.
+    } else if (std::isfinite(distanceToGoal) && std::isfinite(heading) &&
+               std::isfinite(naiveTargetHeading)) {
+
+        // Find how far we still need to turn. Wrap the difference so we take
+        // the shorter turn, including when we cross -180 and 180 degrees.
+        const double headingError = std::remainder(naiveTargetHeading - heading, 360.0);
+
+        steeringHeading = heading;
+        steeringTargetHeading = naiveTargetHeading;
+        steeringHeadingError = headingError;
+
+        // Choose our turn direction once. A noisy reading near +/-180 should
+        // not keep reversing the wheels while we are trying to line up.
+        if (naiveTurnDirection == 0) {
+            naiveTurnDirection = headingError > 0 ? 1 : -1;
+        }
+
+        // Once we have reached the target heading, keep the straight-drive phase.
+        if (std::fabs(headingError) <= NAV_NAIVE_HEADING_TOLERANCE_DEGREES) {
+            naiveAligned = true;
+        }
+
+        // If we have finished turning, drive both wheels at the same speed.
+        if (naiveAligned) {
+            navigationStatus = NavigationStatus::FOLLOWING_PATH;
+            motorInput.leftRpm = NAV_NAIVE_FORWARD_SPEED_RPM;
+            motorInput.rightRpm = NAV_NAIVE_FORWARD_SPEED_RPM;
+
+        // Otherwise, keep turning in the chosen direction at our fixed speed.
+        } else {
+            navigationStatus = NavigationStatus::TURNING_TO_GOAL;
+            const float turnRpm = naiveTurnDirection * NAV_NAIVE_TURN_SPEED_RPM;
+            motorInput.leftRpm = -turnRpm;
+            motorInput.rightRpm = turnRpm;
+        }
+    }
+
+    // If the connected Top Hat has no stamina or valid reading, stop the wheels.
+    // Keep our navigation progress so we can continue when stamina comes back.
+    if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0)) {
+        motorInput.leftRpm = 0.0f;
+        motorInput.rightRpm = 0.0f;
+    }
+
+    // Send whichever motor command we chose above.
+    updateMotorRPM(motorInput);
+
+    return navigationStatus;
+}
+
+NavigationStatus autonomous_navigate(const WebReading &webInput,
+                     const PositionReading &position,
+                     const StaminaReading &stamina,
+                     const BeaconReading &beacon,
+                     const MotorReading &motor,
+                     const ArmsReading &arms,
+                     const DistanceReading &distance,
+                     const bool calledAsSubstate)
+{
+    // If the website or a parent state sent a new navigation request,
+    // get the goal coordinates and the method we should use.
+    if (webInput.valid) {
+        const JsonArrayConst coordinates = webInput.args["goal"].as<JsonArrayConst>();
+        const std::pair<int, int> requestedGoal{coordinates[0].as<int>(), coordinates[1].as<int>()};
+
+        // Use A* unless the request specifically asks for naive navigation.
+        const auto method = webInput.args["method"] == "naive"
+            ? AUTONOMOUS_NAVIGATE_METHOD::NAIVE : AUTONOMOUS_NAVIGATE_METHOD::A_STAR;
+
+        // Only start over if the goal or method changed. Repeating the same
+        // request should not reset our saved start or interrupt the turn.
+        if (requestedGoal != searchGoalXy || method != navigateMethod) {
+            resetNav();
+
+            // Save the new destination and method after clearing the old route.
+            searchGoalXy = requestedGoal;
+            searchGoalCell = viveToCell(requestedGoal);
+            navigateMethod = method;
+        }
+    }
+
+    // Let the chosen method do its work and report where it finished.
+    NavigationStatus status = navigationStatus;
+    switch (navigateMethod) {
+        case AUTONOMOUS_NAVIGATE_METHOD::A_STAR:
+            status = autonomous_navigate_a_star(webInput, position, stamina, beacon, motor, arms, distance);
+            break;
+
+        case AUTONOMOUS_NAVIGATE_METHOD::NAIVE:
+            status = autonomous_navigate_naive(position, stamina);
+            break;
+    }
+
+    // Once navigation has finished, we no longer need the planned path.
+    // Keep the goal and status until a new request arrives.
+    if (status == NavigationStatus::ARRIVED_AT_DESTINATION ||
+        status == NavigationStatus::NO_PATH_FOUND) {
+        frontier = std::priority_queue<std::pair<float, int>>{};
+        path.clear();
+        currentPathIndex = 0;
+        nextCell = {-1, -1};
+    }
+
+    // A parent state handles arrival when navigation is called as a substate.
+    // Otherwise, we are done navigating and can return to manual control.
+    if (status == NavigationStatus::ARRIVED_AT_DESTINATION && !calledAsSubstate) {
+        previousState = currentState;
+        currentState = RobotState::MANUAL_CONTROL;
+    }
+
+    return status;
+}
+
 // Clear the previous search before initialization or after navigation ends.
 void resetNav()
 {
+    // Clear the naive start and turn progress for the next request.
+    navigateMethod = AUTONOMOUS_NAVIGATE_METHOD::A_STAR;
+    naiveStart = {};
+    naiveInitialized = false;
+    naiveAligned = false;
+    naiveTargetHeading = 0;
+    naiveTurnDirection = 0;
+    steeringHeading = NAN;
+    steeringTargetHeading = NAN;
+    steeringHeadingError = NAN;
+
+    // Clear the A* search and path as well.
     searchGoalXy = {0, 0};
     std::fill_n(ancestors, MAP_CELL_COUNT, NAV_UNVISITED);
     std::fill_n(gScore, MAP_CELL_COUNT, NAV_UNVISITED);
@@ -291,21 +459,24 @@ static void setNavigationMotorSpeeds(const PositionReading &position,
 
     const float targetHeading = viveFieldHeading(position.front.x, position.front.y,
                                                  target.first, target.second);
-    const float fieldHeading = viveFieldHeading(position.back.x, position.back.y,
+    const float fieldHeading = viveRobotFieldHeading(position.back.x, position.back.y,
                                                 position.front.x, position.front.y);
     // Coincident receivers or a singular projection cannot supply a steering angle.
     if (!std::isfinite(targetHeading) || !std::isfinite(fieldHeading)) return;
     const float headingError = std::remainder(targetHeading - fieldHeading, 360.0f);
+    steeringHeading = fieldHeading;
+    steeringTargetHeading = targetHeading;
+    steeringHeadingError = headingError;
 
     // The further we are from facing the target, the more we should turn.
-    // Limit that correction so we still turn slowly even for a large error.
+    // Limit the correction for large heading errors.
     const float turnRpm = std::clamp(
         NAV_HEADING_KP_RPM_PER_DEGREE * headingError,
         -NAV_MAX_TURN_SPEED_RPM,
         NAV_MAX_TURN_SPEED_RPM
     );
 
-    // If we are facing the target, use our normal slow forward speed.
+    // If we are facing the target, use our cruise forward speed.
     // As the heading error grows, reduce that speed until we are only
     // turning in place. This keeps us from driving away from the path.
     const float forwardRpm = NAV_FORWARD_SPEED_RPM * std::max(0.0f,
@@ -412,6 +583,9 @@ NavigatorReading readNavigator()
     reading.startCellXy = searchStartCell;
     reading.goalPosXy = searchGoalXy;
     reading.goalCellXy = searchGoalCell;
+    reading.chassisHeadingDegrees = steeringHeading;
+    reading.targetHeadingDegrees = steeringTargetHeading;
+    reading.headingErrorDegrees = steeringHeadingError;
     return reading;
 }
 

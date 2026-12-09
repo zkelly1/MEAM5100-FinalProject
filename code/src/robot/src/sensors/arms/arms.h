@@ -19,23 +19,30 @@ constexpr uint32_t ARMS_MEASUREMENT_INTERVAL_MS = 20;
 
 
 // Starting limits for each servo; tune them independently for each mechanism.
-// Kicker pulse range: 90 degrees maps to a 1500 us pulse.
-constexpr uint16_t SWING_MIN_PULSE_US = 1000;
-constexpr uint16_t SWING_MAX_PULSE_US = 2000;
+// Swing calibration: 0 degrees = 400 us, 90 = 1450 us, 180 = 2500 us.
+constexpr uint16_t SWING_MIN_PULSE_US = 400;
+constexpr uint16_t SWING_MAX_PULSE_US = 2500;
 
-// Installed kicker: 0 degrees is tucked at minimum pulse; increase to swing out.
+// Swing angle commands retain their calibrated 0-180 degree range.
 constexpr bool SWING_REVERSE_DIRECTION = false;
 constexpr float SWING_MIN_ANGLE_DEGREES = 0.0f;
 constexpr float SWING_MAX_ANGLE_DEGREES = 180.0f;
-constexpr float SWING_START_ANGLE_DEGREES = 90.0f;
+constexpr float SWING_TUCKED = 43.0f;
+// Startup matches a 43-degree command from the website.
+constexpr float SWING_START_ANGLE_DEGREES = SWING_TUCKED;
 
 constexpr uint16_t SCOOP_MIN_PULSE_US = 400;
-constexpr uint16_t SCOOP_MAX_PULSE_US = 2650;
-// Measured on the installed scoop: 2650 us tucked, 400 us fully raised.
+constexpr uint16_t SCOOP_MAX_PULSE_US = 2600;
+// Tucked is the high-pulse endpoint; full extension uses the 400 us minimum.
+// Keep command 0 as tucked on both the website and the device.
 constexpr bool SCOOP_REVERSE_DIRECTION = true;
 constexpr float SCOOP_MIN_ANGLE_DEGREES = 0.0f;
-constexpr float SCOOP_MAX_ANGLE_DEGREES = 190.0f;
-constexpr float SCOOP_START_ANGLE_DEGREES = 90.0f;
+constexpr float SCOOP_MAX_ANGLE_DEGREES = 165.0f;
+constexpr float SCOOP_TUCKED = SCOOP_MIN_ANGLE_DEGREES;
+constexpr float SCOOP_START_ANGLE_DEGREES = SCOOP_TUCKED;
+
+// Startup and autonomous states share the tucked commands above.
+// Scoop 0 degrees sends 2600 us; swing 43 degrees sends approximately 902 us.
 
 
 // The angle we want to send to the servo.

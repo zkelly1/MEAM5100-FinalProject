@@ -78,7 +78,7 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(motor_after(18580), (50, 50))
         self.assertEqual(self.get()['state']['status'], 'SCORING')
         self.assertEqual(motor_after(18600), (50, 50))
-        self.assertEqual(self.firmware.step(self.inputs)['servo_degrees']['scoop'], 190)
+        self.assertEqual(self.firmware.step(self.inputs)['servo_degrees']['scoop'], 165)
         self.assertEqual(motor_after(19780), (0, 0))
         self.assertEqual(motor_after(20000, cmd), (0, 0))
         self.assertEqual(self.get()['state']['status'], 'LINED_UP')
@@ -112,7 +112,7 @@ class FirmwareTests(unittest.TestCase):
                 self.inputs['time_ms'] += 20
                 result = self.firmware.step(self.inputs)
                 self.assertEqual(result['status'], status)
-                self.assertEqual(result['servo_degrees']['scoop'], 190 if status == 'LINED_UP' else 0)
+                self.assertEqual(result['servo_degrees']['scoop'], 165 if status == 'LINED_UP' else 0)
 
     def test_four_distances_are_independent_and_lower_and_rear_sensors_do_not_steer(self):
         self.inputs['distance'] = {'front_top': 900, 'front_bottom': 25,

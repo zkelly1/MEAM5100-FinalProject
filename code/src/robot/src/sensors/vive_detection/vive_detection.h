@@ -10,7 +10,7 @@ constexpr uint8_t VIVE_BACK_PIN = 16;
 
 // 10 ms read interval retained from Lab 4 Part 2
 constexpr uint32_t VIVE_MEASUREMENT_INTERVAL_MS = 10;
-// Maximum age of the last accepted receiver poll, in milliseconds.
+// Maximum age of the actual X/Y sweeps, in milliseconds.
 constexpr uint32_t VIVE_READING_TIMEOUT = 150;
 
 // Use the same raw coordinate bounds as our saved navigation map.
@@ -22,7 +22,7 @@ struct ViveReading {
     uint16_t x = 0;
     uint16_t y = 0;
     bool valid = false;
-    // Time of the latest poll that returned valid coordinates for this receiver.
+    // Time of the older X/Y sweep in the last accepted coordinate pair.
     uint32_t lastUpdateMs = 0;
 };
 
@@ -32,8 +32,8 @@ struct PositionReading {
     ViveReading front;
     ViveReading back;
     bool allReadingsValid = false;
-    // Both receivers accepted coordinates in the latest measurement cycle.
-    // This does not establish hardware measurement timestamps or simultaneity.
+    // Both receivers have usable recent coordinates in this measurement cycle.
+    // Their independent sweeps are not necessarily simultaneous.
     bool readingsSynced = false;
     
     // Heading in degrees (-180 to 180) in the raw Vive frame, measured from +X.

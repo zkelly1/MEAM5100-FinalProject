@@ -52,8 +52,8 @@ void manuallyChangeState(const WebReading &webInput)
     // Bring in the servo arms so the robot profile is as small
     // as possible to reduce the chance of hitting things.
     const ArmsInput tuckedArmsInput{
-        {0.0f, true}, // Swing: forward, along the chassis.
-        {0.0f, true}  // Scoop: tucked inside the robot.
+        {SWING_TUCKED, true},
+        {SCOOP_TUCKED, true}
     };
 
     switch (currentState) {
@@ -83,6 +83,7 @@ void manuallyChangeState(const WebReading &webInput)
 
         // Start wall following with a fresh status and stuck tracking.
         case RobotState::AUTONOMOUS_WALL_FOLLOW: {
+            // Reset also sends the full retract commands before driving.
             updateArms(tuckedArmsInput);
             resetWallFollow();
             break;
@@ -122,7 +123,7 @@ void loop()
     const NavigatorReading navigator = readNavigator();
 
 
-    // Read the latest web request without changing it during state execution.
+    // Read the latest request from the controller.
     const WebReading webInput = communicateWithController(position, stamina, beacon, motor, arms, navigator, distance);
 
     // Manually changed state if users desired it

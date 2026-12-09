@@ -49,6 +49,19 @@ int main() {
     poll();
     assert(!result.valid);
     sensor.clearError = 0;
+    for (const uint8_t status : {0, 1, 2, 3}) {
+        sensor.sample.RangeStatus = status;
+        sensor.sample.RangeMilliMeter = DISTANCE_REJECTION_THRESHOLD_MM - 1;
+        poll();
+        assert(result.valid && result.status == TimeOfFlightStatus::WALL_DETECTED);
+        assert(result.distanceMm == DISTANCE_REJECTION_THRESHOLD_MM - 1);
+        sensor.sample.RangeMilliMeter = DISTANCE_REJECTION_THRESHOLD_MM;
+        poll();
+        assert(result.valid && result.status == TimeOfFlightStatus::NO_WALL_DETECTED);
+    }
+    sensor.sample.RangeStatus = 255;
+    poll();
+    assert(!result.valid);
     sensor.sample.RangeStatus = 5;
     poll();
     assert(!result.valid);

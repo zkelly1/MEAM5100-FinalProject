@@ -217,6 +217,17 @@ static void sendState()
     response["navigator"]["goalCellXY"][0] = stateSnapshot.navigator.goalCellXy.first;
     response["navigator"]["goalCellXY"][1] = stateSnapshot.navigator.goalCellXy.second;
 
+    // Expose the angles that actually chose the wheel commands for diagnosis.
+    response["navigator"]["chassisHeadingDegrees"] = nullptr;
+    response["navigator"]["targetHeadingDegrees"] = nullptr;
+    response["navigator"]["headingErrorDegrees"] = nullptr;
+    if (isfinite(stateSnapshot.navigator.chassisHeadingDegrees))
+        response["navigator"]["chassisHeadingDegrees"] = stateSnapshot.navigator.chassisHeadingDegrees;
+    if (isfinite(stateSnapshot.navigator.targetHeadingDegrees))
+        response["navigator"]["targetHeadingDegrees"] = stateSnapshot.navigator.targetHeadingDegrees;
+    if (isfinite(stateSnapshot.navigator.headingErrorDegrees))
+        response["navigator"]["headingErrorDegrees"] = stateSnapshot.navigator.headingErrorDegrees;
+
     // Metadata: milliseconds since the ESP32 started.
     response["metadata"]["timestamp"] = timestampMs;
 
@@ -277,7 +288,8 @@ static void receiveState()
         sendError(400, "state.args must be a JSON object");
         return;
     }
-    if (requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_GOAL)) {
+    if (requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_GOAL) ||
+        requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_NAVIGATE)) {
         const JsonVariantConst method = args["method"];
         if (!method.isUnbound() && method != "naive" && method != "a*") {
             sendError(400, "state.args.method must be naive or a*");
@@ -365,6 +377,10 @@ static void receiveState()
             sendError(400, "arms.swing and arms.scoop must be JSON objects");
             return;
         }
+
+        // An empty arm object means hold its current command.
+        // State changes and driving should not move an untouched servo.
+        if (arm["angleDegrees"].isUnbound()) continue;
 
         // Null and strings are not valid angles.
         if (!arm["angleDegrees"].is<float>()) {

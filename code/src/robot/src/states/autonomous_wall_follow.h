@@ -3,15 +3,15 @@
 #include <cstdint>
 #include <utility>
 
-// Left/right wheel speeds in RPM for the simulator and hardware profiles.
+// Left/right wheel speeds in RPM, increased 25% across both profiles.
 #ifndef TEAM12_HILL_WALL_CALIBRATION
 #define TEAM12_HILL_WALL_CALIBRATION 0
 #endif
 #if TEAM12_HILL_WALL_CALIBRATION
-constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{45.0f, 45.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{30.0f, 45.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{45.0f, 30.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-30.0f, 30.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{56.25f, 56.25f};
+constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{37.50f, 56.25f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{56.25f, 37.50f};
+constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-37.50f, 37.50f};
 
 // Front blocked/clear and side tracking distances in millimeters.
 constexpr uint16_t WALL_FOLLOWING_FRONT_DISTANCE_MM = 170;
@@ -20,20 +20,20 @@ constexpr uint16_t WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM = 120;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 230;
 constexpr uint16_t WALL_FOLLOWING_SIDE_ACQUIRE_DISTANCE_MM = 200;
 #else
-constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{35.0f, 35.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{25.0f, 35.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{35.0f, 25.0f};
-constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-25.0f, 25.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FOLLOWING_SPEED{43.75f, 43.75f};
+constexpr std::pair<float, float> WALL_FOLLOWING_TOO_CLOSE_SPEED{31.25f, 43.75f};
+constexpr std::pair<float, float> WALL_FOLLOWING_FINDING_WALL_SPEED{31.25f, 18.75f};
+constexpr std::pair<float, float> WALL_FOLLOWING_PATH_BLOCKED_SPEED{-15.00f, 15.00f};
 
-// Hardware: 3-inch (76.2 mm) side target, with +/- 1/2 inch band.
-// Front clearance retains hysteresis to finish the avoidance turn.
-constexpr uint16_t WALL_FOLLOWING_FRONT_DISTANCE_MM = 76;
-constexpr uint16_t WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM = 152;
+// Allow a wider side gap before deciding we have lost the wall.
+// Detect front obstacles earlier and keep turning until we have more clearance.
+constexpr uint16_t WALL_FOLLOWING_FRONT_DISTANCE_MM = 300;
+constexpr uint16_t WALL_FOLLOWING_FRONT_CLEAR_DISTANCE_MM = 400;
 constexpr uint16_t WALL_FOLLOWING_SIDE_MIN_DISTANCE_MM = 64;
-constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 89;
-constexpr uint16_t WALL_FOLLOWING_SIDE_ACQUIRE_DISTANCE_MM = 77;
+constexpr uint16_t WALL_FOLLOWING_SIDE_MAX_DISTANCE_MM = 150;
+constexpr uint16_t WALL_FOLLOWING_SIDE_ACQUIRE_DISTANCE_MM = 120;
 #endif
-constexpr std::pair<float, float> WALL_FOLLOWING_STOP_SPEED{0.0f, 0.0f};
+constexpr std::pair<float, float> WALL_FOLLOWING_STOP_SPEED{0.00f, 0.00f};
 
 enum class WallFollowStatus : uint8_t {
     FOLLOWING,
