@@ -787,10 +787,13 @@ Status stepCore(const PositionReading &position,
     MotorInput motorInput{};
     motorInput.valid = true;
 
-    // With no stamina (or no Top Hat reading) the wheels must stay stopped.
+    // At zero stamina the wheels must stay stopped. A missing Top Hat reading
+    // only stops them if GOTO_STOP_WITHOUT_TOPHAT_READING says so.
     // Hold the trip here and take a fresh measurement once we can move again,
     // so the wait does not use up move timeouts or correction cycles.
-    if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0)) {
+    const bool outOfStamina = stamina.valid && stamina.points == 0;
+    const bool noReading = GOTO_STOP_WITHOUT_TOPHAT_READING && !stamina.valid;
+    if (ROBOT_TOPHAT_IS_CONNECTED && (outOfStamina || noReading)) {
         if (mode == Mode::TURN_BY || mode == Mode::DRIVE_BY) {
             // Encoder-only moves pick up where they stopped; pause their timeout.
             phaseStartMs += sinceLastStepMs;

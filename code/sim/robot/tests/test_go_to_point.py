@@ -261,6 +261,15 @@ class GoToPointTests(unittest.TestCase):
         self.assertEqual(data['state']['status'], 'ARRIVED', self.statuses)
         self.assertLess(self.distance_to(goal), 50)
 
+    def test_drives_without_a_top_hat_reading(self):
+        # No Top Hat answering: the trip still runs, as Manual does.
+        goal = (1900, 500)
+        self.inputs['stamina'] = None
+        self.go(goal)
+        data = self.run_until({'ARRIVED', 'GAVE_UP'})
+        self.assertEqual(data['state']['status'], 'ARRIVED', self.statuses)
+        self.assertLess(self.distance_to(goal), 50)
+
     def test_vive_dropout_reports_lost_vive_and_recovers(self):
         goal = (1900, 500)
         self.go(goal)

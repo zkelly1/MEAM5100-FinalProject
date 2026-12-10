@@ -17,6 +17,13 @@ struct StaminaReading;
 struct MotorReading;
 struct DistanceReading;
 
+// Top Hat rule for states 8, 9 and 10. They always stop while the Top Hat
+// reports zero stamina. This setting covers the case where there is no valid
+// Top Hat reading at all (not plugged in, or not answering):
+//   false: keep driving, as Manual does, so the states can be tested without it.
+//   true:  hold still until a valid reading arrives.
+constexpr bool GOTO_STOP_WITHOUT_TOPHAT_READING = false;
+
 // Speeds and tolerances for one move. States 8 and 9 use
 // GO_TO_POINT_STANDARD_PROFILE, which is the GOTO_ constants.
 struct GoToPointProfile {
