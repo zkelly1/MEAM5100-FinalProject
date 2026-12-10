@@ -35,8 +35,12 @@ test('page lists Go To Point with the index used in robot.h', () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     assert.match(html, /<option value="8">Autonomous · Go To Point<\/option>/);
     const header = fs.readFileSync(path.resolve(root, '../robot/robot.h'), 'utf8');
+    assert.match(html, /<option value="9">Autonomous · Go To Point \(Avoid\)<\/option>/);
     assert.match(header, /AUTONOMOUS_GO_TO_POINT = 8/);
-    assert.match(header, /STATE_COUNT = 9/);
+    assert.match(header, /AUTONOMOUS_GO_TO_POINT_AVOID = 9/);
+    assert.match(html, /<option value="10">Autonomous · Find Cubes and Score<\/option>/);
+    assert.match(header, /AUTONOMOUS_CUBE_RUN = 10/);
+    assert.match(header, /STATE_COUNT = 11/);
 });
 
 test('Go To Point shows the goal inputs without a method and sends only the goal', async () => {
@@ -50,6 +54,7 @@ test('Go To Point shows the goal inputs without a method and sends only the goal
     for (const id of ['navigation_method_label', 'navigation_method', 'navigation_method_hint'])
         assert.equal(node(id).hidden, true);
     assert.equal(node('go_to_point_hint').hidden, false);
+    assert.equal(node('go_to_point_avoid_hint').hidden, true);
 
     // A map click fills the goal but sends nothing until Apply State.
     await node('field_map').listeners['goal-selected']({detail: [3000, 2300]});
@@ -74,6 +79,44 @@ test('Go To Point shows the goal inputs without a method and sends only the goal
     assert.equal(requests.length, count);
 });
 
+test('Go To Point (Avoid) takes the same goal and shows its own hint', async () => {
+    const {node, requests, ctx} = loadController();
+    node('requested_state').value = '9';
+    node('requested_state').listeners.change();
+    assert.equal(node('navigation_options').hidden, false);
+    assert.equal(node('goal_x').disabled, false);
+    assert.equal(node('map_card').dataset.selectable, 'true');
+    for (const id of ['navigation_method_label', 'navigation_method', 'navigation_method_hint', 'go_to_point_hint'])
+        assert.equal(node(id).hidden, true);
+    assert.equal(node('go_to_point_avoid_hint').hidden, false);
+    await node('field_map').listeners['goal-selected']({detail: [4100, 3900]});
+    await vm.runInContext('sendDriveCommand()', ctx);
+    assert.deepEqual(requests.at(-1).state, {requested_state_idx: 9, args: {goal: [4100, 3900]}});
+});
+
+test('Find Cubes and Score needs no goal and sends an empty args object', async () => {
+    const {node, requests, ctx} = loadController();
+    node('requested_state').value = '10';
+    node('requested_state').listeners.change();
+    assert.equal(node('navigation_options').hidden, true);
+    assert.equal(node('goal_options').hidden, true);
+    assert.equal(node('cube_run_hint').hidden, false);
+    try {
+        node('state_form').listeners.submit({preventDefault() {}});
+        await new Promise(resolve => setImmediate(resolve));
+        // Applying it turns auto refresh on so the status keeps updating.
+        assert.equal(node('auto_refresh')['aria-pressed'], 'true');
+    } finally {
+        vm.runInContext('if (autoRefreshTimer !== null) toggleAutoRefresh()', ctx);
+    }
+    const sent = requests.find(request => request.state);
+    assert.deepEqual(sent.state, {requested_state_idx: 10, args: {}});
+    assert.deepEqual(sent.motor, {leftRPM: 0, rightRPM: 0});
+    node('requested_state').value = '8';
+    node('requested_state').listeners.change();
+    assert.equal(node('cube_run_hint').hidden, true);
+});
+
 test('Navigate still shows and sends its method', async () => {
     const {node, requests, ctx} = loadController();
     node('requested_state').value = '1';
@@ -81,6 +124,7 @@ test('Navigate still shows and sends its method', async () => {
     for (const id of ['navigation_method_label', 'navigation_method', 'navigation_method_hint'])
         assert.equal(node(id).hidden, false);
     assert.equal(node('go_to_point_hint').hidden, true);
+    assert.equal(node('go_to_point_avoid_hint').hidden, true);
     node('goal_x').value = '3000';
     node('goal_y').value = '2300';
     node('navigation_method').value = 'naive';

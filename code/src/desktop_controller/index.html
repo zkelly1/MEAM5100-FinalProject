@@ -246,6 +246,8 @@
                         <option value="6">Autonomous · Find Cube</option>
                         <option value="7">Stuck recovery</option>
                         <option value="8">Autonomous · Go To Point</option>
+                        <option value="9">Autonomous · Go To Point (Avoid)</option>
+                        <option value="10">Autonomous · Find Cubes and Score</option>
                     </select>
                     <button id="send" class="primary" type="submit">Apply State</button>
                 </div>
@@ -264,8 +266,10 @@
                     <p id="navigation_method_hint" class="hint">Naive turns toward the target, then drives straight without avoiding obstacles.</p>
                     <!-- Go To Point takes the same goal but has no method to choose. -->
                     <p id="go_to_point_hint" class="hint" hidden>Go To Point stops to read the Vive, turns to face the goal, then drives straight on the encoders, checking its position every 300 mm. It does not avoid obstacles. It holds the goal when it arrives; apply a new goal to go again.</p>
+                    <p id="go_to_point_avoid_hint" class="hint" hidden>Go To Point (Avoid) works like Go To Point, and stops when the front-top distance sensor reads under 150 mm. If the way stays blocked it turns aside, steps 150 mm, and aims at the goal again. It looks over loose cubes, and can miss something that only overlaps the robot's left half.</p>
                     <div id="navigation_map_slot"></div>
                 </fieldset>
+                <p id="cube_run_hint" class="hint" hidden>Find Cubes and Score searches the middle of the field in lanes until a cube is in the pocket, kicks it into the low goal at the far end from where it started, and repeats until it has scored three. The status shows the count, such as SEARCHING 1/3. Applying the state again from Manual starts over at zero.</p>
                 <fieldset id="goal_options" hidden>
                     <legend>Goal Selection</legend>
                     <label for="goal_source">Target Goal</label>
@@ -392,6 +396,6 @@
     <script src="navigation-grid.js?v=narrow-passages"></script>
     <script src="minimap.js?v=restored-field-mapping"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=go-to-point"></script>
+    <script src="controller.js?v=cube-run"></script>
 </body>
 </html>

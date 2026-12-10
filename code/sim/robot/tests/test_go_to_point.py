@@ -6,6 +6,14 @@ import unittest
 from test_dashboard_bridge import Firmware, command, readings
 
 GO_TO_POINT = 8
+GO_TO_POINT_AVOID = 9
+STATE_COUNT = 11
+# Robot outline and sensor poses in mm from the axle midpoint: +x forward, +y left.
+BODY = (-119.6, 109.0, -73.0, 73.0)
+SENSORS = {'front_top': (117.5, -64.4, 0), 'front_right': (92.9, -80.8, -90), 'left': (92.9, 80.8, 90)}
+SENSOR_RANGE_MM = 1200
+# A VL53L0X sees a cone about 25 degrees wide and reports the nearest return in it.
+SENSOR_CONE_DEGREES = (-12.5, -6, 0, 6, 12.5)
 FIELD_MM = (3657.6, 1524.0)
 TRACK_MM = 145.5
 WHEEL_DIAMETER_MM = 70.0
@@ -33,6 +41,57 @@ class Plant:
         self.noise_units = noise_units
         self.right_slip = right_slip
         self.flip_receivers = False
+        # Boxes are (x0, y0, x1, y1) in field mm; the field walls are always there.
+        self.boxes = []
+        self.touched = False
+
+    def to_field(self, forward, left):
+        return (self.x+forward*math.cos(self.yaw)-left*math.sin(self.yaw),
+                self.y+forward*math.sin(self.yaw)+left*math.cos(self.yaw))
+
+    def range_mm(self, name):
+        """Nearest box or field wall inside the sensor's cone, or None beyond range."""
+        ranges = [r for r in (self.ray_mm(name, offset) for offset in SENSOR_CONE_DEGREES) if r is not None]
+        return min(ranges) if ranges else None
+
+    def ray_mm(self, name, offset_degrees=0):
+        forward, left, degrees = SENSORS[name]
+        ox, oy = self.to_field(forward, left)
+        angle = self.yaw+math.radians(degrees+offset_degrees)
+        dx, dy = math.cos(angle), math.sin(angle)
+        best = None
+        for x0, y0, x1, y1 in self.boxes+[(-1e6, -1e6, 0, 1e6), (FIELD_MM[0], -1e6, 1e6, 1e6),
+                                          (-1e6, -1e6, 1e6, 0), (-1e6, FIELD_MM[1], 1e6, 1e6)]:
+            near, far = 0.0, float('inf')
+            for origin, direction, low, high in ((ox, dx, x0, x1), (oy, dy, y0, y1)):
+                if abs(direction) < 1e-12:
+                    if not low <= origin <= high:
+                        near, far = 1.0, 0.0
+                    continue
+                a, b = sorted(((low-origin)/direction, (high-origin)/direction))
+                near, far = max(near, a), min(far, b)
+            if near <= far and (best is None or near < best):
+                best = near
+        return best if best is not None and best < SENSOR_RANGE_MM else None
+
+    def distance(self):
+        def sample(name):
+            value = self.range_mm(name)
+            return {'status': 'NoWallDetected'} if value is None else round(value)
+        return {'front_top': sample('front_top'), 'front_bottom': sample('front_top'),
+                'front_right': sample('front_right'), 'left': sample('left'),
+                'cube_bay': {'status': 'NoWallDetected'}}
+
+    def check_contact(self):
+        x0, x1, y0, y1 = BODY
+        steps = 12
+        for i in range(steps+1):
+            for forward, left in ((x0+(x1-x0)*i/steps, y0), (x0+(x1-x0)*i/steps, y1),
+                                  (x0, y0+(y1-y0)*i/steps), (x1, y0+(y1-y0)*i/steps)):
+                px, py = self.to_field(forward, left)
+                if not (0 <= px <= FIELD_MM[0] and 0 <= py <= FIELD_MM[1]) or any(
+                        bx0 <= px <= bx1 and by0 <= py <= by1 for bx0, by0, bx1, by1 in self.boxes):
+                    self.touched = True
 
     def step(self, requested_rpm):
         dt = TICK_MS/1000
@@ -46,6 +105,7 @@ class Plant:
         forward = (speeds[0]+speeds[1])/2*dt
         self.x += forward*math.cos(self.yaw)
         self.y += forward*math.sin(self.yaw)
+        self.check_contact()
 
     def encoder_counts(self):
         return [int(t/(math.pi*WHEEL_DIAMETER_MM)*EDGES_PER_TURN) for t in self.travel_mm]
@@ -61,6 +121,9 @@ class Plant:
 
 
 class GoToPointTests(unittest.TestCase):
+    STATE = GO_TO_POINT
+    STATE_NAME = 'STATE_AUTONOMOUS_GO_TO_POINT'
+
     def setUp(self):
         self.firmware = Firmware()
         self.addCleanup(self.firmware.close)
@@ -75,6 +138,7 @@ class GoToPointTests(unittest.TestCase):
         self.inputs['time_ms'] = self.now
         self.inputs['encoder_counts'] = self.plant.encoder_counts()
         self.inputs['vive'] = self.plant.vive() if vive else {'front': None, 'back': None, 'heading': None}
+        self.inputs['distance'] = self.plant.distance()
         if cmd is not None:
             result = self.firmware.step(self.inputs, 'POST', json.dumps(cmd))
             self.assertEqual(result['http_status'], 202, result['http_body'])
@@ -87,7 +151,7 @@ class GoToPointTests(unittest.TestCase):
         return data
 
     def go(self, goal_mm):
-        return self.tick(command(GO_TO_POINT, 0, 0, goal=to_raw(*goal_mm)))
+        return self.tick(command(self.STATE, 0, 0, goal=to_raw(*goal_mm)))
 
     def run_until(self, wanted, seconds=120, **tick_arguments):
         for _ in range(int(seconds*1000/TICK_MS)):
@@ -108,8 +172,8 @@ class GoToPointTests(unittest.TestCase):
     def test_measures_turns_left_drives_and_arrives(self):
         goal = (1600, 1100)
         data = self.go(goal)
-        self.assertEqual(data['state']['current_state_idx'], GO_TO_POINT)
-        self.assertEqual(data['state']['current_state_name'], 'STATE_AUTONOMOUS_GO_TO_POINT')
+        self.assertEqual(data['state']['current_state_idx'], self.STATE)
+        self.assertEqual(data['state']['current_state_name'], self.STATE_NAME)
         self.assertEqual(data['state']['status'], 'MEASURING')
         self.assertEqual(self.requested, (0, 0))
 
@@ -130,7 +194,7 @@ class GoToPointTests(unittest.TestCase):
         for _ in range(100):
             data = self.tick()
         self.assertEqual(self.requested, (0, 0))
-        self.assertEqual(data['state']['current_state_idx'], GO_TO_POINT)
+        self.assertEqual(data['state']['current_state_idx'], self.STATE)
         self.assertEqual(data['state']['status'], 'ARRIVED')
 
     def test_goal_behind_and_to_the_right_turns_right(self):
@@ -219,13 +283,147 @@ class GoToPointTests(unittest.TestCase):
         self.assertLess(self.distance_to(goal), 1200+320)
 
     def test_no_goal_waits_and_bad_requests_are_rejected(self):
-        data = self.tick(command(GO_TO_POINT, 0, 0))
+        data = self.tick(command(self.STATE, 0, 0))
         self.assertEqual(data['state']['status'], 'WAITING_FOR_GOAL')
         self.assertEqual(self.requested, (0, 0))
-        for cmd in (command(GO_TO_POINT, 0, 0, goal=[900, 2000]), command(GO_TO_POINT+1, 0, 0, goal=[2000, 2000])):
+        for cmd in (command(self.STATE, 0, 0, goal=[900, 2000]), command(STATE_COUNT, 0, 0, goal=[2000, 2000])):
             self.inputs['time_ms'] = self.now
             result = self.firmware.step(self.inputs, 'POST', json.dumps(cmd))
             self.assertEqual(result['http_status'], 400)
+
+
+    def test_plain_state_does_not_stop_for_the_front_sensor(self):
+        self.plant = Plant(800, 760, 0)
+        self.plant.boxes = [(1500, 700, 1600, 800)]
+        self.go((2400, 760))
+        for _ in range(3000):
+            self.tick()
+            if self.plant.touched:
+                break
+        self.assertTrue(self.plant.touched)
+        self.assertNotIn('OBSTACLE_AHEAD', self.statuses)
+        self.assertNotIn('SIDESTEPPING', self.statuses)
+
+
+class GoToPointAvoidTests(GoToPointTests):
+    """State 9 passes the plain Go To Point tests above, and steps around obstacles."""
+    STATE = GO_TO_POINT_AVOID
+    STATE_NAME = 'STATE_AUTONOMOUS_GO_TO_POINT_AVOID'
+    test_plain_state_does_not_stop_for_the_front_sensor = None
+
+    def finish(self, goal, seconds=240):
+        data = self.run_until({'ARRIVED', 'GAVE_UP', 'BOXED_IN'}, seconds=seconds)
+        self.assertEqual(data['state']['status'], 'ARRIVED', self.statuses)
+        self.assertLess(self.distance_to(goal), 50)
+        self.assertFalse(self.plant.touched, 'the robot touched an obstacle or a wall')
+        return data
+
+    def test_open_path_never_sidesteps(self):
+        self.plant = Plant(800, 760, 0)
+        self.go((2400, 760))
+        self.finish((2400, 760))
+        self.assertNotIn('OBSTACLE_AHEAD', self.statuses)
+        self.assertNotIn('SIDESTEPPING', self.statuses)
+
+    def test_steps_around_a_post_in_the_path(self):
+        self.plant = Plant(800, 760, 0)
+        self.plant.boxes = [(1500, 700, 1600, 800)]
+        goal = (2400, 760)
+        self.go(goal)
+        self.run_until({'OBSTACLE_AHEAD'})
+        self.settle()
+        self.assertEqual(self.requested, (0, 0))
+        # It stopped short of the post: the front of the body is 109 mm ahead of the axle.
+        self.assertLess(self.plant.x+109, 1500)
+        self.run_until({'SIDESTEPPING'})
+        self.finish(goal)
+
+    def test_remembers_an_object_that_leaves_the_sensor_cone(self):
+        # The box is ahead of the robot's left half. The sensor on the right corner
+        # sees it from far back, then loses it about 340 mm out as the cone narrows.
+        self.plant = Plant(800, 760, 0)
+        self.plant.boxes = [(1500, 770, 1600, 870)]
+        goal = (2400, 760)
+        self.go(goal)
+        self.run_until({'OBSTACLE_AHEAD'})
+        self.settle()
+        self.assertEqual(self.plant.range_mm('front_top'), None)  # Out of view when it stops.
+        self.assertLess(self.plant.x+109, 1500)
+        self.run_until({'SIDESTEPPING'})
+        self.finish(goal)
+
+    def test_wide_obstacle_takes_several_sidesteps(self):
+        self.plant = Plant(800, 760, 0)
+        self.plant.boxes = [(1500, 560, 1650, 1000)]
+        goal = (2600, 760)
+        self.go(goal)
+        self.finish(goal, seconds=400)
+        self.assertGreaterEqual(self.statuses.count('SIDESTEPPING'), 2)
+
+    def test_dodges_right_when_only_the_right_side_is_open(self):
+        # A box close on the left: the left side sensor reads under 250 mm, the right reads open.
+        self.plant = Plant(800, 500, 0)
+        self.plant.boxes = [(1500, 440, 1600, 540), (1000, 700, 1700, 760)]
+        goal = (2400, 500)
+        self.go(goal)
+        self.run_until({'SIDESTEPPING'})
+        lowest = self.plant.y
+        for _ in range(4000):
+            self.tick()
+            lowest = min(lowest, self.plant.y)
+        # Right of a +X heading is -Y. It takes the extra step after the front clears.
+        self.assertLess(lowest, 500-250)
+        self.finish(goal)
+        self.assertEqual(self.statuses.count('SIDESTEPPING'), 2)
+
+    def test_goal_just_in_front_of_a_wall_is_reached_without_dodging(self):
+        self.plant = Plant(2600, 760, 0)
+        goal = (FIELD_MM[0]-240, 760)  # The front-top sensor ends up about 120 mm from the wall.
+        self.go(goal)
+        self.finish(goal)
+        self.assertNotIn('SIDESTEPPING', self.statuses)
+        self.assertNotIn('OBSTACLE_AHEAD', self.statuses)
+
+    def test_waits_out_something_that_moves_away(self):
+        self.plant = Plant(800, 760, 0)
+        self.plant.boxes = [(1500, 700, 1600, 800)]
+        goal = (2400, 760)
+        self.go(goal)
+        self.run_until({'OBSTACLE_AHEAD'})
+        for _ in range(30):
+            self.tick()
+        self.plant.boxes = []  # The other robot drives off while we are reading the Vive.
+        self.finish(goal)
+        self.assertNotIn('SIDESTEPPING', self.statuses)
+
+    def test_boxed_in_stops_and_reports_it(self):
+        self.plant = Plant(800, 760, 0)
+        # A wall ahead, and walls close on both sides.
+        self.plant.boxes = [(1500, 300, 1560, 1200), (700, 960, 1560, 1000), (700, 520, 1560, 560)]
+        self.go((2400, 760))
+        data = self.run_until({'ARRIVED', 'GAVE_UP', 'BOXED_IN'}, seconds=240)
+        self.assertEqual(data['state']['status'], 'BOXED_IN', self.statuses)
+        for _ in range(100):
+            self.tick()
+        self.assertEqual(self.requested, (0, 0))
+        self.assertFalse(self.plant.touched)
+
+    def test_wall_across_the_field_gives_up_without_contact(self):
+        self.plant = Plant(800, 760, 0)
+        self.plant.boxes = [(1500, 0, 1560, FIELD_MM[1])]
+        self.go((2400, 760))
+        data = self.run_until({'ARRIVED', 'GAVE_UP', 'BOXED_IN'}, seconds=600)
+        self.assertIn(data['state']['status'], ('GAVE_UP', 'BOXED_IN'), self.statuses)
+        self.assertFalse(self.plant.touched)
+
+    def test_failed_front_sensor_drives_on_like_plain_go_to_point(self):
+        self.plant = Plant(800, 760, 0)
+        goal = (1400, 760)
+        self.go(goal)
+        original = self.plant.distance
+        self.plant.distance = lambda: {**original(), 'front_top': None}
+        data = self.run_until({'ARRIVED', 'GAVE_UP', 'BOXED_IN'})
+        self.assertEqual(data['state']['status'], 'ARRIVED', self.statuses)
 
 
 if __name__ == '__main__':

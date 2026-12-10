@@ -9,8 +9,11 @@ const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
 const STATE_AUTONOMOUS_GOAL = 3;
 const STATE_AUTONOMOUS_GO_TO_POINT = 8;
-// Both states take the same raw Vive {x, y} goal from the navigation inputs.
-const usesViveGoal = state => state === STATE_AUTONOMOUS_NAVIGATE || state === STATE_AUTONOMOUS_GO_TO_POINT;
+const STATE_AUTONOMOUS_GO_TO_POINT_AVOID = 9;
+const STATE_AUTONOMOUS_CUBE_RUN = 10;
+// These states take the same raw Vive {x, y} goal from the navigation inputs.
+const usesViveGoal = state => state === STATE_AUTONOMOUS_NAVIGATE
+    || state === STATE_AUTONOMOUS_GO_TO_POINT || state === STATE_AUTONOMOUS_GO_TO_POINT_AVOID;
 let selectedFieldGoal = null;
 // Keep these raw-coordinate bounds aligned with vive_detection.h.
 const VIVE_MIN_COORD = 1000;
@@ -172,10 +175,13 @@ function updateManualControlOptions()
     element('navigation_options').hidden = !navigating;
     // Only Navigate has a method to choose; Go To Point always turns, then drives.
     const goToPoint = requestedState === STATE_AUTONOMOUS_GO_TO_POINT;
+    const goToPointAvoid = requestedState === STATE_AUTONOMOUS_GO_TO_POINT_AVOID;
     for (const id of ['navigation_method_label', 'navigation_method', 'navigation_method_hint']) {
-        element(id).hidden = goToPoint;
+        element(id).hidden = goToPoint || goToPointAvoid;
     }
     element('go_to_point_hint').hidden = !goToPoint;
+    element('go_to_point_avoid_hint').hidden = !goToPointAvoid;
+    element('cube_run_hint').hidden = requestedState !== STATE_AUTONOMOUS_CUBE_RUN;
     const goalMode = requestedState === STATE_AUTONOMOUS_GOAL;
     const manualGoal = goalMode && element('goal_source').value === 'manual';
     const expanded = navigating || goalMode;
@@ -897,7 +903,9 @@ element('state_form').addEventListener('submit', event => {
         previewNavigation();
         return;
     }
-    if (usesViveGoal(Number(element('requested_state').value)) && autoRefreshTimer === null) toggleAutoRefresh();
+    // Keep the status updating while these states drive themselves.
+    const applied = Number(element('requested_state').value);
+    if ((usesViveGoal(applied) || applied === STATE_AUTONOMOUS_CUBE_RUN) && autoRefreshTimer === null) toggleAutoRefresh();
     sendDriveCommand();
 });
 

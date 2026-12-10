@@ -11,6 +11,8 @@
 #include "src/states/autonomous_find_cube.h"
 #include "src/states/autonomous_turn_to_beacon.h"
 #include "src/states/autonomous_go_to_point.h"
+#include "src/states/autonomous_go_to_point_avoid.h"
+#include "src/states/autonomous_cube_run.h"
 
 
 
@@ -110,6 +112,20 @@ void manuallyChangeState(const WebReading &webInput)
         case RobotState::AUTONOMOUS_GO_TO_POINT: {
             updateArms(tuckedArmsInput);
             resetGoToPoint();
+            break;
+        }
+
+        // Same start for the version that sidesteps around obstacles.
+        case RobotState::AUTONOMOUS_GO_TO_POINT_AVOID: {
+            updateArms(tuckedArmsInput);
+            resetGoToPointAvoid();
+            break;
+        }
+
+        // Start the find-and-score run from scratch: zero cubes scored.
+        case RobotState::AUTONOMOUS_CUBE_RUN: {
+            updateArms(tuckedArmsInput);
+            resetCubeRun();
             break;
         }
         
@@ -229,6 +245,24 @@ void loop()
         case RobotState::AUTONOMOUS_GO_TO_POINT: {
             const GoToPointStatus status = autonomous_go_to_point(webInput, position, stamina, beacon, motor, arms, distance);
             robotStatus = GO_TO_POINT_STATUS_STRS[static_cast<uint8_t>(status)];
+            break;
+        }
+
+        // Go To Point, stepping around anything the front-top distance sensor sees in the way.
+        case RobotState::AUTONOMOUS_GO_TO_POINT_AVOID: {
+            const GoToPointAvoidStatus status = autonomous_go_to_point_avoid(webInput, position, stamina, beacon, motor, arms, distance);
+            robotStatus = GO_TO_POINT_AVOID_STATUS_STRS[static_cast<uint8_t>(status)];
+            break;
+        }
+
+        /* We will accomplish the following with autonomous cube run:
+            11. Find and score a cube, three times
+            Mow the middle of the field for a cube, kick it into the far low goal, repeat.
+        */
+        case RobotState::AUTONOMOUS_CUBE_RUN: {
+            autonomous_cube_run(webInput, position, stamina, beacon, motor, arms, distance);
+            // The status text carries the score so far, such as "SEARCHING 1/3".
+            robotStatus = cubeRunStatusText();
             break;
         }
 
