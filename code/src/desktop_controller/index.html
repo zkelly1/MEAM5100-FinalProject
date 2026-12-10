@@ -245,6 +245,7 @@
                         <option value="5">Autonomous · Turn to Beacon</option>
                         <option value="6">Autonomous · Find Cube</option>
                         <option value="7">Stuck recovery</option>
+                        <option value="8">Autonomous · Go To Point</option>
                     </select>
                     <button id="send" class="primary" type="submit">Apply State</button>
                 </div>
@@ -255,12 +256,14 @@
                         <label for="goal_x">Goal X<input id="goal_x" type="number" step="1" disabled></label>
                         <label for="goal_y">Goal Y<input id="goal_y" type="number" step="1" disabled></label>
                     </div>
-                    <label for="navigation_method">Method</label>
+                    <label id="navigation_method_label" for="navigation_method">Method</label>
                     <select id="navigation_method">
                         <option value="a*">A*</option>
                         <option value="naive">Naive</option>
                     </select>
-                    <p class="hint">Naive turns toward the target, then drives straight without avoiding obstacles.</p>
+                    <p id="navigation_method_hint" class="hint">Naive turns toward the target, then drives straight without avoiding obstacles.</p>
+                    <!-- Go To Point takes the same goal but has no method to choose. -->
+                    <p id="go_to_point_hint" class="hint" hidden>Go To Point stops to read the Vive, turns to face the goal, then drives straight on the encoders, checking its position every 300 mm. It does not avoid obstacles. It holds the goal when it arrives; apply a new goal to go again.</p>
                     <div id="navigation_map_slot"></div>
                 </fieldset>
                 <fieldset id="goal_options" hidden>
@@ -389,6 +392,6 @@
     <script src="navigation-grid.js?v=narrow-passages"></script>
     <script src="minimap.js?v=restored-field-mapping"></script>
     <script src="demo-navigation.js?v=demo-navigation"></script>
-    <script src="controller.js?v=navigate-methods-swing-restored"></script>
+    <script src="controller.js?v=go-to-point"></script>
 </body>
 </html>

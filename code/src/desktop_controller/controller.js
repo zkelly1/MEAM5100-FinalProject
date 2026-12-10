@@ -8,6 +8,9 @@ const SCOOP_TUCKED_PITCH = 182;
 const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
 const STATE_AUTONOMOUS_GOAL = 3;
+const STATE_AUTONOMOUS_GO_TO_POINT = 8;
+// Both states take the same raw Vive {x, y} goal from the navigation inputs.
+const usesViveGoal = state => state === STATE_AUTONOMOUS_NAVIGATE || state === STATE_AUTONOMOUS_GO_TO_POINT;
 let selectedFieldGoal = null;
 // Keep these raw-coordinate bounds aligned with vive_detection.h.
 const VIVE_MIN_COORD = 1000;
@@ -165,8 +168,14 @@ function updateManualControlOptions()
 {
     const requestedState = Number(element('requested_state').value);
     const manual = requestedState === STATE_MANUAL_CONTROL;
-    const navigating = requestedState === STATE_AUTONOMOUS_NAVIGATE;
+    const navigating = usesViveGoal(requestedState);
     element('navigation_options').hidden = !navigating;
+    // Only Navigate has a method to choose; Go To Point always turns, then drives.
+    const goToPoint = requestedState === STATE_AUTONOMOUS_GO_TO_POINT;
+    for (const id of ['navigation_method_label', 'navigation_method', 'navigation_method_hint']) {
+        element(id).hidden = goToPoint;
+    }
+    element('go_to_point_hint').hidden = !goToPoint;
     const goalMode = requestedState === STATE_AUTONOMOUS_GOAL;
     const manualGoal = goalMode && element('goal_source').value === 'manual';
     const expanded = navigating || goalMode;
@@ -252,7 +261,7 @@ function readStateArgs(requestedState)
         if (!selectedFieldGoal) throw new Error('Select a goal on the map before applying the state.');
         return { goal: selectedFieldGoal.value, method };
     }
-    if (requestedState !== STATE_AUTONOMOUS_NAVIGATE) return args;
+    if (!usesViveGoal(requestedState)) return args;
     const values = ['x', 'y'].map(axis => element(`goal_${axis}`).value.trim());
     const coordinates = values.map(Number);
     if (values.some(value => value === '') || coordinates.some(value =>
@@ -260,7 +269,7 @@ function readStateArgs(requestedState)
         throw new Error(`Navigation goal needs X and Y integers from ${VIVE_MIN_COORD} to ${VIVE_MAX_COORD}.`);
     }
     args.goal = coordinates;
-    args.method = element('navigation_method').value || 'a*';
+    if (requestedState === STATE_AUTONOMOUS_NAVIGATE) args.method = element('navigation_method').value || 'a*';
     return args;
 }
 
@@ -664,7 +673,7 @@ element('field_map').addEventListener('field-goal-selected', event => {
     updateManualControlOptions();
 });
 element('field_map').addEventListener('goal-selected', event => {
-    if (Number(element('requested_state').value) !== STATE_AUTONOMOUS_NAVIGATE) return;
+    if (!usesViveGoal(Number(element('requested_state').value))) return;
     const [x, y] = event.detail;
     if (![x, y].every(value => Number.isInteger(value) && value >= VIVE_MIN_COORD && value <= VIVE_MAX_COORD)) {
         element('map_goal_status').textContent = 'That map location is outside the configured Vive bounds.';
@@ -888,7 +897,7 @@ element('state_form').addEventListener('submit', event => {
         previewNavigation();
         return;
     }
-    if (Number(element('requested_state').value) === STATE_AUTONOMOUS_NAVIGATE && autoRefreshTimer === null) toggleAutoRefresh();
+    if (usesViveGoal(Number(element('requested_state').value)) && autoRefreshTimer === null) toggleAutoRefresh();
     sendDriveCommand();
 });
 

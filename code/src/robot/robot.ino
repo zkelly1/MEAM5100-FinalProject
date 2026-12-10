@@ -10,6 +10,7 @@
 #include "src/states/autonomous_find_beacon.h"
 #include "src/states/autonomous_find_cube.h"
 #include "src/states/autonomous_turn_to_beacon.h"
+#include "src/states/autonomous_go_to_point.h"
 
 
 
@@ -104,6 +105,13 @@ void manuallyChangeState(const WebReading &webInput)
         case RobotState::STUCK:
             resetStuck();
             break;
+
+        // Start go-to-point fresh; the goal arrives in this same command's args.
+        case RobotState::AUTONOMOUS_GO_TO_POINT: {
+            updateArms(tuckedArmsInput);
+            resetGoToPoint();
+            break;
+        }
         
         default: {
             break;
@@ -214,6 +222,13 @@ void loop()
         case RobotState::STUCK: {
             const StuckStatus status = stuck(webInput, position, stamina, beacon, motor, arms, distance);
             robotStatus = STUCK_STATUS_STRS[static_cast<uint8_t>(status)];
+            break;
+        }
+
+        // Turn to face a Vive goal, drive straight on the encoders, check with the Vive.
+        case RobotState::AUTONOMOUS_GO_TO_POINT: {
+            const GoToPointStatus status = autonomous_go_to_point(webInput, position, stamina, beacon, motor, arms, distance);
+            robotStatus = GO_TO_POINT_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 
