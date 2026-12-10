@@ -38,7 +38,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
 
     // We need both Vive sensors to be valid to get a heading 
     // and to measure progress in our rotation
-    if (position.readingsSynced && position.allReadingsValid && std::isfinite(position.heading)) {
+    // if (position.readingsSynced && position.allReadingsValid && std::isfinite(position.heading)) {
 
         // Handle the different substates accordingly
         switch (detectionStatus) {
@@ -91,10 +91,10 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
 
         // Keep the last valid heading for the next sweep measurement.
         previousHeading = position.heading;
-    } else {
+    // } else {
         // Do not count a heading change across an interval without usable tracking.
-        previousHeading = UNDEFINED;
-    }
+        // previousHeading = UNDEFINED;
+    // }
 
     // Stop the turn if the connected Top Hat reports zero stamina.
     if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
