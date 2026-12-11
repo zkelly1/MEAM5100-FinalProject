@@ -152,11 +152,11 @@ test('dashboard sends both angles and displays independent telemetry', async () 
         node('state_form').listeners.submit({preventDefault(){}});
         await new Promise(resolve => setImmediate(resolve));
     } finally {
-        vm.runInContext('if (autoRefreshTimer !== null) toggleAutoRefresh()', ctx);
+        vm.runInContext('setAutoRefresh(0)', ctx);
     }
     assert.equal(requests.at(-1).state.requested_state_idx, 1);
     assert.deepEqual(requests.at(-1).state.args.goal, [3000,2300]);
-    assert.equal(node('auto_refresh')['aria-pressed'], 'false');
+    assert.equal(node('auto_refresh')['aria-valuetext'], 'Off');
     const count = requests.length;
     await node('field_map').listeners['goal-selected']({detail:[9000,2300]});
     assert.equal(requests.length, count);

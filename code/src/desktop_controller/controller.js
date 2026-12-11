@@ -8,11 +8,15 @@ const SCOOP_TUCKED_PITCH = 182;
 const STATE_MANUAL_CONTROL = 0;
 const STATE_AUTONOMOUS_NAVIGATE = 1;
 const STATE_AUTONOMOUS_GOAL = 3;
+const STATE_AUTONOMOUS_TURN_TO_BEACON = 5;
 let selectedFieldGoal = null;
 // Keep these raw-coordinate bounds aligned with vive_detection.h.
 const VIVE_MIN_COORD = 1000;
 const VIVE_MAX_COORD = 8000;
-const DRIVE_COMMAND_INTERVAL_MS = 50;
+const KEYBOARD_STEP_MS = 50;
+const commandIntervals = [0, 250, 200, 150, 100, 75, 50, 25];
+const refreshIntervals = [0, 2000, 1000, 500, 250, 200, 100, 50, 25];
+let commandIntervalMs = 50;
 const REQUEST_TIMEOUT_MS = 5000;
 const GAMEPAD_MAX_RPM = 50;
 const AUTO_REFRESH_INTERVAL_MS = SIMULATOR_MODE ? 100 : 250;
@@ -30,9 +34,7 @@ let lastSentArmsAngle = ARMS_DEFAULT_ANGLE;
 let requestedScoopAngle = SCOOP_DEFAULT_ANGLE;
 let lastSentScoopAngle = SCOOP_DEFAULT_ANGLE;
 let scoopPointer = null;
-let scoopSendTimer = null;
 let servoPointer = null;
-let servoSendTimer = null;
 
 function element(id)
 {
@@ -56,7 +58,6 @@ function recordDispatchedInput(command)
         source: controlSource, command: JSON.parse(JSON.stringify(command)), outcome: 'pending'
     };
     recording.data.commands.push(entry);
-    element('record_input_status').textContent = `Recording: ${recording.data.commands.length} commands. Uncheck to save.`;
     return entry;
 }
 
@@ -99,6 +100,7 @@ function finishInputRecording(reason)
     const recording = inputRecording;
     if (!recording) return;
     inputRecording = null;
+    element('recording_indicator').hidden = true;
     const elapsed = performance.now() - recording.startClock;
     const last = recording.data.commands.at(-1);
     if (last) last.duration_ms = elapsed - last.elapsed_ms;
@@ -120,6 +122,7 @@ async function toggleInputRecording()
     }
     recordingBusy = true;
     element('record_input').disabled = true;
+    element('record_input_status').textContent = '';
     try {
         let filename = `manual-input-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
         let handle = null;
@@ -141,11 +144,11 @@ async function toggleInputRecording()
             timing: 'Milliseconds on the browser monotonic clock. Each duration ends at the next dispatched manual command or recording end; not measured actuator motion. Outcomes describe HTTP responses, not device execution.',
             commands: []
         } };
-        element('record_input_status').textContent = 'Recording inputs sent to the device. Uncheck to save before closing this page.';
+        element('recording_indicator').hidden = false;
     } catch (error) {
         element('record_input').checked = false;
         element('record_input_status').textContent = error.name === 'AbortError'
-            ? 'Recording cancelled.' : `Could not start recording: ${error.message}`;
+            ? '' : `Could not start recording: ${error.message}`;
     } finally {
         recordingBusy = false;
         element('record_input').disabled = demoOnly;
@@ -166,6 +169,7 @@ function updateManualControlOptions()
     const requestedState = Number(element('requested_state').value);
     const manual = requestedState === STATE_MANUAL_CONTROL;
     const navigating = requestedState === STATE_AUTONOMOUS_NAVIGATE;
+    element('turn_to_beacon_options').hidden = requestedState !== STATE_AUTONOMOUS_TURN_TO_BEACON;
     element('navigation_options').hidden = !navigating;
     const goalMode = requestedState === STATE_AUTONOMOUS_GOAL;
     const manualGoal = goalMode && element('goal_source').value === 'manual';
@@ -238,7 +242,20 @@ function updateDriveControls()
     element('drive_speed').value = speed;
     element('speed_value').textContent = `${speed.toFixed(1)} RPM`;
 }
-let holdTimer = null;
+let repeatTimer = null;
+function updateCommandTimer()
+{
+    clearInterval(repeatTimer);
+    repeatTimer = null;
+    if (!commandIntervalMs || (joystickPointer === null && servoPointer === null
+        && scoopPointer === null && !keyboardKeys.size)) return;
+    repeatTimer = setInterval(() => {
+        if (joystickPointer !== null || keyboardKeys.size
+            || (servoPointer !== null && requestedArmsAngle !== lastSentArmsAngle)
+            || (scoopPointer !== null && requestedScoopAngle !== lastSentScoopAngle)) sendDriveCommand();
+    }, commandIntervalMs);
+}
+
 let pendingCommand = null;
 let sendingCommand = false;
 
@@ -246,6 +263,9 @@ let sendingCommand = false;
 function readStateArgs(requestedState)
 {
     const args = {};
+    if (requestedState === STATE_AUTONOMOUS_TURN_TO_BEACON) {
+        return { useViveData: element('use_vive_data').checked };
+    }
     if (requestedState === STATE_AUTONOMOUS_GOAL) {
         const method = element('goal_method').value;
         if (element('goal_source').value === 'beacon') return { goal: 'auto', method };
@@ -351,9 +371,8 @@ async function sendDriveCommand()
 function endHold(sendStop = true)
 {
     const wasHolding = joystickPointer !== null;
-    clearInterval(holdTimer);
-    holdTimer = null;
     joystickPointer = null;
+    updateCommandTimer();
     mouseRPM = [0, 0];
     mouseSpeed = 0;
     element('drive_handle').setAttribute('cx', 100);
@@ -376,7 +395,7 @@ function moveDriveJoystick(event)
     element('drive_handle').setAttribute('cx', 100 + x * 75);
     element('drive_handle').setAttribute('cy', 100 + y * 75);
     updateDriveControls();
-    // Draw immediately; the timer sends the latest input every 50 ms.
+    // Draw immediately; the timer sends the latest input at the selected interval.
     updateMotorGauge('leftRequestedRPM', mouseRPM[0]);
     updateMotorGauge('rightRequestedRPM', mouseRPM[1]);
 }
@@ -389,7 +408,7 @@ element('drive_joystick').addEventListener('pointerdown', event => {
     element('drive_joystick').setPointerCapture(event.pointerId);
     moveDriveJoystick(event);
     sendDriveCommand();
-    holdTimer = setInterval(sendDriveCommand, DRIVE_COMMAND_INTERVAL_MS);
+    updateCommandTimer();
 });
 element('drive_joystick').addEventListener('pointermove', event => {
     if (event.pointerId === joystickPointer) moveDriveJoystick(event);
@@ -417,7 +436,7 @@ updateManualControlOptions();
 async function requestState(options = {})
 {
     // Keep the network boundary closed in demo mode, including direct refreshes.
-    if (demoOnly) throw new Error('Demo Only is enabled');
+    if (demoOnly) throw new Error('Demo Mode is enabled');
     const generation = requestGeneration;
     const controller = new AbortController();
     activeRequests.add(controller);
@@ -500,8 +519,7 @@ function endServoDrag()
 {
     const wasDragging = servoPointer !== null;
     servoPointer = null;
-    clearInterval(servoSendTimer);
-    servoSendTimer = null;
+    updateCommandTimer();
     if (wasDragging) sendDriveCommand();
 }
 element('servo_dial').addEventListener('pointerdown', event => {
@@ -512,9 +530,7 @@ element('servo_dial').addEventListener('pointerdown', event => {
     element('servo_dial').setPointerCapture(event.pointerId);
     rotateArmsFromPointer(event);
     sendDriveCommand();
-    servoSendTimer = setInterval(() => {
-        if (requestedArmsAngle !== lastSentArmsAngle) sendDriveCommand();
-    }, DRIVE_COMMAND_INTERVAL_MS);
+    updateCommandTimer();
 });
 element('servo_dial').addEventListener('pointermove', event => {
     if (event.pointerId === servoPointer) rotateArmsFromPointer(event);
@@ -592,8 +608,7 @@ function endScoopDrag()
 {
     const wasDragging = scoopPointer !== null;
     scoopPointer = null;
-    clearInterval(scoopSendTimer);
-    scoopSendTimer = null;
+    updateCommandTimer();
     if (wasDragging) sendDriveCommand();
 }
 
@@ -606,9 +621,7 @@ element('scoop_dial').addEventListener('pointerdown', event => {
     element('scoop_dial').setPointerCapture(event.pointerId);
     rotateScoopFromPointer(event);
     sendDriveCommand();
-    scoopSendTimer = setInterval(() => {
-        if (requestedScoopAngle !== lastSentScoopAngle) sendDriveCommand();
-    }, DRIVE_COMMAND_INTERVAL_MS);
+    updateCommandTimer();
 });
 element('scoop_dial').addEventListener('pointermove', event => {
     if (event.pointerId === scoopPointer) rotateScoopFromPointer(event);
@@ -770,7 +783,6 @@ async function refreshTelemetry(automatic = false)
     if (demoOnly || refreshingTelemetry || (automatic && document.hidden)) return;
     const generation = requestGeneration;
     refreshingTelemetry = true;
-    element('refresh').disabled = true;
     if (!automatic) {
         element('connection').textContent = 'Refreshing';
         element('connection').dataset.status = 'waiting';
@@ -789,23 +801,35 @@ async function refreshTelemetry(automatic = false)
         element('connection').dataset.status = 'bad';
     } finally {
         refreshingTelemetry = false;
-        element('refresh').disabled = demoOnly;
     }
 }
 
-function toggleAutoRefresh()
+function updateRateFill(slider, intervals)
 {
-    if (demoOnly) return;
-    const enabled = autoRefreshTimer === null;
-    if (enabled) {
-        autoRefreshTimer = setInterval(() => refreshTelemetry(true), AUTO_REFRESH_INTERVAL_MS);
-        refreshTelemetry(true);
-    } else {
-        clearInterval(autoRefreshTimer);
-        autoRefreshTimer = null;
+    const percent = 100 * Number(slider.value) / (intervals.length - 1);
+    element(slider.id + '_track').style.setProperty('--rate-fill', percent + '%');
+}
+
+function showRate(slider, label, interval)
+{
+    const hz = interval ? Math.round(100000 / interval) / 100 : 0;
+    slider.setAttribute('aria-valuetext', hz ? `${hz} hertz` : 'Off');
+    element(slider.id + '_value').textContent = `${label} (Hz): ${hz || 'Off'}`;
+}
+
+function setAutoRefresh(interval)
+{
+    const slider = element('auto_refresh');
+    slider.value = String(refreshIntervals.indexOf(interval));
+    updateRateFill(slider, refreshIntervals);
+    showRate(slider, 'Refresh', interval);
+    const starting = autoRefreshTimer === null;
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+    if (!demoOnly && interval) {
+        autoRefreshTimer = setInterval(() => refreshTelemetry(true), interval);
+        if (starting) refreshTelemetry(true);
     }
-    element('auto_refresh').setAttribute('aria-pressed', String(enabled));
-    element('auto_refresh').textContent = `Auto Refresh: ${enabled ? 'On' : 'Off'}`;
 }
 
 function toggleDemoOnly()
@@ -820,8 +844,7 @@ function toggleDemoOnly()
     ++requestGeneration;
     pendingCommand = null;
     for (const controller of activeRequests) controller.abort();
-    clearInterval(autoRefreshTimer);
-    autoRefreshTimer = null;
+    setAutoRefresh(0);
     stopAllInputs();
     setRequestedArmsAngle(ARMS_DEFAULT_ANGLE, false);
     setRequestedScoopAngle(SCOOP_DEFAULT_ANGLE, false);
@@ -844,12 +867,10 @@ function toggleDemoOnly()
     updateDistanceReadings(enabled ? { front_top: 600, front_bottom: 450, front_right: 280, left: 320, cube_bay: 85 } : null);
     updateManualControlOptions();
     element('demo_only').setAttribute('aria-pressed', String(enabled));
-    element('demo_only').textContent = `Demo Only: ${enabled ? 'On' : 'Off'}`;
-    element('refresh').disabled = enabled || refreshingTelemetry;
+    element('demo_only').textContent = `Demo Mode: ${enabled ? 'On' : 'Off'}`;
     element('auto_refresh').disabled = enabled;
-    element('auto_refresh').setAttribute('aria-pressed', 'false');
-    element('auto_refresh').textContent = 'Auto Refresh: Off';
-    element('connection').textContent = enabled ? 'Demo Only' : 'Awaiting Data';
+    element('command_frequency').disabled = enabled;
+    element('connection').textContent = enabled ? 'Demo Mode' : 'Awaiting Data';
     element('connection').dataset.status = '';
     element('request_error').hidden = true;
 }
@@ -880,15 +901,21 @@ function previewNavigation()
 }
 
 element('demo_only').addEventListener('click', toggleDemoOnly);
-element('refresh').addEventListener('click', () => refreshTelemetry());
-element('auto_refresh').addEventListener('click', toggleAutoRefresh);
+element('auto_refresh').addEventListener('input', event => setAutoRefresh(refreshIntervals[event.target.value]));
+updateRateFill(element('command_frequency'), commandIntervals);
+element('command_frequency').addEventListener('input', event => {
+    updateRateFill(event.target, commandIntervals);
+    commandIntervalMs = commandIntervals[event.target.value];
+    showRate(event.target, 'Command', commandIntervalMs);
+    updateCommandTimer();
+});
 element('state_form').addEventListener('submit', event => {
     event.preventDefault();
     if (demoOnly && Number(element('requested_state').value) === STATE_AUTONOMOUS_NAVIGATE) {
         previewNavigation();
         return;
     }
-    if (Number(element('requested_state').value) === STATE_AUTONOMOUS_NAVIGATE && autoRefreshTimer === null) toggleAutoRefresh();
+    if (Number(element('requested_state').value) === STATE_AUTONOMOUS_NAVIGATE && !demoOnly && autoRefreshTimer === null) setAutoRefresh(AUTO_REFRESH_INTERVAL_MS);
     sendDriveCommand();
 });
 
@@ -970,6 +997,7 @@ function stopKeyboard(sendStop = true)
 {
     const wasActive = keyboardKeys.size > 0;
     keyboardKeys.clear();
+    updateCommandTimer();
     showKeyboardKeys();
     clearInterval(keyboardTimer);
     keyboardTimer = null;
@@ -980,7 +1008,7 @@ function updateKeyboardInput()
 {
     const throttle = Number(keyboardKeys.has('ShiftLeft')) - Number(keyboardKeys.has('ControlLeft'));
     // Preserve the original 1 RPM and 3 degree steps per 150 ms.
-    const intervalScale = DRIVE_COMMAND_INTERVAL_MS / 150;
+    const intervalScale = KEYBOARD_STEP_MS / 150;
     keyboardSpeed = Math.max(0, Math.min(GAMEPAD_MAX_RPM, keyboardSpeed + throttle * intervalScale));
     const angle = Number(keyboardKeys.has('ArrowRight')) + Number(keyboardKeys.has('ArrowUp'))
         - Number(keyboardKeys.has('ArrowLeft')) - Number(keyboardKeys.has('ArrowDown'));
@@ -988,7 +1016,6 @@ function updateKeyboardInput()
     if (scoop) setRequestedScoopAngle(requestedScoopAngle + scoop * 3 * intervalScale);
     if (angle) setRequestedArmsAngle(requestedArmsAngle + Math.sign(angle) * 3 * intervalScale);
     updateDriveControls();
-    sendDriveCommand();
 }
 
 function keyboardDown(event)
@@ -1007,7 +1034,11 @@ function keyboardDown(event)
     keyboardKeys.add(code);
     showKeyboardKeys();
     updateKeyboardInput();
-    if (keyboardTimer === null) keyboardTimer = setInterval(updateKeyboardInput, DRIVE_COMMAND_INTERVAL_MS);
+    sendDriveCommand();
+    if (keyboardTimer === null) {
+        keyboardTimer = setInterval(updateKeyboardInput, KEYBOARD_STEP_MS);
+        updateCommandTimer();
+    }
 }
 
 function keyboardUp(event)
@@ -1018,6 +1049,7 @@ function keyboardUp(event)
     event.preventDefault();
     event.stopPropagation?.();
     keyboardKeys.delete(code);
+    updateCommandTimer();
     showKeyboardKeys();
     if (!keyboardKeys.size) {
         clearInterval(keyboardTimer);
@@ -1042,16 +1074,17 @@ function updateInputStatus(controllers = [], error = '')
     } else if (controlSource === 'keyboard') {
         const editing = document.activeElement?.closest('input, select, textarea, [contenteditable="true"]');
         message = editing ? 'Click Keyboard Controls again to leave the text field, then hold W/A/S/D.'
-            : 'Keyboard ready: hold W/A/S/D to drive; release to stop.';
+            : '';
     } else {
         const connected = controllers.filter(pad => pad && pad.connected);
         const supported = connected.find(pad => pad.mapping === 'standard' && pad.buttons.length >= 8);
         if (error) message = error;
-        else if (!connected.length) message = 'No controller detected: connect it, then press and release a controller button while this page is focused.';
+        else if (!connected.length) message = '';
         else if (!supported) message = 'Controller detected, but its button mapping is unsupported. Use Xbox/XInput mode.';
         else if (!gamepadArmed) message = 'Controller detected: release both triggers, bumpers, sticks, D-pad and A/B/X/Y to enable driving.';
-        else message = 'Controller ready: RT/LT drive, left stick steers, D-pad left/right spins, LB/RB sweep whisker.';
+        else message = 'Controller ready: RT/LT drive, left stick steers, D-pad left/right spins, LB/RB move the swing.';
     }
+    status.hidden = !message;
     if (status.textContent !== message) status.textContent = message;
 }
 
@@ -1108,7 +1141,7 @@ function pollGamepad(now)
         || requestedScoopAngle !== lastSentScoopAngle);
     const endpointHeld = gamepadArmed && [GAMEPAD_A, GAMEPAD_B, GAMEPAD_X, GAMEPAD_Y]
         .some(index => controller.buttons[index]?.pressed);
-    if (((moving || servoChanged || endpointHeld) && now - gamepadLastSend >= DRIVE_COMMAND_INTERVAL_MS) || (!moving && gamepadWasMoving)) {
+    if (((moving || servoChanged || endpointHeld) && commandIntervalMs > 0 && now - gamepadLastSend >= commandIntervalMs) || (!commandIntervalMs && moving && !gamepadWasMoving) || (!moving && gamepadWasMoving)) {
         gamepadLastSend = now;
         sendDriveCommand();
     }
@@ -1128,8 +1161,8 @@ updateDriveControls();
 
 // Simulator uses this same dashboard and API, with a clearly identified target.
 if (SIMULATOR_MODE) {
-    document.title = 'Robot Controller — Simulator';
+    document.title = 'Team ToEz Robot Controller — Simulator';
     element('simulator_notice').hidden = false;
-    document.querySelector('h1').textContent = 'Controller — Simulator';
+    element('controller_title').textContent = 'Robot Controller — Simulator';
     refreshTelemetry();
 }

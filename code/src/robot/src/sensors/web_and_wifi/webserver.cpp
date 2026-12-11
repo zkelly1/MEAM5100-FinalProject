@@ -296,6 +296,13 @@ static void receiveState()
             return;
         }
     }
+    if (requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_TURN_TO_BEACON)) {
+        const JsonVariantConst useViveData = args["useViveData"];
+        if (!useViveData.isUnbound() && !useViveData.is<bool>()) {
+            sendError(400, "state.args.useViveData must be a boolean");
+            return;
+        }
+    }
     const JsonVariantConst goal = args["goal"];
     const bool navigating = requestedStateIdx == static_cast<uint8_t>(RobotState::AUTONOMOUS_NAVIGATE);
     if (navigating || goal.is<JsonArrayConst>()) {

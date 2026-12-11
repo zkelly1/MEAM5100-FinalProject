@@ -3,16 +3,28 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Robot Controller</title>
+    <title>Team ToEz Robot Controller</title>
     <link rel="stylesheet" href="controller.css?v=goal-selection">
 </head>
 <body>
 <main>
     <header>
-        <div class="header_title"><h1>Controller</h1><button id="demo_only" type="button" aria-pressed="false">Demo Only: Off</button></div>
-        <div class="header_actions"><div class="metadata"><span>Last Refresh <strong id="last_refresh">—</strong></span></div><span id="connection" class="badge">Awaiting Data</span><button id="refresh" type="button">Refresh</button><button id="auto_refresh" type="button" aria-pressed="false" title="Refresh Telemetry Automatically">Auto Refresh: Off</button></div>
+        <div class="header_title"><h1 class="team_brand"><span class="team_name">Team ToEz <small class="team_members">[T]ina, J[oe], [Z]ach</small></span> <span id="controller_title">Robot Controller</span></h1></div>
+        <div class="header_actions"><div class="metadata"><span>Last Refresh <strong id="last_refresh">—</strong></span></div><span id="connection" class="badge">Awaiting Data</span>
+            <button id="demo_only" type="button" aria-pressed="false">Demo Mode: Off</button>
+            <div class="rate_pair">
+                <label class="rate_control" id="auto_refresh_track" title="Drag right to refresh telemetry more often">
+                    <span id="auto_refresh_value">Refresh (Hz): Off</span>
+                    <input type="range" id="auto_refresh" aria-label="Refresh Frequency" aria-valuetext="Off" min="0" max="8" value="0">
+                </label>
+                <label class="rate_control" id="command_frequency_track" title="Drag right to repeat device commands more often">
+                    <span id="command_frequency_value">Command (Hz): 20</span>
+                    <input type="range" id="command_frequency" aria-label="Command Frequency" aria-valuetext="20 hertz" min="0" max="7" value="6">
+                </label>
+            </div>
+        </div>
     </header>
-    <p id="simulator_notice" hidden>Connected to Webots running the robot firmware. All state selections are enabled; unfinished firmware behaviors remain unfinished. Pose is ideal ground truth, IR alternates 25/662 Hz every 30 simulation seconds, stamina is configured, and observed servo angles and motor RPM come from simulated joint sensors (ideal feedback, not physical sensors). Keep Demo Only off and use real-time speed.</p>
+    <p id="simulator_notice" hidden>Connected to Webots running the robot firmware. All state selections are enabled; unfinished firmware behaviors remain unfinished. Pose is ideal ground truth, IR alternates 25/662 Hz every 30 simulation seconds, stamina is configured, and observed servo angles and motor RPM come from simulated joint sensors (ideal feedback, not physical sensors). Keep Demo Mode off and use real-time speed.</p>
     <div class="overview_bar" aria-label="Robot Status">
         <section class="overview_section" aria-labelledby="state_title">
             <h2 id="state_title">State</h2>
@@ -114,7 +126,7 @@
                 <svg class="distance_beam" viewBox="0 0 64 30" aria-hidden="true"><path d="M5 15 L55 3 M5 15 L55 27 M5 15 H55"/><path d="M55 3 V27" class="distance_target"/><circle cx="5" cy="15" r="3"/></svg>
                 <span class="distance_value"><output id="distance_right" data-distance="front_right">—</output> <span>mm</span></span>
             </div>
-                <svg class="robot_plan" viewBox="-88 -174 225 330" role="group" aria-label="Top view: scoop across the front; whisker on the rear right upper deck">
+                <svg class="robot_plan" viewBox="-88 -174 225 330" role="group" aria-label="Top view: scoop across the front; swing on the rear right upper deck">
                     <text class="plan_direction" x="0" y="-165" text-anchor="middle">FRONT</text>
                     <path class="plan_chassis" d="M-65 -109 H65 V119.6 H-65 Z"/>
                     <rect class="plan_wheel" x="-77" y="-35" width="11" height="70" rx="4"/>
@@ -150,8 +162,8 @@
                     <line id="observed_arm" class="servo_arm observed_arm" x1="44" y1="48.8407" x2="119" y2="48.8407"/>
                     <line id="requested_arm" class="servo_arm requested_arm" x1="44" y1="48.8407" x2="119" y2="48.8407"/>
                     <circle class="servo_pivot" cx="44" cy="48.8407" r="4"/>
-                    <g class="onboard_readout" transform="translate(-5 77)" aria-label="Whisker angles">
-                        <text class="onboard_label" text-anchor="middle">Whisker</text>
+                    <g class="onboard_readout" transform="translate(-5 77)" aria-label="Swing angles">
+                        <text class="onboard_label" text-anchor="middle">Swing</text>
                         <text class="onboard_requested" y="12" text-anchor="middle">Req. <tspan id="requested_angle">90°</tspan></text>
                         <text class="onboard_observed" y="24" text-anchor="middle">Obs. <tspan id="observed_angle">—</tspan></text>
                     </g>
@@ -179,7 +191,7 @@
         <div class="arm_legend rpm_legend"><span class="requested_angle" title="Outgoing Requested RPM">Req. <output id="rightRequestedRPM">—</output></span><span class="observed_angle" title="Observed RPM">Obs. <output id="rightObservedRPM">—</output></span></div>
     </section>
             <section class="robot_side_panel" aria-labelledby="side_view_title">
-                <div class="side_view_header"><h3 id="side_view_title">Side View</h3><span>Right side · scoop + ToF</span></div>
+                <div class="side_view_header"><h3 id="side_view_title">Side View</h3></div>
                 <!-- Millimeters in the CAD robot frame: screen x = forward, screen y = -height. -->
                 <svg class="robot_side" viewBox="-145 -225 445 250" role="img" aria-labelledby="side_view_description">
                     <title id="side_view_description">Robot right-side profile with scoop positions and schematic front top, front bottom, and cube bay distance sensors</title>
@@ -192,7 +204,7 @@
                     <rect class="plan_servo" x="-65.84" y="-167.05" width="23" height="23" rx="2"/>
                     <path class="side_support" d="M-74.34 -148.875 V-160.875 M-34.34 -148.875 V-160.875"/>
                     <path class="plan_deck" d="M-79.34 -164.05 H-29.34 V-160.875 H-79.34 Z"/>
-                    <path class="side_whisker" d="M-48.84 -176.05 v9"/>
+                    <path class="side_swing" d="M-48.84 -176.05 v9"/>
                     <circle class="plan_wheel" cx="0" cy="-35" r="35"/>
                     <circle class="side_hub" cx="0" cy="-35" r="12"/>
                     <rect class="plan_servo" x="51.8" y="-76.1" width="54" height="20" rx="3"/>
@@ -248,6 +260,10 @@
                     </select>
                     <button id="send" class="primary" type="submit">Apply State</button>
                 </div>
+                <fieldset id="turn_to_beacon_options" hidden>
+                    <legend>Beacon Sweep</legend>
+                    <label><input id="use_vive_data" type="checkbox"> Use Vive tracking to stop after one full turn</label>
+                </fieldset>
                 <fieldset id="navigation_options" hidden>
                     <legend>Navigation · Vive Coordinates</legend>
                     <p class="hint">Enter the goal in raw Vive units (1000–8000) or select a location on the map.</p>
@@ -302,7 +318,11 @@
                     </button>
                 </div>
                 <div id="record_input_options">
-                    <label><input type="checkbox" id="record_input"> Record input</label>
+                    <label class="record_toggle">
+                        <input type="checkbox" id="record_input">
+                        <span>Record input</span>
+                    </label>
+                    <span id="recording_indicator" role="status" hidden>Recording</span>
                 </div>
                 <p id="record_input_status" class="hint" role="status" aria-live="polite"></p>
                 <button id="save_input_recording" type="button" hidden>Retry saving recording</button>
@@ -312,7 +332,7 @@
                         <dt>Drive</dt><dd><kbd id="key_w">W</kbd> Forward <span><kbd id="key_s">S</kbd> Reverse</span></dd>
                         <dt>Turn</dt><dd><kbd id="key_a">A</kbd> Left <span><kbd id="key_d">D</kbd> Right</span></dd>
                         <dt>Throttle</dt><dd><kbd id="key_shift">Left Shift</kbd> Increase <span><kbd id="key_ctrl">Left Ctrl</kbd> Decrease</span></dd>
-                        <dt>Whisker</dt><dd><kbd id="key_left">←</kbd> / <kbd id="key_down">↓</kbd> Lower Angle <span><kbd id="key_right">→</kbd> / <kbd id="key_up">↑</kbd> Raise Angle</span></dd>
+                        <dt>Swing</dt><dd><kbd id="key_left">←</kbd> / <kbd id="key_down">↓</kbd> Lower Angle <span><kbd id="key_right">→</kbd> / <kbd id="key_up">↑</kbd> Raise Angle</span></dd>
                     </dl>
                     <dl class="input_guide"><dt>Scoop</dt><dd><kbd id="key_q">Q</kbd> Lower Angle <span><kbd id="key_e">E</kbd> Raise Angle</span></dd></dl>
                     <p class="hint">Release Movement Keys to Stop.</p>
@@ -323,11 +343,11 @@
                         <dt>Steer</dt><dd><kbd>Left Stick</kbd> Left / Right while holding RT or LT</dd>
                         <dt>Turn in Place</dt><dd><kbd>D-pad Left</kbd> / <kbd>D-pad Right</kbd> · 15 RPM</dd>
                         <dt>Throttle</dt><dd>Squeeze Triggers Further to Increase Speed</dd>
-                        <dt>Kicker</dt><dd>Hold <kbd>LB</kbd> to tuck toward 0° or <kbd>RB</kbd> to swing outward toward 180° · release to hold</dd>
-                        <dt>Kicker Endpoints</dt><dd><kbd>X</kbd> Outward (180°)<span><kbd>Y</kbd> Tucked (0°)</span></dd>
+                        <dt>Swing</dt><dd>Hold <kbd>LB</kbd> to tuck toward 0° or <kbd>RB</kbd> to swing outward toward 180° · release to hold</dd>
+                        <dt>Swing Endpoints</dt><dd><kbd>X</kbd> Outward (180°)<span><kbd>Y</kbd> Tucked (0°)</span></dd>
                     </dl>
 <dl class="input_guide"><dt>Scoop</dt><dd><kbd>Right Stick</kbd> Right Half-Circle <span>Down 0° tucked · Right 83° · Up 165° raised</span></dd><dt>Scoop Endpoints</dt><dd><kbd>A</kbd> 0° <span><kbd>B</kbd> 165°</span></dd></dl>
-                    <p class="hint">Release Triggers and D-pad to Stop. Release LB/RB to Hold the Whisker; Center the Right Stick and Release A/B to Hold the Scoop.</p>
+                    <p class="hint">Release Triggers and D-pad to Stop. Release LB/RB to Hold the Swing; Center the Right Stick and Release A/B to Hold the Scoop.</p>
                 </div>
 
                 <div id="screen_hint">
@@ -335,7 +355,7 @@
                         <dt>Drive</dt><dd>Drag Up to Go Forward or Down to Reverse</dd>
                         <dt>Turn</dt><dd>Drag Left or Right</dd>
                         <dt>Throttle</dt><dd>Drag Further from Center to Increase Speed</dd>
-                        <dt>Whisker</dt><dd>Drag Either Servo Dial Below to Rotate</dd>
+                        <dt>Swing</dt><dd>Drag Either Servo Dial Below to Rotate</dd>
                     </dl>
                     <p class="hint">Release the Joystick to Stop.</p>
                 </div>
@@ -353,8 +373,8 @@
                     <meter id="drive_speed" min="0" max="50" value="0" aria-label="Target Speed in RPM"></meter>
                 </div>
                 <div id="servo_control" class="servo_control">
-                    <div class="label">Kicker arm <output id="servo_control_value">90°</output></div>
-                    <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Whisker Arm Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
+                    <div class="label">Swing <output id="servo_control_value">90°</output></div>
+                    <svg id="servo_dial" viewBox="0 0 200 120" role="slider" tabindex="0" aria-label="Requested Swing Arm Angle" aria-valuemin="0" aria-valuemax="180" aria-valuenow="90">
                         <path class="servo_arc" d="M20 100 A80 80 0 0 1 180 100"/>
                         <line id="control_arm" class="servo_arm requested_arm" x1="100" y1="100" x2="100" y2="20"/>
                         <circle id="servo_handle" cx="100" cy="20" r="9"/>
@@ -374,7 +394,6 @@
                         <text x="24" y="190">90°</text>
                         <text x="-32" y="72" text-anchor="middle">0° tucked</text>
                     </svg>
-                    <p class="hint">Drag the scoop along the arc</p>
                 </div>
             </form>
         </section>

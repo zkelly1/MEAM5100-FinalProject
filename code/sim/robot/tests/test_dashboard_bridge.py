@@ -280,33 +280,73 @@ class FirmwareTests(unittest.TestCase):
                 self.assertEqual(data['state']['status'], 'FOLLOWING')
                 self.assertEqual(data['motor']['leftRequestedRPM'], 60)
 
-    def test_beacon_turn_stops_on_tracking_loss_and_resumes(self):
+    def test_beacon_turn_interval_expires_during_stamina_pause(self):
+        cmd = command(5)
+        cmd['state']['args']['useViveData'] = True
+
+        def wheels(ms, cmd=None):
+            return requested_motor_at(self.firmware, self.inputs, ms, cmd)
+
+        for ms in range(10, 100, 10):
+            self.assertEqual(wheels(ms, cmd if ms == 10 else None), (0, 0))
+        self.assertEqual(wheels(100), (0, 0))
+        self.assertEqual(wheels(100), (-20, 20))
+        self.inputs['stamina'] = 0
+        self.assertEqual(wheels(200), (0, 0))
+        self.assertEqual(wheels(350), (0, 0))
+        self.inputs['stamina'] = 100
+        for ms in range(360, 450, 10):
+            self.assertEqual(wheels(ms), (0, 0))
+        self.assertEqual(wheels(450), (0, 0))
+        self.assertEqual(wheels(450), (-20, 20))
+        self.assertEqual(wheels(699), (-20, 20))
+        self.assertEqual(wheels(700), (0, 0))
+
+    def test_beacon_turn_finishes_interval_with_receiver_missing(self):
         for sensor in ('front', 'back'):
             with self.subTest(sensor=sensor):
                 firmware, inputs = Firmware(), readings()
                 self.addCleanup(firmware.close)
-                self.assertEqual(requested_motor_at(firmware, inputs, 100, command(5)), (-10, 10))
+                cmd = command(5)
+                cmd['state']['args']['useViveData'] = True
+                self.assertEqual(requested_motor_at(firmware, inputs, 10, cmd), (0, 0))
+                for ms in range(20, 100, 10):
+                    self.assertEqual(requested_motor_at(firmware, inputs, ms), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 100), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 100), (-20, 20))
                 original = inputs['vive'][sensor]
                 inputs['vive'][sensor] = None
-                self.assertEqual(requested_motor_at(firmware, inputs, 101), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 101), (-20, 20))
+                self.assertEqual(requested_motor_at(firmware, inputs, 349), (-20, 20))
+                self.assertEqual(requested_motor_at(firmware, inputs, 350), (0, 0))
                 self.assertEqual(requested_motor_at(firmware, inputs, 1100), (0, 0))
                 inputs['vive'][sensor] = original
-                self.assertEqual(requested_motor_at(firmware, inputs, 1101), (-10, 10))
+                for ms in range(1110, 1200, 10):
+                    self.assertEqual(requested_motor_at(firmware, inputs, ms), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 1200), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 1200), (-20, 20))
 
     def test_autonomous_states_stop_on_entry_without_tracking(self):
-        for state, expected in ((2, (60, 48)), (5, (-10, 10))):
+        for state, expected in ((2, (60, 48)), (5, (-20, 20))):
             with self.subTest(state=state):
                 firmware, inputs = Firmware(), readings()
                 self.addCleanup(firmware.close)
                 inputs['distance']['front_right'] = 300
+                cmd = command(state)
+                if state == 5:
+                    cmd['state']['args']['useViveData'] = True
                 front = inputs['vive']['front']
                 inputs['vive']['front'] = None
-                self.assertEqual(requested_motor_at(firmware, inputs, 0, command(state)), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 0, cmd), (0, 0))
                 inputs['vive']['front'] = front
+                if state == 5:
+                    for ms in range(10, 100, 10):
+                        self.assertEqual(requested_motor_at(firmware, inputs, ms), (0, 0))
+                    self.assertEqual(requested_motor_at(firmware, inputs, 100), (0, 0))
                 self.assertEqual(requested_motor_at(firmware, inputs, 100), expected)
                 self.assertEqual(requested_motor_at(firmware, inputs, 150, command(0, left=0, right=0)), (0, 0))
                 inputs['vive']['front'] = None
-                self.assertEqual(requested_motor_at(firmware, inputs, 200, command(state)), (0, 0))
+                self.assertEqual(requested_motor_at(firmware, inputs, 200, cmd), (0, 0))
 
     def test_wall_follow_stops_when_blocked_turn_loses_front_reading(self):
         self.inputs['distance'] = {'front_top': 900, 'front_right': 300}
@@ -609,7 +649,7 @@ class FirmwareTests(unittest.TestCase):
         for frequency in (25, 662):
             self.inputs['beacon'] = None
             self.post(command(5))
-            self.assertEqual(self.get()['state']['status'], 'FindingBeacon')
+            self.assertEqual(self.get()['state']['status'], 'Rotating')
             self.inputs['beacon'] = {f'raw_{frequency}hz': frequency, f'clamped_{frequency}hz': frequency}
             self.tick()
             data = self.get()

@@ -13,9 +13,27 @@ constexpr uint32_t VIVE_MEASUREMENT_INTERVAL_MS = 10;
 // Maximum age of the actual X/Y sweeps, in milliseconds.
 constexpr uint32_t VIVE_READING_TIMEOUT = 150;
 
+// Median filter for each receiver and averaging window for the combined position.
+constexpr uint8_t VIVE_FILTER_SIZE = 5;
+constexpr unsigned VIVE_POSITION_SAMPLE_COUNT = 10;
+constexpr uint32_t VIVE_POSITION_WINDOW_MS = 500;
+
+// Measured spacing between the two receivers on the robot.
+constexpr float VIVE_RECEIVER_SPACING_MM = 51.6f;
+constexpr float VIVE_SPACING_TOLERANCE_MM = 30.0f;
+
 // Use the same raw coordinate bounds as our saved navigation map.
 constexpr uint16_t VIVE_MIN_COORD = MAP_VIVE_MIN_COORD;
 constexpr uint16_t VIVE_MAX_COORD = MAP_VIVE_MAX_COORD;
+
+struct ViveHistory {
+    uint16_t x[VIVE_FILTER_SIZE] = {};
+    uint16_t y[VIVE_FILTER_SIZE] = {};
+    uint8_t count = 0;
+    uint8_t next = 0;
+    uint32_t xSweepUs = 0;
+    uint32_t ySweepUs = 0;
+};
 
 // Struct vive reading per sensor
 struct ViveReading {

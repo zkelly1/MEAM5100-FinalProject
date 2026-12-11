@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../../../robot.h"
 #include "vive_detection.h"
+#include "../../data/vive_calibration.h"
 #include "vive510.h"
 
 constexpr float RADIANS_TO_DEGREES = 180.0f / 3.14159265358979323846f;
@@ -9,8 +10,6 @@ constexpr float RADIANS_TO_DEGREES = 180.0f / 3.14159265358979323846f;
 // We use 2 vive sensors, one at the front and one at the back of our robot
 static Vive510 viveFront(VIVE_FRONT_PIN);
 static Vive510 viveBack(VIVE_BACK_PIN);
-
-constexpr uint8_t VIVE_FILTER_SIZE = 5;
 
 // Sort a copy so the history retains its insertion order. During startup,
 // use only populated entries, averaging the middle two for even counts.
@@ -38,48 +37,44 @@ void setupVive()
     viveBack.begin();
 }
 
-struct ViveHistory {
-    uint16_t x[VIVE_FILTER_SIZE] = {};
-    uint16_t y[VIVE_FILTER_SIZE] = {};
-    uint8_t count = 0;
-    uint8_t next = 0;
-    uint32_t xSweepUs = 0;
-    uint32_t ySweepUs = 0;
-};
-
 static bool readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &reading)
 {
-    // If the Vive sensor is receiving, use the logic given to us
-    // in the demo code
     if (vive.status() == VIVE_RECEIVING) {
+        // Get the coordinates and the time of each sweep from the receiver.
         uint16_t x, y;
-        uint32_t xUs, yUs;
-        if (!vive.readCoordinates(x, y, xUs, yUs)) return false;
+        uint32_t xSweepUs, ySweepUs;
+        if (!vive.readCoordinates(x, y, xSweepUs, ySweepUs)) {
+            return false;
+        }
 
-        // Polling a cached coordinate is not a new measurement. Expire using
-        // the older of the X/Y sweeps, even if status still says RECEIVING.
-        const uint32_t nowUs = micros();
-        const uint32_t ageUs = std::max(nowUs - xUs, nowUs - yUs);
+        // Use the older sweep to check the age of the coordinate pair.
+        const uint32_t currentTimeUs = micros();
+        const uint32_t ageUs = std::max(currentTimeUs - xSweepUs, currentTimeUs - ySweepUs);
         if (ageUs >= VIVE_READING_TIMEOUT * 1000UL) {
             history = ViveHistory{};
             reading.valid = false;
             return false;
         }
 
-        // Do not fill the median filter with duplicate or half-updated pairs.
-        if (history.count && (history.xSweepUs == xUs || history.ySweepUs == yUs))
+        // Wait for both axes to update before adding a sample to the median filter.
+        if (history.count > 0 && (history.xSweepUs == xSweepUs || history.ySweepUs == ySweepUs)) {
             return reading.valid;
-        history.xSweepUs = xUs;
-        history.ySweepUs = yUs;
-        // Reject the whole raw pair before it can contaminate either history.
-        // Rejected polls leave the last accepted reading to age normally.
+        }
+        history.xSweepUs = xSweepUs;
+        history.ySweepUs = ySweepUs;
+
+        // Keep the previous reading if either coordinate is outside the map.
         if (x < VIVE_MIN_COORD || x > VIVE_MAX_COORD ||
-            y < VIVE_MIN_COORD || y > VIVE_MAX_COORD) return false;
+            y < VIVE_MIN_COORD || y > VIVE_MAX_COORD) {
+            return false;
+        }
 
         history.x[history.next] = x;
         history.y[history.next] = y;
         history.next = (history.next + 1) % VIVE_FILTER_SIZE;
-        if (history.count < VIVE_FILTER_SIZE) ++history.count;
+        if (history.count < VIVE_FILTER_SIZE) {
+            ++history.count;
+        }
 
         reading.x = medianCoordinate(history.x, history.count);
         reading.y = medianCoordinate(history.y, history.count);
@@ -87,13 +82,11 @@ static bool readReceiver(Vive510 &vive, ViveHistory &history, ViveReading &readi
         reading.lastUpdateMs = millis() - ageUs / 1000;
         return true;
     } else {
-        // Clear filter history on sync loss. The last accepted reading ages separately.
+        // Start a new history when we have to sync the receiver again.
         history = ViveHistory{};
-
-        // Resync just like the example
         vive.sync(5);
+        return false;
     }
-    return false;
 }
 
 // Point from the back receiver toward the front receiver to get orientation.
@@ -115,58 +108,117 @@ static bool viveReadingExpired(const ViveReading &reading, uint32_t nowMs)
     return nowMs - reading.lastUpdateMs >= VIVE_READING_TIMEOUT;
 }
 
+// Physical front/back receiver baseline from the measured chassis geometry.
+static bool validSpacing(const ViveReading &front, const ViveReading &back)
+{
+    const auto frontMm = viveToFieldMm(front.x, front.y);
+    const auto backMm = viveToFieldMm(back.x, back.y);
+    const double spacingMm = std::hypot(frontMm.first - backMm.first, frontMm.second - backMm.second);
+    return std::fabs(spacingMm - VIVE_RECEIVER_SPACING_MM) <= VIVE_SPACING_TOLERANCE_MM;
+}
+
+static void updateFilteredPosition(PositionReading &readingFiltered, const PositionReading &readingRaw,
+                                   bool bothAccepted, uint32_t nowMs)
+{
+    static PositionReading samples[VIVE_POSITION_SAMPLE_COUNT]{};
+    static unsigned count = 0;
+    static unsigned next = 0;
+
+    // Clear the history when either receiver in the last accepted pair goes stale.
+    const PositionReading &latest = samples[(next + VIVE_POSITION_SAMPLE_COUNT - 1) % VIVE_POSITION_SAMPLE_COUNT];
+    if (count && (viveReadingExpired(latest.front, nowMs) || viveReadingExpired(latest.back, nowMs))) {
+        count = 0;
+        readingFiltered = PositionReading{};
+    }
+
+    // If either receiver missed this poll, we can keep the last position until it expires.
+    // Only mark the readings as synced once we have checked both receivers.
+    readingFiltered.readingsSynced = false;
+    if (!bothAccepted || viveReadingExpired(readingRaw.front, nowMs) || viveReadingExpired(readingRaw.back, nowMs)) {
+        return;
+    }
+
+    // If both timestamps match, we already used these sweeps in the average.
+    if (count && readingRaw.front.lastUpdateMs == latest.front.lastUpdateMs &&
+                 readingRaw.back.lastUpdateMs == latest.back.lastUpdateMs) {
+        readingFiltered.readingsSynced = readingFiltered.allReadingsValid;
+        return;
+    }
+
+    // Check the distance between the receivers before adding this pair to the history.
+    if (!validSpacing(readingRaw.front, readingRaw.back)) {
+        return;
+    }
+
+    samples[next].front = readingRaw.front;
+    samples[next].back = readingRaw.back;
+    next = (next + 1) % VIVE_POSITION_SAMPLE_COUNT;
+    if (count < VIVE_POSITION_SAMPLE_COUNT) {
+        ++count;
+    }
+
+    // Once the history is full, next points to the oldest pair. Checking its two
+    // timestamps tells us whether the whole average fits inside our time window.
+    const PositionReading &oldest = samples[next];
+    if (count < VIVE_POSITION_SAMPLE_COUNT || nowMs - oldest.front.lastUpdateMs > VIVE_POSITION_WINDOW_MS ||
+                               nowMs - oldest.back.lastUpdateMs > VIVE_POSITION_WINDOW_MS) {
+        readingFiltered = PositionReading{};
+        return;
+    }
+
+    uint32_t frontX = 0, frontY = 0;
+    uint32_t backX = 0, backY = 0;
+    for (const PositionReading &sample : samples) {
+        frontX += sample.front.x;
+        frontY += sample.front.y;
+        backX += sample.back.x;
+        backY += sample.back.y;
+    }
+    // Keep the timestamps from the newest pair and round each average to a whole Vive coordinate.
+    readingFiltered.front = readingRaw.front;
+    readingFiltered.back = readingRaw.back;
+    readingFiltered.front.x = (frontX + VIVE_POSITION_SAMPLE_COUNT / 2) / VIVE_POSITION_SAMPLE_COUNT;
+    readingFiltered.front.y = (frontY + VIVE_POSITION_SAMPLE_COUNT / 2) / VIVE_POSITION_SAMPLE_COUNT;
+    readingFiltered.back.x = (backX + VIVE_POSITION_SAMPLE_COUNT / 2) / VIVE_POSITION_SAMPLE_COUNT;
+    readingFiltered.back.y = (backY + VIVE_POSITION_SAMPLE_COUNT / 2) / VIVE_POSITION_SAMPLE_COUNT;
+
+    // A fast turn can bring the two averaged positions too close together.
+    if (validSpacing(readingFiltered.front, readingFiltered.back)) {
+        readingFiltered.heading = calculate_heading(readingFiltered.front, readingFiltered.back);
+        readingFiltered.allReadingsValid = true;
+        readingFiltered.readingsSynced = true;
+    } else {
+        readingFiltered = PositionReading{};
+    }
+}
+
 PositionReading readPosition()
 {
-    // Let's store the last read time of when we polled the vive
     static uint32_t lastReadTimeMs = 0;
-
-    // Structs to store previous reading so we can do denoising
     static ViveHistory frontHistory{};
     static ViveHistory backHistory{};
+    static PositionReading readingRaw{};
+    static PositionReading readingFiltered{};
 
-    // This is updated in measurement intervals, 
-    // if outside of an interval the most recent reading is returned. 
-    static PositionReading reading{};
-
-    // Then, let's get the current time
+    // Between measurement intervals, return the most recent reading.
     const uint32_t currentTimeMs = millis();
-
-    // Let's get the current reading
     if (currentTimeMs - lastReadTimeMs >= VIVE_MEASUREMENT_INTERVAL_MS) {
-        reading.readingsSynced = false;
-        // Only access the hardware when it is connected.
+
+        // We will reject readings that do not come from the same sweep,
+        // so that things don't become misaligned.
+        bool bothAccepted = false;
         if (ROBOT_VIVE_IS_CONNECTED) {
-            // Read from the vive sensor on both the front and the back
-            const bool frontAccepted = readReceiver(viveFront, frontHistory, reading.front);
-            const bool backAccepted = readReceiver(viveBack, backHistory, reading.back);
-            reading.readingsSynced = frontAccepted && backAccepted;
+            const bool frontAccepted = readReceiver(viveFront, frontHistory, readingRaw.front);
+            const bool backAccepted = readReceiver(viveBack, backHistory, readingRaw.back);
+            bothAccepted = frontAccepted && backAccepted;
         }
 
+        // Check freshness after both receivers have been polled.
         const uint32_t nowMs = millis();
-        for (ViveReading *receiver : {&reading.front, &reading.back}) {
-            receiver->valid = receiver->valid && !viveReadingExpired(*receiver, nowMs);
-            if (!receiver->valid) {
-                receiver->x = 0;
-                receiver->y = 0;
-            }
-        }
-
-        // Get the heading of the sensor if both positions are valid, otherwise
-        // mark it as NAN
-        reading.allReadingsValid = reading.front.valid && reading.back.valid;
-        reading.readingsSynced = reading.readingsSynced && reading.allReadingsValid;
-        if (reading.allReadingsValid) {
-            reading.heading = calculate_heading(reading.front, reading.back);
-        } else {
-            reading.heading = NAN;
-        }
-
-        // Save the combined update time after both reads and the heading update.
-        reading.lastUpdateMs = millis();
-
-        // Advance the interval even when the sensors are disconnected.
+        updateFilteredPosition(readingFiltered, readingRaw, bothAccepted, nowMs);
+        readingFiltered.lastUpdateMs = nowMs;
         lastReadTimeMs = currentTimeMs;
     }
 
-    return reading;
+    return readingFiltered;
 }

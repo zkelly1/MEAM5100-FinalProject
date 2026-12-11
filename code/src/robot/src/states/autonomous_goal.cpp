@@ -216,6 +216,8 @@ GoalStatus autonomous_goal(const WebReading &webInput,
                      const DistanceReading &distance,
                      const bool calledAsSubstate)
 {
+    // Leave this null to keep the naive route running between commands. A new goal or
+    // scoring method gives it a name so it can start the corresponding route.
     const char *newGoalName = nullptr;
 
     // If the website sent an update with a new goal

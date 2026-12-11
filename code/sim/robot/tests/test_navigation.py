@@ -78,12 +78,20 @@ class NavigationTests(unittest.TestCase):
         self.inputs['vive']['back'] = [4450, 6850]
         self.assertEqual(self.step(), (40, 40))
 
-    def test_beacon_turn_requires_paired_vive_cycle(self):
-        speeds = self.step(command(5))
-        self.assertNotEqual(speeds, (0, 0))
+    def test_beacon_turn_skips_unpaired_samples(self):
+        cmd = command(5)
+        cmd['state']['args']['useViveData'] = True
+        self.assertEqual(self.step(cmd), (0, 0))
+        for _ in range(4):
+            self.assertEqual(self.step(), (0, 0))
+
         self.inputs['vive']['readings_synced'] = False
-        self.assertEqual(self.step(), (0, 0))
+        for _ in range(6):
+            self.assertEqual(self.step(), (0, 0))
+
         self.inputs['vive']['readings_synced'] = True
+        for _ in range(5):
+            self.assertEqual(self.step(), (0, 0))
         self.assertNotEqual(self.step(), (0, 0))
 
     def test_invalid_position_heading_and_stamina_stop_then_resume(self):

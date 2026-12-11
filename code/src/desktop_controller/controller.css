@@ -24,19 +24,35 @@ header { display:flex; align-items:center; justify-content:space-between; gap:20
 h1 { font-size:1.8rem; letter-spacing:-.04em; margin:0; }
 h2 { font-size:1.05rem; letter-spacing:-.02em; margin:0; }
 h3,p { margin:0; }
-.header_actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.header_actions { display:flex; margin-inline-start:auto; justify-content:flex-end; align-items:center; gap:12px; flex-wrap:wrap; }
 .header_title { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.team_brand { display:flex; flex-direction:column; line-height:1.12; }
+.team_name { display:flex; align-items:center; gap:7px; margin-bottom:4px;
+    font-size:.75rem; font-weight:800; letter-spacing:.09em; color:#086b63; }
+.team_members { font-size:.6875rem; font-weight:500; letter-spacing:normal; color:var(--muted); }
+.team_name::before { content:""; width:24px; height:10px; transform:skewX(-20deg);
+    background:repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 8px); }
 #demo_only { font-size:.8rem; white-space:nowrap; }
 #demo_only[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:white; }
-#refresh:disabled,#auto_refresh:disabled { cursor:not-allowed; }
+
 .metadata { font-size:.8rem; color:var(--muted); }
 .metadata strong { font-weight:500; margin-left:5px; }
 button,select { font:inherit; }
-button { padding:10px 15px; border:1px solid var(--line); border-radius:9px; background:white; color:var(--ink); cursor:pointer; font-weight:600; transition:background .15s; }
-button:hover { background:#e9f3f1; }
+button,.rate_control { padding:10px 15px; border:1px solid var(--line); border-radius:9px; background:white; color:var(--ink); cursor:pointer; font-weight:600; transition:background .15s; }
+button:hover,.rate_control:hover { background:#e9f3f1; }
 button:disabled { opacity:.5; cursor:wait; }
 button.primary { background:var(--accent); border-color:var(--accent); color:white; }
-#auto_refresh[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:white; }
+.rate_control,.rate_control:hover {
+    background-image:linear-gradient(to right, #a5ded2 var(--rate-fill, 0%), transparent var(--rate-fill, 0%));
+}
+.rate_control { position:relative; display:inline-grid; place-items:center; white-space:nowrap; text-align:center; user-select:none; }
+.rate_control span { grid-area:1/1; }
+.rate_pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:19rem; max-width:100%; gap:6px; }
+.rate_control { padding:9px 4px; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.rate_control input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:ew-resize; }
+.rate_control:has(:focus-visible) { outline:3px solid #619bbf; outline-offset:3px; }
+.rate_control:has(:disabled) { opacity:.5; }
+.rate_control input:disabled { cursor:not-allowed; }
 button.primary:hover { background:#06675f; }
 :focus-visible { outline:3px solid #619bbf; outline-offset:3px; }
 .badge { display:inline-flex; padding:4px 9px; border:1px solid var(--line); border-radius:6px; background:#f5f8fa; color:var(--muted); font-size:.8rem; font-weight:500; }
@@ -116,6 +132,27 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 .drive_pad [data-direction="forward"] { grid-column:2; }.drive_pad [data-direction="left"] { grid-column:1; }.drive_pad [data-direction="back"] { grid-column:2; }
 .muted,.hint { color:var(--muted); font-size:.8rem; }.hint { margin-top:10px; }
 #gamepad_panel { margin-top:18px; font-size:.875rem; overflow-wrap:anywhere; }
+.record_toggle {
+    display:inline-flex; align-items:center; gap:8px; padding:5px 10px;
+    border:1px solid var(--line); border-radius:20px; background:white;
+    font-size:.8rem; font-weight:600; cursor:pointer;
+}
+.record_toggle input {
+    appearance:none; width:28px; height:16px; margin:0; border:1px solid #899aa1;
+    border-radius:12px; background:#899aa1; cursor:inherit;
+}
+.record_toggle input::before {
+    content:""; display:block; width:10px; height:10px; margin:2px;
+    background:white; border-radius:50%; transition:transform .15s;
+}
+.record_toggle input:checked { background:#ac3543; border-color:#ac3543; }
+.record_toggle input:checked::before { transform:translateX(12px); }
+.record_toggle:has(:checked) { background:#fff3f3; border-color:#e6b8be; color:#8f2834; }
+.record_toggle:has(:disabled) { opacity:.55; cursor:not-allowed; }
+#record_input_options { display:flex; align-items:center; gap:10px; }
+#recording_indicator { display:inline-flex; align-items:center; gap:6px; font-size:.8rem; font-weight:600; color:#942d39; }
+#recording_indicator::before { content:""; width:8px; height:8px; border-radius:50%; background:#bd3543; box-shadow:0 0 0 3px #f7dce0; }
+#record_input_status:empty { display:none; }
 .input_guide { margin:18px 0 0; font-size:.8rem; }
 .input_guide dt { color:var(--ink); font-weight:600; margin-top:14px; margin-bottom:5px; }
 .input_guide dd { margin:0; color:var(--muted); line-height:1.9; }
@@ -285,7 +322,7 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
     #scoop_control { grid-column:1 / -1; width:180px; margin:0 auto; padding:8px 0 0; }
 }
 
-/* CAD-aligned plan: front scoop hinge, rear-right upper whisker shaft. */
+/* CAD-aligned plan: front scoop hinge, rear-right upper swing shaft. */
 .robot_stage .cad_robot_body { padding:0; border:0; background:none; box-shadow:none; min-height:0; }
 .cad_robot_body::before,.cad_robot_body::after { display:none; }
 .robot_plan { display:block; width:100%; overflow:visible; }
@@ -337,7 +374,7 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 }
 
 /* Anchor range readings to the chassis inside the asymmetric SVG viewBox,
-   not to the surrounding grid (which also reserves space for the whisker). */
+   not to the surrounding grid (which also reserves space for the swing). */
 .robot_card:is(.navigation_selected,:not(.navigation_selected)) .robot_stage { padding-top:72px; }
 .cad_robot_body .distance_sensor { position:absolute; z-index:1; width:52px; }
 .cad_robot_body .distance_front {
@@ -361,7 +398,7 @@ select { width:100%; min-width:0; border:1px solid #c6d3da; border-radius:9px; p
 .robot_side { display:block; width:100%; max-height:270px; margin:8px auto 0; }
 .side_ground { stroke:#c4d8d5; stroke-width:1; }
 .side_support { fill:none; stroke:#a7b8be; stroke-width:4; }
-.side_whisker { stroke:#547d8d; stroke-width:4; }
+.side_swing { stroke:#547d8d; stroke-width:4; }
 .side_hub { fill:#dfeae8; stroke:#a7c1c2; stroke-width:2; }
 .robot_side .scoop_observed { fill:none; stroke-width:5; }
 .robot_side .scoop_requested { fill:none; stroke-width:2; }
