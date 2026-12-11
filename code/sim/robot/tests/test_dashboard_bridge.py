@@ -18,6 +18,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'firmware'))
 sys.path.insert(0, str(ROOT/'controllers/robot_io'))
+from vive import vive_heading, vive_reading
 from native import Firmware
 from dashboard_bridge import Exchange, start_server
 
@@ -26,6 +27,12 @@ def command(state=0, left=40, right=20, goal=None):
     return {'state': {'requested_state_idx': state, 'args': {} if goal is None else {'goal': goal}}, 'motor': {'leftRPM': left, 'rightRPM': right},
             'arms': {'swing': {'angleDegrees': 60}, 'scoop': {'angleDegrees': 0}},
             'metadata': {'timestamp': 12}}
+
+
+def vive_at(axle_x, axle_y, heading):
+    # Test waypoints use raw field units. Webots takes meters from the field center.
+    return vive_reading((axle_x-4500)*3.6576/7000, (axle_y-4500)*1.524/7000,
+                        math.radians(heading))
 
 
 def readings():
@@ -661,7 +668,7 @@ class FirmwareTests(unittest.TestCase):
                 self.assertEqual(data['motor']['rightRequestedRPM'], 0)
         self.inputs['vive'] = {'front': [2250, 2250], 'back': [2150, 2250], 'heading': 0}
         self.post(command(1, goal=[2250, 2650]))
-        self.tick(ticks=8)
+        self.tick(ticks=25)
         data = self.get()
         self.assertEqual(data['state']['current_state_idx'], 1)
         self.assertEqual(data['navigator']['mode_name'], 'FollowingPath')
@@ -669,7 +676,7 @@ class FirmwareTests(unittest.TestCase):
         self.assertGreater(abs(data['motor']['leftRequestedRPM']) +
                            abs(data['motor']['rightRequestedRPM']), 0)
         self.post(command(4))
-        self.tick(ticks=20)
+        self.tick(ticks=30)
         self.assertEqual(self.get()['state']['status'], 'Sweeping')
         for frequency in (25, 662):
             self.inputs['beacon'] = None
@@ -685,10 +692,7 @@ class FirmwareTests(unittest.TestCase):
     def test_default_spawn_can_plan_into_connected_field(self):
         config = json.loads((ROOT/'config/robot.json').read_text())
         x,y,_ = config['assumed']['spawn']
-        def vive(offset):
-            return [round(1000+((x+offset)/.0254+72)*7000/144),
-                    round(1000+(y/.0254+30)*7000/60)]
-        self.inputs['vive'] = {'front': vive(.04), 'back': vive(-.04), 'heading': 0}
+        self.inputs['vive'] = vive_reading(x, y, 0)
         self.post(command(1, goal=[2250,4050]))
         self.tick(ticks=30)
         data = self.get()
@@ -697,7 +701,10 @@ class FirmwareTests(unittest.TestCase):
         self.assertGreater(len(data['navigator']['path']), 2)
         result = self.firmware.step(self.inputs)
         self.assertEqual(len(result['navigation']['points']), len(data['navigator']['path']))
-        self.assertEqual(result['navigation']['points'][0], [2250,2250])
+        # The route starts at the center of the grid cell containing the axle.
+        start_cell = [(coord - 1000) // 200 for coord in [4500+x*7000/3.6576, 4500+y*7000/1.524]]
+        self.assertEqual(data['navigator']['startCellXY'], start_cell)
+        self.assertEqual(result['navigation']['points'][0], [1100 + 200*i for i in start_cell])
 
     def test_no_path_stays_in_navigation_and_new_goal_recovers(self):
         self.inputs['vive'] = {'front': [2250,2250], 'back': [2150,2250], 'heading': 0}
@@ -764,16 +771,12 @@ class FirmwareTests(unittest.TestCase):
 
 class WebotsAdapterTests(unittest.TestCase):
     def test_heading_uses_the_same_vive_frame_as_firmware(self):
-        spec = importlib.util.spec_from_file_location('heading_adapter', ROOT/'controllers/robot_io/robot_io.py')
-        module = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {'controller': SimpleNamespace(Supervisor=None)}):
-            spec.loader.exec_module(module)
         # Equal physical X/Y displacement scales to a 1:2.4 Vive displacement.
-        self.assertAlmostEqual(module.vive_heading([3100, 3240], [3000, 3000]),
+        self.assertAlmostEqual(vive_heading([3100, 3240], [3000, 3000]),
                                math.degrees(math.atan2(2.4, 1)))
-        self.assertAlmostEqual(module.vive_heading([2900, 2760], [3000, 3000]),
+        self.assertAlmostEqual(vive_heading([2900, 2760], [3000, 3000]),
                                math.degrees(math.atan2(-2.4, -1)))
-        self.assertIsNone(module.vive_heading([3000, 3000], [3000, 3000]))
+        self.assertIsNone(vive_heading([3000, 3000], [3000, 3000]))
 
     def test_distance_sample_boundaries(self):
         spec = importlib.util.spec_from_file_location('distance_adapter', ROOT/'controllers/robot_io/robot_io.py')

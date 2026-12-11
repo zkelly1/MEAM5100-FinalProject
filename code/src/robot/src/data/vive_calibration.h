@@ -4,6 +4,10 @@
 #include <utility>
 #include "mapInfo.h"
 
+// On our robot the axle is forward and left of the receiver midpoint.
+constexpr double VIVE_MIDPOINT_TO_AXLE_FORWARD_MM = 95.1;
+constexpr double VIVE_MIDPOINT_TO_AXLE_LEFT_MM = 23.0;
+
 // Four-corner planar homography, raw Vive -> unit field rectangle.
 // TL (6680,2334), BL (5110,5131), BR (1246,5214), TR (1361,2827).
 // Field +X is right, +Y is up. Raw telemetry stays raw; planner coordinates
@@ -54,11 +58,7 @@ inline double viveFieldHeading(double fromX, double fromY, double toX, double to
 // Keep point-to-target bearings above independent of the receiver mounting angle.
 inline double viveRobotFieldHeading(double backX, double backY, double frontX, double frontY) {
     const double bearing = viveFieldHeading(backX, backY, frontX, frontY);
-#if defined(TEAM12_SIMULATION) && TEAM12_SIMULATION
-    return bearing; // Synthetic receivers lie along the robot's forward axis.
-#else
     const double mountingAngle = std::atan2(20.0-64.0, 38.0-11.0)*180.0/3.14159265358979323846;
     // Match the minimap: remove the measured receiver mounting angle.
     return std::remainder(bearing - mountingAngle, 360.0);
-#endif
 }

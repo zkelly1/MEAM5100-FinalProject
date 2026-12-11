@@ -28,10 +28,9 @@ if (new URLSearchParams(window.location.search).get('sim') === '1'
     window.ROBOT_MAP_CONFIG.viveToField = [144/7000, 0, -144/7, 0, 60/7000, -60/7, 0, 0, 1];
     window.ROBOT_MAP_CONFIG.bodyLength = 10;
     window.ROBOT_MAP_CONFIG.bodyWidth = 8;
-    window.ROBOT_MAP_CONFIG.bodyCenter = [-1.75, 0];
-    window.ROBOT_MAP_CONFIG.receiverHeadingReversed = false;
-    window.ROBOT_MAP_CONFIG.receiverFrontMm = [1, 0];
-    window.ROBOT_MAP_CONFIG.receiverBackMm = [0, 0];
+    // Body and arm positions are relative to the receiver midpoint, in inches.
+    window.ROBOT_MAP_CONFIG.bodyCenter = [95.1/25.4 - 1.75, 23/25.4];
+    window.ROBOT_MAP_CONFIG.armsPivot = [95.1/25.4 + 4, 23/25.4];
 }
 
 // Inputs are already projected field coordinates, not raw Vive readings.

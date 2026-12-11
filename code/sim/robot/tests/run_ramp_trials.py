@@ -189,7 +189,7 @@ def main():
         p.error('--forward-rpm must be greater than zero and at most 100')
     try:
         if args.forward_rpm is not None:
-            updated, count = re.subn(r'(NAV_FORWARD_SPEED_RPM = )[0-9.]+f',
+            updated, count = re.subn(r'(NAV_NAIVE_FORWARD_SPEED_RPM = )[0-9.]+f',
                                      lambda m: m[1]+f'{args.forward_rpm:.6f}f', original)
             if count != 1:
                 raise ValueError('Expected one navigation speed setting')

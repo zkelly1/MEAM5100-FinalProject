@@ -57,6 +57,38 @@ PositionReading collectAveragePoseSample(const PositionReading &position, VivePo
     return average;
 }
 
+std::pair<int, int> poseToAxlePosition(const PositionReading &pose)
+{
+    // First, find the midpoint between the receivers in field millimeters.
+    const auto front = viveToFieldMm(pose.front.x, pose.front.y);
+    const auto back = viveToFieldMm(pose.back.x, pose.back.y);
+    double axleX = (front.first + back.first) / 2;
+    double axleY = (front.second + back.second) / 2;
+
+    // Rotate the midpoint-to-axle offset into field coordinates using the chassis heading.
+    const double headingDegrees = viveRobotFieldHeading(pose.back.x, pose.back.y,
+                                                        pose.front.x, pose.front.y);
+    const double headingRadians = headingDegrees / RADIANS_TO_DEGREES;
+    axleX += VIVE_MIDPOINT_TO_AXLE_FORWARD_MM * std::cos(headingRadians)
+           - VIVE_MIDPOINT_TO_AXLE_LEFT_MM * std::sin(headingRadians);
+    axleY += VIVE_MIDPOINT_TO_AXLE_FORWARD_MM * std::sin(headingRadians)
+           + VIVE_MIDPOINT_TO_AXLE_LEFT_MM * std::cos(headingRadians);
+
+    // If the calculated axle position is outside the field, we can't use it as a waypoint.
+    if (!std::isfinite(axleX) || !std::isfinite(axleY) ||
+        axleX < 0 || axleX > MAP_FIELD_LENGTH_MM || axleY < 0 || axleY > MAP_FIELD_WIDTH_MM) {
+        return {0, 0};
+    }
+
+    // Convert back to the same raw Vive coordinates we use for navigation goals.
+    const auto raw = projectVivePoint(UNIT_TO_VIVE, axleX / MAP_FIELD_LENGTH_MM, axleY / MAP_FIELD_WIDTH_MM);
+    if (!std::isfinite(raw.first) || !std::isfinite(raw.second)) {
+        return {0, 0};
+    }
+
+    return {std::lround(raw.first), std::lround(raw.second)};
+}
+
 // The simulator supplies its own setupVive() and readPosition().
 #if !defined(TEAM12_SIMULATION) || !TEAM12_SIMULATION
 

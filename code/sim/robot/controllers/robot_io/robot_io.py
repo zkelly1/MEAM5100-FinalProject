@@ -15,6 +15,7 @@ from dashboard_bridge import Exchange, start_server
 from native import Firmware
 from simulation_feedback import snapshot
 from path_overlay import PathOverlay
+from vive import vive_reading
 
 
 def motor_torque(duty, velocity, stall_torque, free_speed, brake=False):
@@ -31,13 +32,6 @@ def distance_sample(value, maximum_mm):
     if value >= maximum_mm:
         return {"status": "NoWallDetected"}
     return round(value)
-
-
-def vive_heading(front, back):
-    # Match the hardware driver's atan2 in raw Vive coordinates. Physical yaw
-    # differs because the field's X and Y axes have different coordinate scales.
-    dx, dy = front[0] - back[0], front[1] - back[1]
-    return math.degrees(math.atan2(dy, dx)) if dx or dy else None
 
 
 def main():
@@ -98,12 +92,8 @@ def main():
                     value = sensor.getValue()
                     inputs['distance'][side] = distance_sample(value, config['assumed']['sensor_max_range']*1000)
             position, yaw = gps.getValues(), attitude.getRollPitchYaw()[2]
-            def vive_point(offset):
-                x, y = position[0]+offset*math.cos(yaw), position[1]+offset*math.sin(yaw)
-                return [round(1000+(x/0.0254+72)*7000/144), round(1000+(y/0.0254+30)*7000/60)]
             if all(math.isfinite(v) for v in (*position, yaw)):
-                front, back = vive_point(.04), vive_point(-.04)
-                inputs['vive'] = {'front': front, 'back': back, 'heading': vive_heading(front, back)}
+                inputs['vive'] = vive_reading(position[0], position[1], yaw)
             else:
                 inputs['vive'] = {'front': None, 'back': None, 'heading': None}
             request = exchange.take()

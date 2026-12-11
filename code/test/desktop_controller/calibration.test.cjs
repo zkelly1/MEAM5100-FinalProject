@@ -40,7 +40,7 @@ test('simulator keeps its synthetic coordinate system', () => {
     near(c.project([1000,1000]), [0,0]);
     near(c.project([8000,8000]), [144,60]);
     near(c.unproject(72,30), [4500,4500]);
-    near([c.robotHeading([0,0], [1,0])], [0]);
+    near([c.robotHeading([0,0], [27,-44])], [0]);
 });
 
 test('measured receiver mounting yields chassis heading after field projection', () => {

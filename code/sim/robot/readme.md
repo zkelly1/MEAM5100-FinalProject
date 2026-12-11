@@ -276,7 +276,9 @@ the padded obstacle grid. Restart the controller after source edits to rebuild
 the firmware.
 
 Position is ideal GPS/attitude mapped into the dashboard's 1000â€“8000 coordinate
-range, with virtual receivers 40 mm ahead/behind the axle. Heading is calculated
+range, with the same receiver mounts as the real robot. Relative to the axle, the front
+receiver is 81.6 mm behind and 45 mm right, and the back receiver is 108.6 mm behind
+and 1 mm right. Heading is calculated
 from those raw receiver coordinates, matching the hardware Vive driver. Range readings are
 four ideal ToF rays. `simulation_inputs` in `config/robot.json` supplies stamina
 (default 100, or null for an invalid reading).

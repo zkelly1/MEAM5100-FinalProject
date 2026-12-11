@@ -78,6 +78,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             // Build a local WebReading so Navigate receives the search waypoint in
             // args["goal"], just as it would for a command from the website.
             WebReading navigationInput;
+            navigationInput.args["method"] = "a*";
             navigationInput.args["goal"][0] = nextNavPoint.first;
             navigationInput.args["goal"][1] = nextNavPoint.second;
             navigationInput.valid = !navigationInput.args.overflowed();

@@ -12,14 +12,20 @@
 // Planning budget per main-loop iteration, in microseconds.
 constexpr uint32_t PER_ITERATION_PLANNING_TIME_US = 1000;
 
-// Cruise at 80 RPM, reducing speed as heading error grows.
-constexpr float NAV_FORWARD_SPEED_RPM = 80.0f;
-constexpr float NAV_MAX_TURN_SPEED_RPM = 60.0f;
-constexpr float NAV_HEADING_KP_RPM_PER_DEGREE = 1.2f;
-constexpr float NAV_TURN_IN_PLACE_ANGLE_DEGREES = 45.0f;
-constexpr float NAV_WAYPOINT_TOLERANCE_MM = 10.0f;
-// Naive navigation works directly in raw Vive coordinates, not millimeters.
-constexpr float NAV_NAIVE_POSITION_TOLERANCE = 20.0f;
+// Average the starting point, then send every Nth planned point to the waypoint follower.
+constexpr uint32_t NAV_A_STAR_N_SAMPLES_PER_POINT = 10;
+constexpr int AUTO_NAV_A_STAR_SMOOTHING_FACTOR = 5;
+static_assert(AUTO_NAV_A_STAR_SMOOTHING_FACTOR >= 1, "A waypoint must advance at least one cell");
+
+// Stop and measure again after each drive leg. Distances refer to the axle midpoint.
+constexpr uint32_t NAV_NAIVE_N_SAMPLES_PER_POINT = 10;
+constexpr float NAV_NAIVE_POSITION_TOLERANCE_MM = 50.0f;
+constexpr float NAV_NAIVE_MAX_DRIVE_MM = 300.0f;
+
+// Use the wheel diameter and the distance between the wheels to time each move.
+constexpr float NAV_WHEEL_DIAMETER_MM = 70.0f;
+constexpr float NAV_TRACK_WIDTH_MM = 145.5f;
+
 constexpr float NAV_NAIVE_HEADING_TOLERANCE_DEGREES = 3.0f;
 constexpr float NAV_NAIVE_FORWARD_SPEED_RPM = 35.0f;
 constexpr float NAV_NAIVE_TURN_SPEED_RPM = 12.0f;
@@ -37,7 +43,7 @@ enum class NavigationStatus : uint8_t {
     FOLLOWING_PATH,
     ARRIVED_AT_DESTINATION,
     NO_PATH_FOUND,
-    TURNING_TO_GOAL
+    COLLECTING_LOCATION_SAMPLES
 };
 
 // Keep these names in the same order as NavigationStatus, like the robot states.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <math.h>
 #include "../../data/mapInfo.h"
 
@@ -79,6 +80,10 @@ struct VivePoseSamples {
 // Returns a valid pose when a batch is complete, then starts a new batch.
 PositionReading collectAveragePoseSample(const PositionReading &position, VivePoseSamples &samples,
                                         uint32_t nSamplesToCollect);
+
+// Return the axle midpoint in raw Vive coordinates for a valid receiver pair.
+// A result of {0, 0} means we could not place the axle on the field.
+std::pair<int, int> poseToAxlePosition(const PositionReading &pose);
 
 // Function declarations
 void setupVive();
