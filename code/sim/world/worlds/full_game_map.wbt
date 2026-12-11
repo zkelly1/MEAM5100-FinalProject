@@ -658,7 +658,7 @@ Emitter {
 }
 
 DEF CUBE_01 Solid {
-  translation -0.3048 -0.2032 0.025781
+  translation -1.12065714 -0.480857143 0.025781
   rotation 0 0 1 0
   name "cube_01"
   contactMaterial "foam"

@@ -76,15 +76,21 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
     motorInput.valid = true;
 
     switch (goalStatus) {
-        // Start navigation once find-cube reports the preloaded cube.
+        // Start navigation once the bay sensor confirms we have the cube.
         case GoalStatus::FINDING_CUBE: {
+
+            // Hold still until a destination is selected.
+            if (!activeApproach) {
+                updateMotorRPM(motorInput);
+                break;
+            }
 
             // Get the status of the cube search
             const CubeSearchStatus cubeStatus = autonomous_find_cube(
                 webInput, position, stamina, beacon, motor, arms, distance, true);
 
             // If we have the cube, then we can navigate to the goal
-            if (activeApproach && (cubeStatus == CubeSearchStatus::FOUND || cubeStatus == CubeSearchStatus::CAPTURED)) {
+            if (cubeStatus == CubeSearchStatus::CAPTURED) {
                 goalStatus = GoalStatus::NAVIGATING_TO_GOAL;
             }
 

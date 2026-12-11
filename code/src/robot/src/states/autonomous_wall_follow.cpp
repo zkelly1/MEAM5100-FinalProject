@@ -176,14 +176,11 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
 
     }
 
-    // TEMPORARY ToF-only test: retain the original Top Hat stop for restoration.
-    /*
-    // Stop following the wall if the connected Top Hat reports zero stamina.
-    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
+    // Stop both wheels until the connected Top Hat gives us a valid, nonzero stamina reading.
+    if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0)) {
         motorInput.leftRpm = WALL_FOLLOWING_STOP_SPEED.first;
         motorInput.rightRpm = WALL_FOLLOWING_STOP_SPEED.second;
     }
-    */
 
     updateMotorRPM(motorInput);
 

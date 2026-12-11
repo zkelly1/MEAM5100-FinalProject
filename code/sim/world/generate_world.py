@@ -277,6 +277,11 @@ DirectionalLight {{ direction 0.5 -0.3 -1 intensity 0.7 castShadows FALSE }}
     beacon = beacon.replace(' ]\n  boundingObject', '\n'+'\n'.join(markers)+' ]\n  boundingObject')
     parts.append(beacon)
     for i, (p, degrees) in enumerate(zip(A['cube_centers_xy'], A['cube_yaw_degrees'])):
+        if i == 0:
+            # Start the first cube in the bay, using the same local offset as the goal trials.
+            x, y, _ = robot_config['assumed']['spawn']
+            p = (L/2 + (x+.095)/INCH, W/2 + (y+.009)/INCH)
+            degrees = 0
         box(f'cube_{i+1:02}', (*p, D['cube_size']/2+.015), (D['cube_size'],)*3, 'cube', material='foam', mass=D['cube_mass_kg'], yaw=math.radians(degrees))
     parts.append(f'Team12Robot {{ translation {vec(robot_config["assumed"]["spawn"])} }}')
     output = ROOT / 'worlds/full_game_map.wbt'

@@ -91,7 +91,7 @@ remain ideal continuous measurements, not electrical interrupt signals).
 | --- | --- |
 | `left_motor`, `right_motor` | Torque-driven plant receiving PWM from the original motor PI controller |
 | `left_encoder`, `right_encoder` | Wheel angle in radians |
-| `front bottom`, `front top`, `front right`, `back right` | Ideal single-ray distance, lookup table returns millimeters |
+| `front bottom`, `front top`, `front right`, `back right`, `cube bay` | Ideal single-ray distance, lookup table returns millimeters |
 | `ground_truth_position` | GPS at robot origin, meters; enable in a future controller |
 | `ground_truth_attitude` | Ideal attitude; enable in a future controller |
 | `scoop_servo`, `scoop_position` | CAD kicker joint and actual joint angle |
@@ -162,14 +162,10 @@ Its full sweep reaches approximately 269 mm from the front Vive point. The
 existing 190 mm navigation-radius assumption does not cover every extended
 whisker pose; autonomous clearance planning still needs calibration for this arm.
 
-All four virtual ToF devices are active just beyond their corresponding CAD
-sensor packages. DistanceReading contains frontBottom, frontTop, frontRight and
-backRight. The simulator hill profile uses frontTop and frontRight; physical builds retain
-frontBottom and frontRight until upper-sensor wiring is implemented.
-allReadingsValid requires all four, and is not used to gate that behavior.
-The physical driver still reads only its two documented wired sensors. IR/Vive mounting and sensor models remain idealized.
-Dashboard telemetry exposes all four channels using snake_case keys; the two
-displayed readings use front_bottom and front_right.
+The four external ToF rays start just beyond their CAD sensor packages. A fifth
+ray, `cube bay`, looks across the bay from the robot's right side. Its mount is
+an approximation. The full-game world starts with one physical cube in the bay.
+Capture uses the same 60 mm bay-sensor threshold as the firmware.
 
 ## Collision geometry and dynamics assumptions
 
@@ -271,7 +267,8 @@ motor command follows the original simulation-time watchdog on resume.
 
 All state selections are enabled. Wall following runs the latest shared C++
 state code, including side-distance correction and stopping on invalid sensors.
-Autonomous goal assumes a cube is already in the bay. With A* selected, it navigates
+Autonomous find-cube checks the bay first. If it is empty, the robot sweeps in place before
+driving to the middle and four corners. With A* selected, autonomous goal waits for capture and navigates
 to the selected approach, averages ten Vive poses, turns to face the opening,
 and drives forward while extending the arms. Run
 `python3 code/sim/robot/tests/run_goal_trials.py --method "a*"` from the repository
@@ -284,7 +281,7 @@ range, with the same receiver mounts as the real robot. Relative to the axle, th
 receiver is 81.6 mm behind and 45 mm right, and the back receiver is 108.6 mm behind
 and 1 mm right. Heading is calculated
 from those raw receiver coordinates, matching the hardware Vive driver. Range readings are
-four ideal ToF rays. `simulation_inputs` in `config/robot.json` supplies stamina
+five ideal ToF rays. `simulation_inputs` in `config/robot.json` supplies stamina
 (default 100, or null for an invalid reading).
 
 The fixed beacon is a Webots `Robot` with an omnidirectional `infra-red`

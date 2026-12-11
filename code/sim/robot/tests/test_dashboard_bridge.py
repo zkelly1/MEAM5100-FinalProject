@@ -99,6 +99,7 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(self.get()['state']['status'], 'FINDING_CUBE')
 
     def test_a_star_scores_from_all_four_approaches(self):
+        self.inputs['distance']['cube_bay'] = 30
         # Start on the approach point facing 30 degrees left of the opening.
         for name, x, y, heading in [('red low', 1591, 4427, 175.35),
                                     ('blue low', 7409, 4573, -4.65),
@@ -332,6 +333,7 @@ class FirmwareTests(unittest.TestCase):
                 self.assertEqual(data['motor']['leftRequestedRPM'], 60)
 
     def test_auto_goal_finds_beacon_and_chooses_nearest_matching_goal(self):
+        self.inputs['distance']['cube_bay'] = 30
         for frequency, start, approach in [
             (25, (2050, 4500), [1591, 4427]),
             (25, (3500, 6850), [3759, 6613]),
@@ -729,13 +731,86 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(response['http_status'], 400)
         self.assertEqual(self.get()['state']['current_state_idx'], 0)
 
-    def test_find_cube_placeholder_stops_and_reports_searching(self):
+    def test_wall_follow_pauses_until_stamina_returns(self):
+        self.inputs['distance']['front_right'] = 100
+        self.post(command(2))
+        for time_ms, stamina in [(100, 100), (200, 0), (300, None), (400, 100)]:
+            self.inputs['stamina'] = stamina
+            wheels = requested_motor_at(self.firmware, self.inputs, time_ms)
+            if stamina:
+                self.assertGreater(min(wheels), 0)
+            else:
+                self.assertEqual(wheels, (0, 0))
+
+    def test_cube_search_rejects_sills_and_distinguishes_found_from_captured(self):
+        self.inputs['distance'].update(front_bottom=180, front_top={'status': 'NoWallDetected'})
+        for x, y, heading in [(7430, 4796, 0), (1570, 4204, 180)]:
+            self.inputs['vive'] = vive_at(x, y, heading)
+            self.assertEqual(self.post(command(6))['status'], 'COLLECTING_LOCATION_SAMPLES')
+        self.inputs['vive'] = vive_at(4500, 4500, 0)
+        for top in [None, 200]:
+            self.inputs['distance']['front_top'] = top
+            self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
+        self.inputs['distance']['front_top'] = 400
+        self.assertEqual(self.tick()['status'], 'FOUND')
+        self.assertEqual(self.get()['state']['current_state_idx'], 6)
+        self.inputs['distance']['cube_bay'] = 40
+        self.assertEqual(self.tick()['status'], 'CAPTURED')
+        self.assertEqual(self.get()['state']['current_state_idx'], 0)
+
+    def test_cube_search_stops_mid_turn_for_a_bottom_only_detection(self):
+        self.inputs['vive'] = vive_at(4500, 4500, 0)
+        self.post(command(6))
+        for _ in range(80):
+            if self.tick()['status'] == 'ROTATING':
+                break
+        else:
+            self.fail('Cube search never started its first turn')
+        now = self.inputs['time_ms']
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 50), (-20, 20))
+        self.inputs['distance'].update(front_bottom=180, front_top={'status': 'NoWallDetected'})
+        self.inputs['vive']['readings_synced'] = False
+        self.assertEqual(self.tick()['status'], 'ROTATING')
+        self.inputs['vive']['readings_synced'] = True
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 100), (0, 0))
+        self.assertEqual(self.tick()['status'], 'FOUND')
+
+    def test_cube_search_samples_and_sweeps_each_waypoint(self):
+        self.inputs['vive']['readings_synced'] = False
+        self.assertEqual(self.post(command(6))['status'], 'COLLECTING_LOCATION_SAMPLES')
+        for index, (x, y) in enumerate([(3050, 4250), (4500, 4500), (1900, 2100), (7100, 2100),
+                                        (7100, 6900), (1900, 6900)]):
+            self.inputs['vive'] = vive_at(x, y, 0)
+            if index > 0:
+                for _ in range(80):
+                    if self.tick()['status'] == 'COLLECTING_LOCATION_SAMPLES':
+                        break
+                else:
+                    self.fail('Navigation never reached the cube-search waypoint')
+            for heading in (0, 95, 190, 285, 380):
+                self.inputs['vive'] = vive_at(x, y, heading)
+                for _ in range(9):
+                    self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
+                status = self.tick()['status']
+                if heading == 380:
+                    self.assertEqual(status, 'NO_CUBE_FOUND' if index == 5 else 'SEARCHING')
+                    break
+                self.assertEqual(status, 'ROTATING')
+                for stamina in (0, None, 100):
+                    self.inputs['stamina'] = stamina
+                    wheels = requested_motor_at(self.firmware, self.inputs, self.inputs['time_ms'] + 50)
+                    self.assertEqual(wheels, (-20, 20) if stamina else (0, 0))
+                self.inputs['time_ms'] += 500
+                self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
+        self.assertEqual(self.get()['state']['current_state_idx'], 0)
+
+    def test_find_cube_starts_stopped_while_sampling_initial_pose(self):
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 100,
                                           command(0, left=30, right=30)), (30, 30))
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 150, command(6)), (0, 0))
         data = self.get()
         self.assertEqual(data['state']['current_state_name'], 'STATE_AUTONOMOUS_FIND_CUBE')
-        self.assertEqual(data['state']['status'], 'SEARCHING')
+        self.assertEqual(data['state']['status'], 'COLLECTING_LOCATION_SAMPLES')
 
     def test_all_states_use_real_status_and_navigation_path(self):
         self.inputs['distance']['front_right'] = 100
@@ -910,7 +985,7 @@ class WebotsAdapterTests(unittest.TestCase):
                 self.torque = torque
                 self.history.append(torque)
             def getValue(self):
-                return 300 if self.name in ('front bottom', 'front top', 'front right', 'back right') else self.angle
+                return 300 if self.name in ('front bottom', 'front top', 'front right', 'back right', 'cube bay') else self.angle
             def getValues(self):
                 return [-1.1, -.5, 0]
             def getRollPitchYaw(self):

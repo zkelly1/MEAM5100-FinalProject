@@ -38,6 +38,7 @@
       0.004,
       0.004
     ],
+    "cube_bay_sensor": [0.095, -0.038, 0.026],
     "front_bottom_sensor": [
       0.1175,
       -0.06437,
@@ -67,7 +68,8 @@
       "front_bottom",
       "front_top",
       "front_right",
-      "back_right"
+      "back_right",
+      "cube_bay"
     ]
   },
   "simulation_inputs": {

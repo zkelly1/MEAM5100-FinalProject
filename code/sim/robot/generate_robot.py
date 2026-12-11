@@ -117,7 +117,7 @@ def generate():
     physics Physics {{ density -1 mass {cfg['mass']} {inertia} }}
   }}
 }}''')
-    for side,yaw in [('front_bottom',0),('front_top',0),('front_right',-math.pi/2),('back_right',-math.pi/2)]:
+    for side,yaw in [('front_bottom',0),('front_top',0),('front_right',-math.pi/2),('back_right',-math.pi/2),('cube_bay',math.pi/2)]:
         children.append(f'''DistanceSensor {{
   translation {vec(a[side+'_sensor'])} rotation 0 0 1 {yaw}
   name "{side.replace('_', ' ')}" type "generic" numberOfRays 1
