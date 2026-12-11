@@ -113,94 +113,150 @@ MEAM5100-FinalProject-MobileRobot/
 
 ## Performance
 
-Results, observations, and demonstration links will be added here after testing.
-The checklist and task headings follow the project assignment; they do not
-indicate that a task has been completed.
+These Webots trials ran the firmware from `199911a` through its dashboard command interface. Each replay shows one starting pose and one field layout. The clock starts at the first task command, after one simulation second for setup. The field view and the close-up replay measured positions. Green shows the driven trajectory. Blue shows the A* grid path published by the firmware or the current straight leg calculated by naive navigation.
 
 ### Prerequisite and Progress Checks
 
 | Check | Result |
 | --- | --- |
-| Meet robot dimensions and Top Hat mounting specifications | To be added |
-| Manually control the robot to push a cube | To be added |
-| Report Wi-Fi usage to the Top Hat over I2C at 2 Hz | To be added |
-| Remain immobilized when the Top Hat reports zero stamina | To be added |
-| Trigger a stationary whisker switch | To be added |
-| Read the robot's position using Vive | To be added |
-| Read the beacon frequency | To be added |
+| Dimensions and Top Hat mounting | Requires measurement and inspection of the assembled robot. |
+| Manual cube push | The robot drove into a loose cube, detected it in the bay, and pushed it across the field. See the manual scoring replay below. |
+| Wi-Fi packet count over I2C at 2 Hz | The production Top Hat driver wrote to `0x28` 16 times in 8 s, at 500 ms intervals. A test bus supplied five simulated packet receipts per interval. |
+| Stop at zero stamina | With a 55 RPM command held, both wheel targets dropped to zero at 2 s and returned to 55 RPM at 5 s when stamina recovered. |
+| Trigger a stationary whisker | The swing arm crossed the fixture's 0.15 rad switch threshold 0.12 s after the first task command. |
+| Read Vive position | Both receivers supplied coordinates during the three-location navigation trials below. |
+| Read beacon frequency | The manual receiver test below recorded both field frequencies. |
+
+| Top Hat writes | Zero-stamina stop | Stationary whisker |
+| --- | --- | --- |
+| ![Sixteen writes to the simulated I2C bus](media/performance/i2c.gif) | ![Wheel commands during stamina loss and recovery](media/performance/stamina.gif) | ![Stationary test whisker deflection](media/performance/stationary.gif) |
 
 ### Competition Attendance
 
-To be added.
+Attendance requires the team's competition record.
 
 ### Manual Cube Pickup and Scoring
 
-To be added.
+**Blue low goal, 19.10 s.** The cube started 20 cm ahead of the axle. With scripted manual wheel and scoop inputs, the bay sensor read 22 mm at 0.8 s and the cube crossed the low sill at 19.10 s.
+
+![Manual pickup, carry, and blue low-goal shot](media/performance/manual.gif)
 
 ### Soldered Electronics
 
-To be added.
+Physical inspection of the solder joints and wiring is pending.
 
 ### Ramp Climbing
 
-To be added.
+The robot drove up the red ramp in manual control. The axle entered the platform footprint at 15.2 s and reached a height of 21.6 cm.
+
+![Robot elevation and trajectory during the manual ramp climb](media/performance/ramp.gif)
 
 ### Beacon Reading
 
-To be added.
+With the robot facing the beacon, the receiver reported 25 Hz and then 662 Hz. The change occurred at 29 s on the task clock, corresponding to 30 s on the field clock.
+
+![Manual beacon frequency reading across a field transition](media/performance/beacon.gif)
 
 ### Tackling a Moving TA Robot
 
-To be added.
+The moving fixture carried the same spring-loaded whisker as the stationary test and traveled at 4.5 cm/s. The arm deflected the whisker beyond 0.15 rad at 0.39 s on the task clock. Contact with a physical TA robot remains unverified.
+
+![Moving target, robot heading, and measured switch deflection](media/performance/moving.gif)
 
 ### Autonomous Navigation to Three Vive Locations
 
-To be added.
+Both methods started at (Ã¢Ë†â€™1.35, 0.13) m facing +X and received the same three destinations in order. The allowance was 30 s per destination. After arrival or timeout, the next command started from the robot's actual position. An arrival required the firmware to finish the requested leg and return to manual control.
+
+| Requested Vive (X, Y) | A* | Naive |
+| --- | ---: | ---: |
+| (2969, 5051) | 4.6 s | 4.6 s |
+| (4500, 4900) | 9.0 s | Timed out |
+| (6100, 5100) | 9.6 s | Timed out |
+
+**A* reached 3/3.** The blue line joins the grid cells in the robot's current plan. All three terminal axle positions were within 4 cm of the requested coordinates.
+
+![A* planner waypoints and measured trajectory across three destinations](media/performance/nav-astar.gif)
+
+**Naive reached 1/3.** It averages the Vive pose, turns toward the target, drives up to 300 mm, and measures again. The blue segment uses the origin, bearing, and distance recorded at each firmware calculation. Near the red high bin, it repeatedly requested a forward leg from almost the same position. Its final axle position was (Ã¢Ë†â€™0.50, 0.15) m.
+
+![Naive navigator showing each calculated drive leg and the actual movement](media/performance/nav-naive.gif)
 
 ### Autonomous Full-Circuit Wall Following
 
-To be added.
+All four runs used the same wall controller and a 60 s limit. The circuit check requires the robot to reach the east, north, and west sides in order and return to the southern start lane. The counts below are ordered checkpoints reached. They do not measure distance around the perimeter.
+
+| Easy enclosure | Medium enclosure with ramps |
+| --- | --- |
+| **4/4 in 49.8 s.** East at 12.0 s, north at 20.0 s, west at 37.0 s, then back to the start lane. | **2/4.** Reached north at 20.0 s. West and return were outstanding at 60 s. |
+| ![Completed circuit on the easy layout](media/performance/wall.gif) | ![Partial circuit on the medium layout](media/performance/wall-medium.gif) |
+| **Hard enclosure with bins** | **SportsBall field** |
+| **2/4.** Reached east at 23.4 s and north at 31.2 s. | **0/4.** The robot stayed on the red side through 60 s. |
+| ![Partial circuit through the hard enclosure](media/performance/wall-hard.gif) | ![Wall-follow attempt on the SportsBall field](media/performance/wall-field.gif) |
 
 ### Autonomous Goal Scoring
 
+Each red/blue pair used the same cross-field starting pose for both methods and a free cube preloaded in the bay. The low-goal check sampled the cube center every 2 ms for an outward crossing inside the opening above the sill. A high score required the cube to remain inside the bin at its resting height for one second. The assignment allows 60 s per goal.
+
 #### Naive approach
 
-Start with a cube in the bay, select the goal on the dashboard, and place the robot
-at that goal's calibrated starting position and heading. The robot follows a
-[timed sequence of wheel speeds](code/src/robot/src/states/autonomous_goal.h).
-Beacon-based goal selection is still pending.
+**Both low goals scored. Both high goals missed.** The firmware plays a calibrated sequence of wheel speeds and scoop commands. Both high runs reached platform height, but the cubes came to rest on the platform outside their bins. These trials observed each completed sequence through 24 s.
 
-For either low goal, the robot approaches at an angle to avoid pushing loose
-midfield cubes into the opening. It drives both wheels at 50 RPM for 18.58 s,
-then continues forward for 1.20 s while the scoop extends and lifts the cube
-over the sill. For the high goals, each route climbs the ramp, crosses the
-platform, and turns toward the bin before extending the scoop.
-
-| Webots replay | Red goal | Blue goal |
+| Goal | Red | Blue |
 | --- | --- | --- |
-| Low goal | ![Red low goal: cube crosses the sill at 19.10 s](media/videos/red-low-goal.gif) | ![Blue low goal: cube crosses the sill at 19.03 s](media/videos/blue-low-goal.gif) |
-| High goal | ![Red high goal: cube lands in the bin at 17.70 s](media/videos/red-high-goal.gif) | ![Blue high goal: cube lands in the bin at 15.83 s](media/videos/blue-high-goal.gif) |
+| Low | **19.12 s** ![Timed route scoring in red low](media/performance/naive-red-low.gif) | **19.07 s** ![Timed route scoring in blue low](media/performance/naive-blue-low.gif) |
+| High | **Miss** ![Timed red high shot missing the bin](media/performance/naive-red-high.gif) | **Miss** ![Timed blue high shot missing the bin](media/performance/naive-blue-high.gif) |
 
-The [Webots scoring check](code/sim/robot/tests/run_goal_trials.py) tracks the
-preloaded cube through the low opening or into the high bin. All four recorded
-runs scored from their calibrated starts. Red high missed in a separate replay
-with a slight change in starting heading. Physical-field verification is pending.
+**Timing sensitivity.** In a separate test build, extending the first red-high drive from 15.2 s to 17.5 s moved the cube's final X from +0.006 m to Ã¢Ë†â€™0.003 m. The bin center is at Ã¢Ë†â€™0.387 m. This trial gives no basis for adopting the longer drive. Earlier Webots recordings in the repository show successful high shots from calibrated starts. [Timing trial](media/performance/sensitivity-red-high.gif) Ã‚Â· [Earlier red high](media/videos/red-high-goal.gif) Ã‚Â· [Earlier blue high](media/videos/blue-high-goal.gif)
 
 #### A* approach
 
-The [A* goal routine](code/src/robot/src/states/autonomous_goal.cpp) starts in
-cube search. Once cube search reports a capture, the routine passes the selected
-goal's Vive coordinates to the navigator. Arrival triggers the scoring state.
-Cube capture and the final scoop action are still placeholders in this approach.
+**0/4 scored from the cross-field starts.** The routine checks for a cube, plans to a saved approach point, then aligns, drives, and extends the scoop. On both low runs the robot reached the approach point. Red lost the cube in midfield, while blue finished with the cube beside the opening. Red high stopped making progress near the foot of the ramp. Blue high reported `NoPathFound` at the start. A scoop timing adjustment alone cannot address those two high-goal outcomes.
+
+| Goal | Red | Blue |
+| --- | --- | --- |
+| Low | ![Red low A* approach, driven track, and lost cube](media/performance/astar-red-low.gif) | ![Blue low A* approach and cube beside the sill](media/performance/astar-blue-low.gif) |
+| High | ![Red high A* path and ramp approach](media/performance/astar-red-high.gif) | ![Blue high attempt reporting no path](media/performance/astar-blue-high.gif) |
 
 ### Autonomous Beacon Finding and Reading
 
-To be added.
+**Find Beacon** recorded 25 Hz at 4.2 s and returned to manual control at 5.2 s, within the 60 s allowance. The robot started facing away from the beacon. The replay shows its initial A* search leg.
+
+![Find Beacon search leg and receiver reading](media/performance/find.gif)
+
+**Turn to Beacon** was also tested directly from that pose. With Vive disabled, it rotated continuously until detection. With Vive enabled, it paused to sample heading between turns. Both returned to manual with a 25 Hz reading.
+
+| Continuous rotation Ã‚Â· 3.8 s | Vive-sampled rotation Ã‚Â· 4.6 s |
+| --- | --- |
+| ![Continuous beacon sweep](media/performance/turn-timed.gif) | ![Beacon turn with Vive sampling](media/performance/turn-vive.gif) |
 
 ### Autonomous Cube Finding and Scoring Three Times
 
-To be added.
+**Find Cube** started with an empty bay and a loose field cube. It reported `CAPTURED` at 5.2 s with a 23 mm bay reading. Cube 01 remained alongside the front of the robot for the rest of the run.
+
+![Standalone cube search and capture](media/performance/cube.gif)
+
+**Three-score test.** The robot started empty at the same pose and targeted blue low for 90 s. The harness reissued the goal command after each return to manual. It never moved or reloaded a cube. A* reached its scoring phase twice. The timed method replayed its fixed route from this empty-bay start. The score check tracked all 12 field cubes.
+
+| A* Ã‚Â· 0/3 | Naive Ã‚Â· 0/3 |
+| --- | --- |
+| ![A* find-and-score attempts across the 90-second window](media/performance/three-cubes.gif) | ![Repeated timed goal attempts with loose field cubes](media/performance/three-cubes-naive.gif) |
 
 ### Autonomous Beacon Reading and Active-Goal Scoring
 
-To be added.
+**Neither method scored within 60 s.** Both started with a cube at the red-low route's calibrated starting pose. The receiver registered both beacon frequencies during the trial, while the parent goal state continued to report `FINDING_BEACON`. Neither run reached the scoring sequence.
+
+| A* with automatic goal selection | Naive with automatic goal selection |
+| --- | --- |
+| ![Automatic goal request with A*](media/performance/active-astar.gif) | ![Automatic goal request with the timed method](media/performance/active-naive.gif) |
+
+### Reproducing the trials
+
+Run the recorder from the repository root with a Webots executable path. Its default cases exercise all seven states. The optional sensitivity case compiles a temporary scoring variant. The renderer uses Pillow. Traces, calculated naive legs, and score events are written under `code/sim/robot/firmware/build/performance/`.
+
+```text
+python code/sim/robot/tests/record_performance.py --webots "<path to Webots executable>"
+python code/sim/robot/tests/record_performance.py --webots "<path to Webots executable>" sensitivity-red-high
+python code/sim/robot/tests/render_performance.py
+```
+
+The existing Python simulator suite ran 112 tests and reported 55 assertion failures, including manual RPM limits, wall-follow commands, and navigation state expectations. All 13 desktop-controller tests passed. Physical course checkoffs remain open.
