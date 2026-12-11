@@ -27,6 +27,17 @@ constexpr float FIND_CUBE_TURN_RPM = 20.0f;
 constexpr uint16_t FIND_CUBE_MAX_FRONT_RANGE_MM = 400;
 constexpr uint16_t FIND_CUBE_MIN_HEIGHT_RANGE_DIFFERENCE_MM = 60;
 
+// Bay and cube dimensions used to plan the capture from the bottom sensor reading.
+constexpr double FIND_CUBE_BAY_LEFT_MM = 9.0;
+constexpr double FIND_CUBE_BAY_FORWARD_MM = 95.0;
+constexpr double FIND_CUBE_HALF_SIZE_MM = 25.4;
+
+// Turn slowly to face the cube, then drive forward until it reaches the bay.
+constexpr double FIND_CUBE_ALIGNMENT_TOLERANCE_DEGREES = 3.0;
+constexpr float FIND_CUBE_ALIGNMENT_RPM = 12.0f;
+constexpr float FIND_CUBE_APPROACH_RPM = 25.0f;
+constexpr uint32_t FIND_CUBE_APPROACH_TIMEOUT_MS = 10000;
+
 // Allow for range and pose error when checking whether the bottom ray hit a goal sill.
 constexpr float FIND_CUBE_LOW_GOAL_MARGIN_MM = 50.0f;
 

@@ -756,7 +756,115 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(self.get()['state']['current_state_idx'], 6)
         self.inputs['distance']['cube_bay'] = 40
         self.assertEqual(self.tick()['status'], 'CAPTURED')
-        self.assertEqual(self.get()['state']['current_state_idx'], 0)
+        self.assertEqual(self.get()['state']['current_state_idx'], 6)
+
+    def test_cube_search_aligns_then_drives_until_capture(self):
+        self.inputs['vive'] = vive_at(4500, 4500, 0)
+        self.inputs['distance'].update(front_bottom=180, front_top=400, cube_bay=100)
+        self.assertEqual(self.post(command(6))['status'], 'FOUND')
+        for time_ms in range(25, 70, 5):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, time_ms), (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 100), (12, -12))
+        # Keep the saved plan when the offset ray loses the cube during the turn.
+        self.inputs['distance']['front_bottom'] = None
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 200), (12, -12))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 500), (25, 25))
+        self.inputs['distance']['cube_bay'] = None
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 600), (0, 0))
+        self.inputs['distance']['cube_bay'] = 100
+        self.inputs['vive']['readings_synced'] = False
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 700), (0, 0))
+        self.inputs['vive']['readings_synced'] = True
+        self.inputs['stamina'] = 0
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 750), (0, 0))
+        self.inputs['stamina'] = 100
+        self.inputs['distance']['cube_bay'] = 40
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 800), (0, 0))
+        self.assertEqual(self.tick()['status'], 'CAPTURED')
+
+    def test_cube_search_turn_duration_depends_on_cube_range(self):
+        for cube_range, expected in [(100, (12, -12)), (400, (25, 25))]:
+            with self.subTest(cube_range=cube_range):
+                self.post(command(0))
+                self.inputs['vive'] = vive_at(4500, 4500, 0)
+                self.inputs['distance'].update(front_bottom=cube_range,
+                    front_top={'status': 'NoWallDetected'}, cube_bay=100)
+                self.post(command(6))
+                start = self.inputs['time_ms']
+                for sample in range(1, 10):
+                    self.assertEqual(requested_motor_at(self.firmware, self.inputs,
+                        start + sample * 5), (0, 0))
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs,
+                    start + 50), (12, -12))
+                # A nearby cube requires a larger correction than a distant cube.
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs,
+                    start + 350), expected)
+
+    def test_cube_search_turn_timer_pauses_with_stamina(self):
+        self.inputs['vive'] = vive_at(4500, 4500, 0)
+        self.inputs['distance'].update(front_bottom=180, front_top=400, cube_bay=100)
+        self.post(command(6))
+        for time_ms in range(25, 75, 5):
+            requested_motor_at(self.firmware, self.inputs, time_ms)
+        self.inputs['stamina'] = 0
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 170), (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1170), (0, 0))
+        self.inputs['stamina'] = 100
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1270), (12, -12))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1570), (25, 25))
+
+    def test_cube_search_stops_at_calculated_pickup_distance(self):
+        self.inputs['vive'] = vive_at(4500, 4500, 0)
+        self.inputs['distance'].update(front_bottom=180, front_top=400, cube_bay=100)
+        self.post(command(6))
+        for time_ms in range(25, 75, 5):
+            requested_motor_at(self.firmware, self.inputs, time_ms)
+        self.inputs['distance']['front_bottom'] = None
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 200), (12, -12))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 500), (25, 25))
+        # The turn and drive together take about 2.93 seconds from planning.
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 2900), (25, 25))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 3100), (0, 0))
+        self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
+
+    def test_cube_search_drive_timer_pauses_with_stamina(self):
+        self.inputs['vive'] = vive_at(4500, 4500, 0)
+        self.inputs['distance'].update(front_bottom=180, front_top=400, cube_bay=100)
+        self.post(command(6))
+        for time_ms in range(25, 75, 5):
+            requested_motor_at(self.firmware, self.inputs, time_ms)
+        self.inputs['distance']['front_bottom'] = None
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 500), (25, 25))
+        self.inputs['stamina'] = 0
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 600), (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1600), (0, 0))
+        self.inputs['stamina'] = 100
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 1700), (25, 25))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 4000), (25, 25))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 4300), (0, 0))
+        self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
+
+    def test_cube_search_restarts_on_confirmed_capture_loss(self):
+        for empty in [100, {'status': 'NoWallDetected'}]:
+            with self.subTest(empty=empty):
+                self.inputs['distance']['cube_bay'] = 40
+                self.assertEqual(self.post(command(6))['status'], 'CAPTURED')
+                self.inputs['distance']['cube_bay'] = None
+                self.assertEqual(self.tick()['status'], 'CAPTURED')
+                self.inputs['distance']['cube_bay'] = empty
+                self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
+                self.assertEqual(self.get()['state']['current_state_idx'], 6)
+
+    def test_cube_search_retries_when_approach_times_out(self):
+        self.inputs['vive'] = vive_at(4500, 4500, 179)
+        self.inputs['distance'].update(front_bottom=180, front_top=400, cube_bay=100)
+        self.assertEqual(self.post(command(6))['status'], 'FOUND')
+        for time_ms in range(25, 70, 5):
+            self.assertEqual(requested_motor_at(self.firmware, self.inputs, time_ms), (0, 0))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 100), (12, -12))
+        self.inputs['distance']['front_bottom'] = None
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, 10100), (0, 0))
+        self.assertEqual(self.tick()['status'], 'COLLECTING_LOCATION_SAMPLES')
 
     def test_cube_search_stops_mid_turn_for_a_bottom_only_detection(self):
         self.inputs['vive'] = vive_at(4500, 4500, 0)

@@ -268,7 +268,14 @@ motor command follows the original simulation-time watchdog on resume.
 All state selections are enabled. Wall following runs the latest shared C++
 state code, including side-distance correction and stopping on invalid sensors.
 Autonomous find-cube checks the bay first. If it is empty, the robot sweeps in place before
-driving to the middle and four corners. With A* selected, autonomous goal waits for capture and navigates
+driving to the middle and four corners. When it finds a cube, it stops to average ten Vive poses, then turns slowly to align
+the bay using that averaged heading and the bottom sensor's mounting offset. The angle error, wheel diameter, track width, and commanded RPM determine one
+timed alignment turn, as in goal scoring. Paused time does not count toward either move. Once aligned, it
+converts the pickup distance into a drive time using wheel diameter and RPM, stopping early if the
+bay sensor confirms capture. An empty bay at the end of the drive time restarts the search. Standalone find-cube stays active after capture and restarts
+its local sweep on a valid empty-bay reading. Invalid bay or pose readings stop the
+approach; an approach that takes 10 seconds without capture restarts the search.
+With A* selected, autonomous goal waits for capture and navigates
 to the selected approach, averages ten Vive poses, turns to face the opening,
 and drives forward while extending the arms. Run
 `python3 code/sim/robot/tests/run_goal_trials.py --method "a*"` from the repository

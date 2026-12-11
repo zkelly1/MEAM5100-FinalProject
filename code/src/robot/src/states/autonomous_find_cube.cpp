@@ -10,7 +10,9 @@
 static constexpr double BOTTOM_TOF_FORWARD_MM = 117.5;
 static constexpr double BOTTOM_TOF_RIGHT_MM = 64.37;
 static constexpr double LOW_GOAL_HALF_WIDTH_MM = 63.5;
-static constexpr double DEGREES_TO_RADIANS = 3.14159265358979323846 / 180.0;
+static constexpr double PI_VALUE = 3.14159265358979323846;
+static constexpr double DEGREES_TO_RADIANS = PI_VALUE / 180.0;
+static constexpr double MS_PER_MINUTE = 60000.0;
 
 const char *const CUBE_SEARCH_STATUS_STRS[CUBE_SEARCH_STATUS_COUNT] = {
     "SEARCHING",
@@ -31,8 +33,23 @@ static double previousHeading = NAN;
 static double sweptDegrees = 0;
 static uint32_t rotationStartMs = 0;
 
+// Save the averaged pose and planned turn and drive for this capture.
+static VivePoseSamples captureSamples{};
+static bool captureMoveReady = false;
+static uint32_t captureStartMs = 0;
+static uint32_t captureTurnMs = 0;
+static uint32_t captureElapsedMs = 0;
+static uint32_t captureLastMs = 0;
+static bool captureRunning = false;
+static float captureTurnRpm = 0;
+static uint32_t captureDriveMs = 0;
+
 void resetCubeSearch()
 {
+    captureRunning = false;
+    captureSamples = {};
+    captureMoveReady = false;
+    captureElapsedMs = 0;
     waypointIndex = -1;
     headingSamples = {};
     previousHeading = NAN;
@@ -234,11 +251,121 @@ CubeSearchStatus autonomous_find_cube(const WebReading &webInput,
             break;
         }
 
-        case CubeSearchStatus::FOUND:
-            // Hold here once we see the cube. The bay check above confirms capture.
+        case CubeSearchStatus::FOUND: {
+            // Once we've stopped, average our pose and plan the turn and drive.
+            if (!captureMoveReady) {
+                // Stay here until we have enough distinct Vive samples for an averaged pose.
+                const PositionReading average = collectAveragePoseSample(
+                    position, captureSamples, FIND_CUBE_N_SAMPLES_PER_POINT);
+                if (!average.allReadingsValid) {
+                    break;
+                }
+
+                // If we no longer see the cube, start searching again.
+                if (!seesCube(average, distance)) {
+                    resetCubeSearch();
+                    break;
+                }
+
+                const double heading = viveRobotFieldHeading(average.back.x, average.back.y,
+                                                             average.front.x, average.front.y);
+                if (!std::isfinite(heading)) {
+                    break;
+                }
+
+                // Estimate the cube's center from the front sensor reading.
+                const double forwardMm =
+                    BOTTOM_TOF_FORWARD_MM + distance.frontBottom.distanceMm + FIND_CUBE_HALF_SIZE_MM;
+                const double radiusMm = std::hypot(forwardMm, BOTTOM_TOF_RIGHT_MM);
+
+                // Account for the sensor and bay offsets when aiming at the cube.
+                const double sensorAngle = std::atan2(BOTTOM_TOF_RIGHT_MM, forwardMm);
+                const double bayAngle = std::asin(FIND_CUBE_BAY_LEFT_MM / radiusMm);
+                const double captureHeading = heading - (sensorAngle + bayAngle) / DEGREES_TO_RADIANS;
+                const double headingError = std::remainder(captureHeading - heading, 360.0);
+
+                // Once we're aligned, drive far enough to bring the cube into the bay.
+                const double alignedForwardMm = std::sqrt(
+                    radiusMm * radiusMm - FIND_CUBE_BAY_LEFT_MM * FIND_CUBE_BAY_LEFT_MM);
+                const double driveMm = std::max(0.0, alignedForwardMm - FIND_CUBE_BAY_FORWARD_MM);
+
+                // Use the wheel travel and RPM to time both moves, as in goal scoring.
+                const double turnRevs =
+                    std::fabs(headingError) / 360.0 * NAV_TRACK_WIDTH_MM / NAV_WHEEL_DIAMETER_MM;
+
+                captureTurnRpm = headingError > 0 ? FIND_CUBE_ALIGNMENT_RPM : -FIND_CUBE_ALIGNMENT_RPM;
+                captureTurnMs = std::lround(turnRevs * MS_PER_MINUTE / FIND_CUBE_ALIGNMENT_RPM);
+                captureDriveMs = std::lround(
+                    driveMm * MS_PER_MINUTE / (PI_VALUE * NAV_WHEEL_DIAMETER_MM * FIND_CUBE_APPROACH_RPM));
+
+                // Skip the turn if we're already facing the cube.
+                if (std::fabs(headingError) <= FIND_CUBE_ALIGNMENT_TOLERANCE_DEGREES) {
+                    captureTurnMs = 0;
+                }
+
+                // Save the plan and start timing the capture.
+                captureStartMs = millis();
+                captureElapsedMs = 0;
+                captureLastMs = millis();
+                captureRunning = false;
+                captureMoveReady = true;
+            }
+
+            // If we haven't captured the cube in time, stop and search again.
+            if (millis() - captureStartMs >= FIND_CUBE_APPROACH_TIMEOUT_MS) {
+                resetCubeSearch();
+                break;
+            }
+
+            // Only count time spent moving. If we pause for a missing reading
+            // or stamina, we'll finish the remaining move when we resume.
+            const uint32_t nowMs = millis();
+            if (captureRunning) {
+                captureElapsedMs += nowMs - captureLastMs;
+            }
+            captureLastMs = nowMs;
+            captureRunning = false;
+
+            // Stay stopped until the bay, Vive, and stamina readings are usable.
+            if (!distance.cubeBay.valid || !position.readingsSynced ||
+                !position.allReadingsValid ||
+                (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0))) {
+                break;
+            }
+
+            // Both moves use the same timer, just as they do when scoring a goal.
+            const uint32_t captureEndMs = captureTurnMs + captureDriveMs;
+
+            if (captureElapsedMs < captureTurnMs) {
+                // First, turn in place to line the bay up with the cube.
+                motorInput.leftRpm = -captureTurnRpm;
+                motorInput.rightRpm = captureTurnRpm;
+                captureRunning = true;
+
+            } else if (captureElapsedMs < captureEndMs) {
+                // Once the turn is done, drive straight toward the cube.
+                motorInput.leftRpm = FIND_CUBE_APPROACH_RPM;
+                motorInput.rightRpm = FIND_CUBE_APPROACH_RPM;
+                captureRunning = true;
+
+            } else {
+                // We've finished the drive and the bay is still empty.
+                // Stop here and start searching again.
+                resetCubeSearch();
+            }
             break;
+        }
 
         case CubeSearchStatus::CAPTURED:
+            // Only restart when a valid reading says the cube has left the bay.
+            // Start with a sweep here before revisiting the waypoints.
+            if (distance.cubeBay.valid &&
+                (distance.cubeBay.status != TimeOfFlightStatus::WALL_DETECTED ||
+                 distance.cubeBay.distanceMm > FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM)) {
+                resetCubeSearch();
+            }
+            break;
+
         case CubeSearchStatus::NO_CUBE_FOUND:
             break;
     }
@@ -252,7 +379,7 @@ CubeSearchStatus autonomous_find_cube(const WebReading &webInput,
 
     // Save the result before resetting the waypoint and sweep for the next search.
     const CubeSearchStatus status = cubeSearchStatus;
-    if (status == CubeSearchStatus::CAPTURED || status == CubeSearchStatus::NO_CUBE_FOUND) {
+    if (status == CubeSearchStatus::NO_CUBE_FOUND) {
         resetCubeSearch();
 
         // A parent handles the result itself. A standalone search returns control to the driver.
