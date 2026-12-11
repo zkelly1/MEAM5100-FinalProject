@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stdint.h>
+#include <cstdint>
 #include <math.h>
 #include "../../data/mapInfo.h"
 
@@ -60,6 +60,25 @@ struct PositionReading {
     // Time of the latest combined read attempt, including invalid readings.
     uint32_t lastUpdateMs = 0;
 };
+
+// Each state keeps its own samples while the robot is stopped at a point.
+struct VivePoseSamples {
+    // For each new front/back pair, add its four coordinates to the sums below
+    // and increment nValidSamples once. Dividing each sum by that same count
+    // gives us the average x and y for each receiver at this point.
+    uint32_t nValidSamples = 0;
+    uint64_t frontX = 0, frontY = 0;
+    uint64_t backX = 0, backY = 0;
+
+    // Keep the last sweep times across batches so polling the same pair twice
+    // only counts it once. Zero is a valid timestamp on the first poll.
+    uint32_t lastFrontUpdateMs = 0, lastBackUpdateMs = 0;
+    bool haveTimestamps = false;
+};
+
+// Returns a valid pose when a batch is complete, then starts a new batch.
+PositionReading collectAveragePoseSample(const PositionReading &position, VivePoseSamples &samples,
+                                        uint32_t nSamplesToCollect);
 
 // Function declarations
 void setupVive();

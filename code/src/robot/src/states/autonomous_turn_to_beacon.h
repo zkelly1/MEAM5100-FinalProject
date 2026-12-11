@@ -7,7 +7,7 @@
 constexpr std::pair<float, float> BEACON_DETECTION_TURN_SPEED{-20.0f, 20.0f};
 
 // Number of stationary Vive position samples used to establish the sweep heading.
-constexpr unsigned AUTONOMOUS_TURN_TO_BEACON_N_SAMPLES_PER_POINT = 10;
+constexpr uint32_t AUTONOMOUS_TURN_TO_BEACON_N_SAMPLES_PER_POINT = 10;
 
 // Elapsed time in the rotating state before taking the next heading measurement.
 constexpr uint32_t AUTONOMOUS_TURN_TO_BEACON_ROTATION_TIME_MS = 500;

@@ -3,8 +3,6 @@
 #include "../sensors/web_and_wifi/webserver.h"
 #include <cmath>
 
-static const float RADIANS_TO_DEGREES = 180.0f / 3.14159265358979323846f;
-
 const char *const BEACON_DETECTION_STATUS_STRS[BEACON_DETECTION_STATUS_COUNT] = {
     "CollectingLocationSamples",
     "BeaconFound",
@@ -19,63 +17,13 @@ static bool useViveData = false;
 static uint32_t rotationStartMs = 0;
 
 // Keep track of the distinct Vive samples collected while the motors are stopped.
-static unsigned nValidSamples = 0;
-static uint32_t lastFrontUpdateMs = 0;
-static uint32_t lastBackUpdateMs = 0;
-static float sumHeadingX = 0.0f;
-static float sumHeadingY = 0.0f;
-
-static void resetHeadingSamples()
-{
-    nValidSamples = 0;
-    sumHeadingX = 0.0f;
-    sumHeadingY = 0.0f;
-}
-
-static void collectHeadingSample(const PositionReading &position)
-{
-    // On entry we can take the first pair immediately. After a sample or a turn,
-    // wait until at least one receiver has a new sweep.
-    if ((nValidSamples > 0 || previousHeading != UNDEFINED) &&
-        lastFrontUpdateMs == position.front.lastUpdateMs &&
-        lastBackUpdateMs == position.back.lastUpdateMs) {
-        return;
-    }
-
-    // Let's save the sweep times so we only count this pair once.
-    lastFrontUpdateMs = position.front.lastUpdateMs;
-    lastBackUpdateMs = position.back.lastUpdateMs;
-
-    // Add the direction from the back sensor to the front sensor for this sample.
-    sumHeadingX += static_cast<float>(position.front.x) - position.back.x;
-    sumHeadingY += static_cast<float>(position.front.y) - position.back.y;
-    ++nValidSamples;
-
-    // Keep the motors stopped until we have all the samples for this point.
-    if (nValidSamples < AUTONOMOUS_TURN_TO_BEACON_N_SAMPLES_PER_POINT) {
-        return;
-    }
-
-    // If the front and back positions average to the same point, try again.
-    if (sumHeadingX == 0.0f && sumHeadingY == 0.0f) {
-        resetHeadingSamples();
-        return;
-    }
-
-    // Averaging the receiver positions first gives us a heading even when
-    // the individual readings fall on opposite sides of -180 and 180 degrees.
-    const float heading = std::atan2(sumHeadingY, sumHeadingX) * RADIANS_TO_DEGREES;
-    if (previousHeading != UNDEFINED) {
-        sweptDegrees += std::remainder(heading - previousHeading, 360.0f);
-    }
-    previousHeading = heading;
-}
+static VivePoseSamples headingSamples{};
 
 static BeaconDetectionStatus detectionStatus = BeaconDetectionStatus::COLLECTING_LOCATION_SAMPLES;
 
 void resetBeaconSweep()
 {
-    resetHeadingSamples();
+    headingSamples = {};
     previousHeading = UNDEFINED;
     sweptDegrees = 0.0f;
     useViveData = false;
@@ -122,15 +70,19 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
 
             // If we're using the Vive, stay at this point while we collect the samples.
             if (useViveData) {
-                // Skip this poll and keep the samples we already have at this point.
-                if (!position.readingsSynced || !position.allReadingsValid || !std::isfinite(position.heading)) {
+                const PositionReading average = collectAveragePoseSample(
+                    position, headingSamples, AUTONOMOUS_TURN_TO_BEACON_N_SAMPLES_PER_POINT);
+
+                // allReadingsValid only becomes true once nValidSamples reaches the requested
+                // count and the averaged receiver positions give us a heading.
+                if (!average.allReadingsValid) {
                     break;
                 }
 
-                collectHeadingSample(position);
-                if (nValidSamples < AUTONOMOUS_TURN_TO_BEACON_N_SAMPLES_PER_POINT) {
-                    break;
+                if (previousHeading != UNDEFINED) {
+                    sweptDegrees += std::remainder(average.heading - previousHeading, 360.0f);
                 }
+                previousHeading = average.heading;
 
                 // If we've swept a full circle and still haven't found the beacon, we're done.
                 if (std::fabs(sweptDegrees) >= 360.0f) {
@@ -154,11 +106,12 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
 
             // Stop here and measure the new heading on the next loop.
             if (useViveData && millis() - rotationStartMs >= AUTONOMOUS_TURN_TO_BEACON_ROTATION_TIME_MS) {
-                resetHeadingSamples();
+                headingSamples = {};
 
                 // The current pair was read while turning. Wait for a new pair.
-                lastFrontUpdateMs = position.front.lastUpdateMs;
-                lastBackUpdateMs = position.back.lastUpdateMs;
+                headingSamples.lastFrontUpdateMs = position.front.lastUpdateMs;
+                headingSamples.lastBackUpdateMs = position.back.lastUpdateMs;
+                headingSamples.haveTimestamps = true;
                 detectionStatus = BeaconDetectionStatus::COLLECTING_LOCATION_SAMPLES;
                 break;
             }

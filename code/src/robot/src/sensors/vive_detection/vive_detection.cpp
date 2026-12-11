@@ -1,11 +1,64 @@
 #include <Arduino.h>
 #include <algorithm>
+#include <cmath>
 #include "../../../robot.h"
 #include "vive_detection.h"
 #include "../../data/vive_calibration.h"
 #include "vive510.h"
 
-constexpr float RADIANS_TO_DEGREES = 180.0f / 3.14159265358979323846f;
+constexpr double RADIANS_TO_DEGREES = 180.0 / 3.14159265358979323846;
+
+PositionReading collectAveragePoseSample(const PositionReading &position, VivePoseSamples &samples,
+                                        uint32_t nSamplesToCollect)
+{
+    PositionReading average{};
+
+    // If we missed a reading, just return an invalid Position Reading to let the caller
+    // know we haven't reached the target yet
+    if (nSamplesToCollect == 0 || !position.readingsSynced || !position.allReadingsValid ||
+        !std::isfinite(position.heading)) {
+        return average;
+    }
+
+    // Wait for at least one receiver to update before we count another pair.
+    if (samples.haveTimestamps && position.front.lastUpdateMs == samples.lastFrontUpdateMs &&
+        position.back.lastUpdateMs == samples.lastBackUpdateMs) {
+        return average;
+    }
+
+    samples.frontX += position.front.x;
+    samples.frontY += position.front.y;
+    samples.backX += position.back.x;
+    samples.backY += position.back.y;
+    ++samples.nValidSamples;
+
+    if (samples.nValidSamples >= nSamplesToCollect) {
+        // The direction from the back sum to the front sum is the same as the
+        // direction between their averages. Use it before rounding the coordinates.
+        const int64_t dx = static_cast<int64_t>(samples.frontX) - static_cast<int64_t>(samples.backX);
+        const int64_t dy = static_cast<int64_t>(samples.frontY) - static_cast<int64_t>(samples.backY);
+        if (dx != 0 || dy != 0) {
+            average = position;
+            const uint32_t count = samples.nValidSamples;
+            average.front.x = (samples.frontX + count / 2) / count;
+            average.front.y = (samples.frontY + count / 2) / count;
+            average.back.x = (samples.backX + count / 2) / count;
+            average.back.y = (samples.backY + count / 2) / count;
+            average.heading = std::atan2(dy, dx) * RADIANS_TO_DEGREES;
+        }
+
+        // Start a fresh batch even if the two averages landed on the same point.
+        samples = {};
+    }
+
+    samples.lastFrontUpdateMs = position.front.lastUpdateMs;
+    samples.lastBackUpdateMs = position.back.lastUpdateMs;
+    samples.haveTimestamps = true;
+    return average;
+}
+
+// The simulator supplies its own setupVive() and readPosition().
+#if !defined(TEAM12_SIMULATION) || !TEAM12_SIMULATION
 
 // We use 2 vive sensors, one at the front and one at the back of our robot
 static Vive510 viveFront(VIVE_FRONT_PIN);
@@ -100,7 +153,7 @@ static float calculate_heading(const ViveReading &front, const ViveReading &back
     }
     
     // atan2f returns radians, convert to degrees for the returned heading.
-    return atan2f(dy, dx) * RADIANS_TO_DEGREES;
+    return atan2f(dy, dx) * static_cast<float>(RADIANS_TO_DEGREES);
 }
 
 static bool viveReadingExpired(const ViveReading &reading, uint32_t nowMs)
@@ -222,3 +275,4 @@ PositionReading readPosition()
 
     return readingFiltered;
 }
+#endif

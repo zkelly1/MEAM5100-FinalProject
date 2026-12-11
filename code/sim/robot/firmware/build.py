@@ -24,6 +24,7 @@ def build():
     sources = [ROOT/'runtime.cpp', ROBOT/'robot.cpp', ROBOT/'robot.ino',
                *sorted((ROBOT/'src/states').glob('*.cpp')),
                *[ROBOT/f'src/sensors/{name}/{name}.cpp' for name in ('motor', 'arms')],
+               ROBOT/'src/sensors/vive_detection/vive_detection.cpp',
                ROBOT/'src/sensors/web_and_wifi/webserver.cpp']
     configured = os.environ.get('CXX')
     if configured:

@@ -9,19 +9,24 @@ const char *const BEACON_SEARCH_STATUS_STRS[BEACON_SEARCH_STATUS_COUNT] = {
     "Sweeping",
     "BeaconFound",
     "NoPathFound",
-    "NoBeaconFound"
+    "NoBeaconFound",
+    "CollectingLocationSamples"
 };
 
 // We start at -1 here because we will always check
 // the current position we are at first before
 // going through the waypoints.
 static int currentWaypointIdx = -1;
-static BeaconSearchStatus detectionStatus = BeaconSearchStatus::NAVIGATING;
+static VivePoseSamples startingSamples{};
+static PositionReading searchStartingPosition{};
+static BeaconSearchStatus detectionStatus = BeaconSearchStatus::COLLECTING_LOCATION_SAMPLES;
 
 void resetBeaconSearch()
 {
     currentWaypointIdx = -1;
-    detectionStatus = BeaconSearchStatus::NAVIGATING;
+    startingSamples = {};
+    searchStartingPosition = {};
+    detectionStatus = BeaconSearchStatus::COLLECTING_LOCATION_SAMPLES;
     resetBeaconSweep();
     resetNav();
 }
@@ -37,6 +42,24 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
 {
    
     switch (detectionStatus) {
+        case BeaconSearchStatus::COLLECTING_LOCATION_SAMPLES: {
+            // Hold still while we measure where to start this search.
+            MotorInput motorInput{};
+            motorInput.valid = true;
+            updateMotorRPM(motorInput);
+
+            searchStartingPosition = collectAveragePoseSample(
+                position, startingSamples, AUTONOMOUS_FIND_BEACON_N_SAMPLES_PER_POINT);
+
+            // allReadingsValid only becomes true once nValidSamples reaches the requested
+            // count and the averaged receiver positions give us a heading.
+            if (searchStartingPosition.allReadingsValid) {
+                detectionStatus = BeaconSearchStatus::NAVIGATING;
+            }
+            break;
+        }
+
+
         // If we are navigating to a waypoint before doing a 360 degree sweep at that point 
         // (we "navigate" to the current starting position too as a hack)
         case BeaconSearchStatus::NAVIGATING: {
@@ -49,7 +72,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             // want to navigate to to search for the beacon. The first waypoint
             // will always be where we currently are now
             const std::pair<int, int> nextNavPoint = currentWaypointIdx == -1
-                ? std::pair<int, int>{position.front.x, position.front.y}
+                ? std::pair<int, int>{searchStartingPosition.front.x, searchStartingPosition.front.y}
                 : AUTONOMOUS_FIND_BEACON_WAYPOINTS[currentWaypointIdx];
 
             // Build a local WebReading so Navigate receives the search waypoint in
@@ -115,6 +138,7 @@ BeaconSearchStatus autonomous_find_beacon(const WebReading &webInput,
             break; 
         }
 
+        case BeaconSearchStatus::NO_BEACON_FOUND:
         case BeaconSearchStatus::NO_PATH_FOUND: {
             break; 
         }
