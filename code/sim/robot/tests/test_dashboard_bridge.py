@@ -87,8 +87,7 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(motor_after(18600), (50, 50))
         self.assertEqual(self.firmware.step(self.inputs)['servo_degrees']['scoop'], 165)
         self.assertEqual(motor_after(19780), (0, 0))
-        self.assertEqual(motor_after(20000, cmd), (0, 0))
-        self.assertEqual(self.get()['state']['status'], 'LINED_UP')
+        self.assertEqual(self.get()['state']['current_state_idx'], 0)
 
         cmd['state']['args']['goal'] = 'blue high'
         self.assertEqual(motor_after(21000, cmd), (50, 50))
@@ -97,20 +96,62 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(motor_after(25500, cmd), (0, 0))
         cmd['state']['args']['goal'] = 'unknown goal'
         self.assertEqual(motor_after(26000, cmd), (0, 0))
-        self.assertEqual(self.get()['state']['status'], 'NO_ROUTE_TO_GOAL')
+        self.assertEqual(self.get()['state']['status'], 'FINDING_CUBE')
+
+    def test_a_star_scores_from_all_four_approaches(self):
+        # Start on the approach point facing 30 degrees left of the opening.
+        for name, x, y, heading in [('red low', 1591, 4427, 175.35),
+                                    ('blue low', 7409, 4573, -4.65),
+                                    ('red high', 3759, 6613, -90),
+                                    ('blue high', 5241, 6613, -90)]:
+            with self.subTest(goal=name):
+                self.inputs['vive'] = vive_at(x, y, heading + 30)
+                cmd = command(3, goal=name)
+                cmd['state']['args']['method'] = 'a*'
+                self.post(cmd)
+                for _ in range(80):
+                    if self.tick()['status'] == 'SCORING':
+                        break
+                else:
+                    self.fail('A* never reached the approach point')
+                # Reject unsynchronized poses, then collect ten stationary samples.
+                self.inputs['vive']['readings_synced'] = False
+                self.assertEqual(self.get()['navigator']['goalPosXY'], [x, y])
+                for _ in range(12):
+                    self.assertEqual(self.tick()['status'], 'SCORING')
+                self.inputs['vive']['readings_synced'] = True
+                for _ in range(9):
+                    wheels = requested_motor_at(self.firmware, self.inputs, self.inputs['time_ms'] + 50)
+                    self.assertEqual(wheels, (0, 0))
+                now = self.inputs['time_ms'] + 50
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs, now), (12, -12))
+
+                # The timed turn and approach can complete even when tracking drops out.
+                self.inputs['vive']['readings_synced'] = False
+                self.inputs['stamina'] = 0
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 500), (0, 0))
+                now += 2500
+                self.inputs['stamina'] = 100
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 500), (12, -12))
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 1050), (50, 50))
+                self.inputs['time_ms'] = now + 2250
+                self.tick(ticks=2)
+                self.assertEqual(self.tick()['servo_degrees'], {'scoop': 165, 'swing': 180})
+                self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 4000), (0, 0))
+                self.assertEqual(self.get()['state']['current_state_idx'], 0)
 
     def test_blue_high_goal_reports_the_current_motor_command(self):
         cmd = command(3, goal='blue high')
         cmd['state']['args']['method'] = 'naive'
         for ms, status, wheels in (
-            (0, 'ENTERING_RAMP', (50, 50)),
-            (4000, 'CLIMBING_RAMP', (35, 50)),
-            (4650, 'CLIMBING_RAMP', (50, 50)),
-            (8750, 'CROSSING_PLATFORM', (50, 10)),
-            (10050, 'CROSSING_PLATFORM', (50, 50)),
-            (13210, 'ALIGNING_WITH_GOAL', (40, 10)),
-            (15180, 'FINAL_APPROACH', (35, 35)),
-            (15430, 'LINED_UP', (0, 0)),
+            (0, 'NAVIGATING_TO_GOAL', (50, 50)),
+            (4000, 'NAVIGATING_TO_GOAL', (35, 50)),
+            (4650, 'NAVIGATING_TO_GOAL', (50, 50)),
+            (8750, 'NAVIGATING_TO_GOAL', (50, 10)),
+            (10050, 'NAVIGATING_TO_GOAL', (50, 50)),
+            (13210, 'NAVIGATING_TO_GOAL', (40, 10)),
+            (15180, 'NAVIGATING_TO_GOAL', (35, 35)),
+            (15430, 'SCORED', (0, 0)),
         ):
             with self.subTest(ms=ms):
                 actual = requested_motor_at(self.firmware, self.inputs, ms, cmd if ms == 0 else None)
@@ -118,8 +159,11 @@ class FirmwareTests(unittest.TestCase):
                 # The arm driver publishes the last servo command every 20 ms.
                 self.inputs['time_ms'] += 20
                 result = self.firmware.step(self.inputs)
-                self.assertEqual(result['status'], status)
-                self.assertEqual(result['servo_degrees']['scoop'], 165 if status == 'LINED_UP' else 0)
+                if status == 'SCORED':
+                    self.assertEqual(self.get()['state']['current_state_idx'], 0)
+                else:
+                    self.assertEqual(result['status'], status)
+                self.assertEqual(result['servo_degrees']['scoop'], 165 if status == 'SCORED' else 0)
 
     def test_four_distances_are_independent_and_lower_and_rear_sensors_do_not_steer(self):
         self.inputs['distance'] = {'front_top': 900, 'front_bottom': 25,
@@ -286,6 +330,55 @@ class FirmwareTests(unittest.TestCase):
                 data = self.get()
                 self.assertEqual(data['state']['status'], 'FOLLOWING')
                 self.assertEqual(data['motor']['leftRequestedRPM'], 60)
+
+    def test_auto_goal_finds_beacon_and_chooses_nearest_matching_goal(self):
+        for frequency, start, approach in [
+            (25, (2050, 4500), [1591, 4427]),
+            (25, (3500, 6850), [3759, 6613]),
+            (662, (6950, 4500), [7409, 4573]),
+            (662, (5500, 6850), [5241, 6613]),
+        ]:
+            with self.subTest(frequency=frequency, start=start):
+                self.post(command(0))
+                self.inputs['beacon'] = None
+                self.inputs['vive'] = vive_at(*start, 0)
+                waypoint = self.inputs['vive']['front']
+                cmd = command(3, goal='auto')
+                cmd['state']['args']['method'] = 'a*'
+                for _ in range(10):
+                    self.assertEqual(self.post(cmd)['status'], 'FINDING_BEACON')
+
+                # Move the axle to the first search waypoint, then let the sweep see the beacon.
+                self.inputs['vive'] = vive_at(*waypoint, 0)
+                self.tick(ticks=60)
+                self.inputs['beacon'] = {f'clamped_{frequency}hz': frequency}
+                self.assertEqual(self.tick()['status'], 'FINDING_CUBE')
+                self.inputs['beacon'] = None
+                for _ in range(3):
+                    self.assertEqual(self.post(cmd)['status'], 'NAVIGATING_TO_GOAL')
+                self.assertEqual(self.get()['navigator']['goalPosXY'], approach)
+
+    def test_auto_goal_keeps_beacon_color_until_vive_returns_for_naive_route(self):
+        cmd = command(3, goal='auto')
+        cmd['state']['args']['method'] = 'naive'
+        self.inputs['vive'] = vive_at(5500, 6850, 0)
+        waypoint = self.inputs['vive']['front']
+        self.post(cmd)
+        self.tick(ticks=9)
+        self.inputs['vive'] = vive_at(*waypoint, 0)
+        self.tick(ticks=60)
+
+        self.inputs['vive']['front'] = None
+        self.inputs['beacon'] = {'clamped_662hz': 662}
+        self.assertEqual(self.tick()['status'], 'FINDING_BEACON')
+        self.inputs['beacon'] = None
+        self.inputs['vive'] = vive_at(*waypoint, 0)
+        self.assertEqual(self.tick()['status'], 'FINDING_CUBE')
+
+        # Blue high is the timed route that changes to 35/50 RPM after four seconds.
+        now = self.inputs['time_ms'] + 50
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, now, cmd), (50, 50))
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, now + 4000, cmd), (35, 50))
 
     def test_find_beacon_uses_average_front_position_as_first_waypoint(self):
         def step(ms, cmd=None):
@@ -631,20 +724,10 @@ class FirmwareTests(unittest.TestCase):
                 self.post(command(state, goal=[2250,2650]))
                 self.assertEqual(self.tick()['servo_degrees'], {'swing': 0, 'scoop': 0})
 
-    def test_direct_stuck_recovery_finishes_and_restarts_on_reentry(self):
-        initial = command(0)
-        initial["arms"]["scoop"] = {"angleDegrees": 120}
-        self.post(initial)
-        for start in (100, 4000):
-            self.assertEqual(requested_motor_at(self.firmware, self.inputs, start, command(7)), (-20, -10))
-            self.assertEqual(self.get()['state']['status'], 'RECOVERING')
-            self.assertEqual(self.tick()['servo_degrees']['scoop'], 120)
-            self.assertEqual(requested_motor_at(self.firmware, self.inputs, start + 3000), (0, 0))
-            state = self.get()['state']
-            self.assertEqual(state['current_state_idx'], 0)
-            self.assertEqual(state['previous_state_idx'], 7)
-            self.assertEqual(state['status'], 'RECEIVING_CONTROL')
-            self.assertEqual(self.tick()['servo_degrees']['scoop'], 120)
+    def test_removed_state_is_rejected(self):
+        response = self.tick('POST', command(7))
+        self.assertEqual(response['http_status'], 400)
+        self.assertEqual(self.get()['state']['current_state_idx'], 0)
 
     def test_find_cube_placeholder_stops_and_reports_searching(self):
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, 100,

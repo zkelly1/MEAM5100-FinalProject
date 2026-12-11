@@ -3,7 +3,6 @@
 #include "src/sensors/web_and_wifi/webserver.h"
 
 #include "src/states/manual_control.h"
-#include "src/states/stuck.h"
 #include "src/states/autonomous_navigate.h"
 #include "src/states/autonomous_wall_follow.h"
 #include "src/states/autonomous_goal.h"
@@ -81,7 +80,7 @@ void manuallyChangeState(const WebReading &webInput)
             break;
         }
 
-        // Start wall following with a fresh status and stuck tracking.
+        // Start wall following with a fresh status.
         case RobotState::AUTONOMOUS_WALL_FOLLOW: {
             // Reset also sends the full retract commands before driving.
             updateArms(tuckedArmsInput);
@@ -101,10 +100,6 @@ void manuallyChangeState(const WebReading &webInput)
             break;
         }
 
-        case RobotState::STUCK:
-            resetStuck();
-            break;
-        
         default: {
             break;
         }
@@ -208,12 +203,6 @@ void loop()
         case RobotState::AUTONOMOUS_FIND_CUBE: {
             const CubeSearchStatus status = autonomous_find_cube(webInput, position, stamina, beacon, motor, arms, distance);
             robotStatus = CUBE_SEARCH_STATUS_STRS[static_cast<uint8_t>(status)];
-            break;
-        }
-
-        case RobotState::STUCK: {
-            const StuckStatus status = stuck(webInput, position, stamina, beacon, motor, arms, distance);
-            robotStatus = STUCK_STATUS_STRS[static_cast<uint8_t>(status)];
             break;
         }
 

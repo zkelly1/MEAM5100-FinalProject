@@ -38,12 +38,11 @@ constexpr std::pair<float, float> WALL_FOLLOWING_STOP_SPEED{0.00f, 0.00f};
 enum class WallFollowStatus : uint8_t {
     FOLLOWING,
     FINDING_WALL,
-    PATH_BLOCKED,
-    STUCK
+    PATH_BLOCKED
 };
 
 // Keep these names in the same order as WallFollowStatus.
-constexpr uint8_t WALL_FOLLOW_STATUS_COUNT = 4;
+constexpr uint8_t WALL_FOLLOW_STATUS_COUNT = 3;
 extern const char *const WALL_FOLLOW_STATUS_STRS[WALL_FOLLOW_STATUS_COUNT];
 
 struct WebReading;

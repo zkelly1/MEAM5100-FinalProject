@@ -27,6 +27,12 @@ CubeSearchStatus autonomous_find_cube(const WebReading &webInput,
     MotorInput motorInput{};
     motorInput.valid = true;
 
+    // Autonomous goal starts with the cube already in the bay.
+    if (calledAsSubstate) {
+        updateMotorRPM(motorInput);
+        return CubeSearchStatus::FOUND;
+    }
+
     switch (cubeSearchStatus) {
         case CubeSearchStatus::SEARCHING: {
             // TODO: Search for a cube.

@@ -271,8 +271,12 @@ motor command follows the original simulation-time watchdog on resume.
 
 All state selections are enabled. Wall following runs the latest shared C++
 state code, including side-distance correction and stopping on invalid sensors.
-Goal control remains a placeholder. Navigation plans and follows a path through
-the padded obstacle grid. Restart the controller after source edits to rebuild
+Autonomous goal assumes a cube is already in the bay. With A* selected, it navigates
+to the selected approach, averages ten Vive poses, turns to face the opening,
+and drives forward while extending the arms. Run
+`python3 code/sim/robot/tests/run_goal_trials.py --method "a*"` from the repository
+root to check all four goals in Webots. These trials start one navigation leg from
+the approach, with the high-goal starts on the platform. Restart the controller after source edits to rebuild
 the firmware.
 
 Position is ideal GPS/attitude mapped into the dashboard's 1000â€“8000 coordinate
@@ -369,7 +373,13 @@ main world, then open `code/sim/world/worlds/wall_following_medium.wbt`. It uses
 robot, native firmware and contact parameters, with four uninterrupted walls and
 the full course's two ramps, 8.5-inch-high platform, and railings. Goals, obstacles,
 beacon, and loose cubes are omitted. This is an isolated controller test, not a substitute
-for the competition world. The robot drives at 30/30 RPM and steers at 21/30 or
+for the competition world.
+
+The following describes the historical wall-following trial firmware. The current
+firmware uses three wall-following statuses: `FINDING_WALL`, `FOLLOWING`, and
+`PATH_BLOCKED`.
+
+In the trial, the robot drives at 30/30 RPM and steers at 21/30 or
 30/21 RPM. Blocked-path recovery counter-rotates at -30/30 RPM, with a minimum
 800 ms turn and a 300 mm clear-path threshold. Any front obstacle within 200 mm
 enters `PATH_BLOCKED`, regardless of how close it is. Only insufficient Vive

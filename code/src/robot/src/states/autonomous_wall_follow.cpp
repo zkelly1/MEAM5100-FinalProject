@@ -1,20 +1,15 @@
 #include "autonomous_wall_follow.h"
-#include "stuck.h"
 #include "../../robot.h"
 #include "../sensors/web_and_wifi/webserver.h"
 
 const char *const WALL_FOLLOW_STATUS_STRS[WALL_FOLLOW_STATUS_COUNT] = {
     "FOLLOWING",
     "FINDING_WALL",
-    "PATH_BLOCKED",
-    "STUCK"
+    "PATH_BLOCKED"
 };
 
 // General info about the state operation 
 static WallFollowStatus wallFollowStatus = WallFollowStatus::FINDING_WALL;
-
-// Stuck detection compares the last commanded motion with the current pose.
-static MotorInput lastSentCommand{};
 
 void resetWallFollow() {
     // Retract both arms before we start driving along the wall.
@@ -25,8 +20,6 @@ void resetWallFollow() {
     updateArms(retractedArms);
 
     wallFollowStatus = WallFollowStatus::FINDING_WALL;
-    lastSentCommand = {};
-    resetStuck();
 }
 
 // Helper function to not repeat checking these with if statements
@@ -50,21 +43,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     motorInput.valid = true;
 
     const bool requiredSensorsValid = distance.frontBottom.valid && distance.right.valid;
-
-    // Temporarily disable automatic stuck detection; retain recovery below.
-    /*
-    if (wallFollowStatus != WallFollowStatus::STUCK) {
-        // If we lost the vive sensors, our measurements of if we are stuck are not
-        // we need to remeasure
-        if (!position.allReadingsValid || !requiredSensorsValid) {
-            resetStuck();
-        
-        // If we have all the sensors, we can check if we became stuck
-        } else if (checkBecameStuck(lastSentCommand, position, stamina, millis())) {
-            wallFollowStatus = WallFollowStatus::STUCK;
-        }
-    }
-    */
 
     switch (wallFollowStatus) {
         // If we are just following the wall, let's make sure
@@ -196,25 +174,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
             break;
         }
 
-        case WallFollowStatus::STUCK: {
-            // Recovery sends its own motor command while it is active.
-            const StuckStatus status = stuck(webInput, position, stamina, beacon, motor, arms, distance, true);
-            if (status != StuckStatus::FREED) {
-                return wallFollowStatus;
-            }
-            
-            // If we have become FREED, let's go back to wall following
-            resetWallFollow();
-            
-            // Wait for the wall sensors before driving forward again.
-            if (!requiredSensorsValid) {
-                break;
-            }
-            motorInput = {WALL_FOLLOWING_FINDING_WALL_SPEED.first,
-                          WALL_FOLLOWING_FINDING_WALL_SPEED.second, true};
-            break;
-        }
-
     }
 
     // TEMPORARY ToF-only test: retain the original Top Hat stop for restoration.
@@ -227,7 +186,6 @@ WallFollowStatus autonomous_wall_follow(const WebReading &webInput,
     */
 
     updateMotorRPM(motorInput);
-    lastSentCommand = motorInput;
 
     return wallFollowStatus;
 }

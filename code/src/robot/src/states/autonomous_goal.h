@@ -1,30 +1,44 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 
 enum class GoalStatus : uint8_t {
     FINDING_CUBE,
     NAVIGATING_TO_GOAL,
     SCORING,
     SCORED,
-    LINED_UP,
-    NO_ROUTE_TO_GOAL,
-    ENTERING_RAMP,
-    CLIMBING_RAMP,
-    CROSSING_PLATFORM,
-    ALIGNING_WITH_GOAL,
-    FINAL_APPROACH
+    FINDING_BEACON
 };
 
 // Keep these names in the same order as GoalStatus.
-constexpr uint8_t GOAL_STATUS_COUNT = 11;
+constexpr uint8_t GOAL_STATUS_COUNT = 5;
 extern const char *const GOAL_STATUS_STRS[GOAL_STATUS_COUNT];
+
+constexpr uint32_t AUTONOMOUS_GOAL_N_SAMPLES = 10;
+constexpr uint32_t AUTONOMOUS_GOAL_EXTEND_MS = 1200;
+constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 50.0f;
+
+// Axle targets in normalized map coordinates, then field heading in degrees.
+// The last distance is how far to drive from that point before lifting the scoop.
+struct GoalApproach {
+    const char *name;
+    std::pair<int, int> point;
+    double headingDegrees;
+    double driveMm;
+};
+
+constexpr GoalApproach GOAL_APPROACHES[] = {
+    {"red low",   {1591, 4427}, 175.35, 196},
+    {"blue low",  {7409, 4573},  -4.65, 196},
+    {"red high",  {3759, 6613}, -90, 110},
+    {"blue high", {5241, 6613}, -90, 110},
+};
 
 struct GoalMotorCommand {
     float leftRpm;
     float rightRpm;
     uint32_t durationMs;
-    GoalStatus status;
     bool extendScoop = false;
 };
 
@@ -41,39 +55,39 @@ struct TimedGoalRoute {
 constexpr TimedGoalRoute TIMED_GOAL_ROUTES[] = {
     // Red low starts at (+1.670, -0.280), facing 175.35 degrees.
     {"red low", {
-        {50, 50, 18580, GoalStatus::NAVIGATING_TO_GOAL},
+        {50, 50, 18580},
         // Keep pushing while the scoop lifts the cube over the sill.
-        {50, 50, 1200, GoalStatus::SCORING, true},
+        {50, 50, 1200, true},
     }},
 
     // Blue low starts at (-1.670, -0.240), facing 4.25 degrees.
     {"blue low", {
-        {50, 50, 18580, GoalStatus::NAVIGATING_TO_GOAL},
+        {50, 50, 18580},
         // Keep pushing while the scoop lifts the cube over the sill.
-        {50, 50, 1200, GoalStatus::SCORING, true},
+        {50, 50, 1200, true},
     }},
 
     // Red high starts at (+1.670, +0.510), facing 192 degrees.
     {"red high", {
         // One straight drive takes us up the ramp and across the platform.
-        {50, 50, 15200, GoalStatus::NAVIGATING_TO_GOAL},
-        {10, 40, 2100,  GoalStatus::ALIGNING_WITH_GOAL},
+        {50, 50, 15200},
+        {10, 40, 2100},
     }},
 
     // Blue high starts at (-1.670, +0.650), facing -12 degrees.
     {"blue high", {
         // Enter at an angle, then straighten out as we climb.
-        {50, 50, 4000, GoalStatus::ENTERING_RAMP},
-        {35, 50, 650,  GoalStatus::CLIMBING_RAMP},
-        {50, 50, 4100, GoalStatus::CLIMBING_RAMP},
+        {50, 50, 4000},
+        {35, 50, 650},
+        {50, 50, 4100},
 
         // Correct the turn at the crest before driving across the platform.
-        {50, 10, 1300, GoalStatus::CROSSING_PLATFORM},
-        {50, 50, 3160, GoalStatus::CROSSING_PLATFORM},
+        {50, 10, 1300},
+        {50, 50, 3160},
 
         // Turn toward the opening, then move straight up to it.
-        {40, 10, 1970, GoalStatus::ALIGNING_WITH_GOAL},
-        {35, 35, 250,  GoalStatus::FINAL_APPROACH},
+        {40, 10, 1970},
+        {35, 35, 250},
     }},
 };
 

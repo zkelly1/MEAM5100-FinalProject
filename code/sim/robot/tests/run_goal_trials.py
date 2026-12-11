@@ -25,7 +25,19 @@ def start_yaw(goal):
     return inward + math.radians(STARTS[goal][2])
 
 
-def controller(goal, output):
+def trial_pose(goal, method):
+    if method == 'naive':
+        x, y, _ = STARTS[goal]
+        return x, y, .001, start_yaw(goal)
+
+    # Start loaded on the playing surface, one short navigation leg from the approach.
+    side = -1 if goal.startswith('red') else 1
+    if goal.endswith('low'):
+        return side*1.40, side*.025, .001, math.radians(175.35 if side < 0 else -4.65)
+    return side*.38735, .59, .217, -math.pi/2
+
+
+def controller(goal, output, method="naive"):
     sys.path.insert(0, str(ROBOT / 'controllers/robot_io'))
     import robot_io
 
@@ -43,6 +55,7 @@ def controller(goal, output):
         floor = robot.getFromDef(goal.upper().replace(' ', '_') + '_GOAL_FLOOR')
         cx, cy, cz = floor.getPosition()
     entry = None
+    finished = False
 
     class GoalTrial:
         def take(self):
@@ -55,11 +68,11 @@ def controller(goal, output):
                 cube.getField('translation').setSFVec3f([
                     pose[i*4+3] + sum(pose[i*4+j]*value for j, value in enumerate(local))
                     for i in range(3)])
-                cube.getField('rotation').setSFRotation([0, 0, 1, start_yaw(goal)])
+                cube.getField('rotation').setSFRotation([0, 0, 1, trial_pose(goal, method)[3]])
                 cube.resetPhysics()
             if ms in (100, 1000):
                 cmd = {'state': {'requested_state_idx': 3 if ms == 1000 else 0,
-                                 'args': {'method': 'naive', 'goal': goal}},
+                                 'args': {'method': method, 'goal': goal}},
                        'motor': {'leftRPM': 0, 'rightRPM': 0},
                        'arms': {'swing': {'angleDegrees': 0}, 'scoop': {'angleDegrees': 0}},
                        'metadata': {'timestamp': ms}}
@@ -80,17 +93,23 @@ def controller(goal, output):
                 in_goal = end_x <= side*x < end_x + .01 and abs(y) < opening/2 and z > sill
             if in_goal and entry is None and ms > 1000:
                 entry = {'seconds_from_start': (ms-1000)/1000, 'cube_xyz_m': [x, y, z]}
-            if ms == 23000:
-                scored = entry is not None
+            if ms == (11000 if method == 'a*' else 23000):
+                scored = entry is not None and (finished or method == 'naive')
                 if high and scored:
                     scored = entry['seconds_from_start'] < 21.5
                 output.write_text(json.dumps({'goal': goal, 'scored': scored, 'entry': entry,
                                               'final_cube_xyz_m': [x, y, z]}))
                 robot.simulationQuit(0)
+            if method == 'a*' and ms > 1000 and ms % 100 == 0:
+                return {'method': 'GET', 'body': ''}
             return None
 
         def complete(self, request, result):
-            if result[0] != 202:
+            nonlocal finished
+            if request['method'] == 'GET':
+                state = json.loads(result[1])['state']
+                finished |= state['current_state_idx'] == 0 and state['previous_state_idx'] == 3
+            elif result[0] != 202:
                 raise RuntimeError(result)
 
     robot_io.Robot = lambda: robot
@@ -99,7 +118,7 @@ def controller(goal, output):
     robot_io.main()
 
 
-def run(webots, goal, project):
+def run(webots, goal, project, method="naive"):
     project = project / goal.replace(' ', '_')
     probe = project / 'controllers/goal_probe'
     probe.mkdir(parents=True)
@@ -108,14 +127,14 @@ def run(webots, goal, project):
     output = project / 'result.json'
     (probe / 'goal_probe.py').write_text(
         f'import sys\nsys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n'
-        f'from pathlib import Path\nfrom run_goal_trials import controller\ncontroller({goal!r}, Path({str(output)!r}))\n')
+        f'from pathlib import Path\nfrom run_goal_trials import controller\ncontroller({goal!r}, Path({str(output)!r}), {method!r})\n')
     world = (WORLD / 'worlds/full_game_map.wbt').read_text()
     world = world.replace('../../robot/protos/', str(ROBOT/'protos')+'/')
     world = world.replace('../textures/', str(WORLD/'textures')+'/')
     world = world.replace('controller "beacon_emitter"', 'controller "<none>"')
-    x, y, _ = STARTS[goal]
+    x, y, z, yaw = trial_pose(goal, method)
     world, count = re.subn(r'Team12Robot \{ translation [^}]+}', f'Team12Robot {{ controller "goal_probe" '
-                           f'translation {x} {y} .001 rotation 0 0 1 {start_yaw(goal)} }}', world)
+                           f'translation {x} {y} {z} rotation 0 0 1 {yaw} }}', world)
     if count != 1:
         raise ValueError('Expected one robot start in the full game world')
     dest = worlds / 'goal.wbt'
@@ -128,8 +147,10 @@ def run(webots, goal, project):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--webots', default='/Applications/Webots.app/Contents/MacOS/webots')
+    parser.add_argument('--method', choices=['naive', 'a*'], default='naive')
+    parser.add_argument('--goal', choices=STARTS, action='append')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='team12-goal-trials-') as tmp:
-        results = [run(args.webots, goal, Path(tmp)) for goal in STARTS]
+        results = [run(args.webots, goal, Path(tmp), args.method) for goal in (args.goal or STARTS)]
     print(json.dumps(results, indent=2))
     sys.exit(0 if all(result['scored'] for result in results) else 1)
