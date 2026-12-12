@@ -62,6 +62,7 @@ struct MotorReading;
 struct ArmsReading;
 struct DistanceReading;
 
+bool hasCube(const DistanceReading &distance);
 void resetCubeSearch();
 
 CubeSearchStatus autonomous_find_cube(const WebReading &webInput,

@@ -57,6 +57,10 @@ def draw_view(size,center,scale,rows,i,case,leg):
     r=rows[i]
     trail=[s["pos"][:2] for s in rows[:i+1]]
     line(trail,GREEN,3)
+    if case == "wall-hard":
+        u,v=point(*rows[0]["pos"][:2])
+        d.ellipse((u-5,v-5,u+5,v+5),outline=INK,width=2)
+        d.text((u+7,v-16),"Start",font=S,fill=INK)
     line(route(r),BLUE,3)
     if leg:
         t,x,y,bearing,length=leg
@@ -89,6 +93,7 @@ def save(frames,path,duration):
     frames[0].save(path,save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2,optimize=True)
 
 def render(case,rows,output_name=None,trace_dir=None):
+    astar_goal = case.startswith("astar-") or (case.startswith(("active-", "one-cube")) and case.endswith("-astar"))
     legs=[]
     path=(trace_dir or OUT/case)/"legs.csv"
     if path.exists():
@@ -122,6 +127,12 @@ def render(case,rows,output_name=None,trace_dir=None):
             val=f"Stamina {data['tophat']['stamina']}"
         elif case=="ramp" or case.startswith(("nav-ramp-","nav-entry-")):
             val=f"Axle height {r['pos'][2]*100:.1f} cm"
+        elif astar_goal and r.get("scores"):
+            goal = next(iter(r["scores"].values()))[0]
+            val = f"Scored {goal}"
+        elif astar_goal and state in ("FINDING_CUBE", "NAVIGATING_TO_GOAL", "SCORING"):
+            bay = data["distance"]["cube_bay"]
+            val = f"Cube bay {bay} mm" if isinstance(bay, (int, float)) else "Cube bay: no range"
         elif case.startswith("one-cube") and r["hits"]:
             captured = r["hits"][0]["cube"]
             scored = r.get("scores", {}).get(str(int(captured.split("_")[-1])))

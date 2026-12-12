@@ -106,6 +106,24 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(wheels(950, cmd), (0, 0))
         self.assertEqual(self.get()['state']['status'], 'FINDING_CUBE')
 
+    def test_a_star_stops_for_a_lost_cube_and_resumes_the_same_goal(self):
+        self.inputs['distance']['cube_bay'] = 60
+        self.inputs['vive'] = vive_at(4500, 6850, 0)
+        cmd = command(3, goal='red low')
+        cmd['state']['args']['method'] = 'a*'
+        self.post(cmd)
+        self.tick(ticks=30)
+        self.assertEqual(self.get()['state']['status'], 'NAVIGATING_TO_GOAL')
+        for empty in (61, None):
+            self.inputs['distance']['cube_bay'] = empty
+            self.assertEqual(self.tick()['status'], 'FINDING_CUBE')
+            motor = self.get()['motor']
+            self.assertEqual((motor['leftRequestedRPM'], motor['rightRequestedRPM']), (0, 0))
+            self.inputs['distance']['cube_bay'] = 60
+            self.assertEqual(self.tick()['status'], 'NAVIGATING_TO_GOAL')
+            self.tick(ticks=20)
+            self.assertEqual(self.get()['navigator']['goalPosXY'], [1591, 4427])
+
     def test_a_star_scores_from_all_four_approaches(self):
         self.inputs['distance']['cube_bay'] = 30
         # Start on the approach point facing 30 degrees left of the opening.

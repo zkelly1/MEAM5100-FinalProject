@@ -92,6 +92,14 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
         }
 
         case GoalStatus::NAVIGATING_TO_GOAL: {
+            // If we lose the cube, stop this route and search again from where we are.
+            if (!hasCube(distance)) {
+                updateMotorRPM(motorInput);
+                resetCubeSearch();
+                goalStatus = GoalStatus::FINDING_CUBE;
+                break;
+            }
+
             // Build a local WebReading so Navigate receives the selected goal in
             // args["goal"], just as it would for a command from the website.
             WebReading navigationInput;

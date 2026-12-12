@@ -56,6 +56,13 @@ void resetCubeSearch()
     resetNav();
 }
 
+bool hasCube(const DistanceReading &distance)
+{
+    // The bay sensor sees the cube close to its lens when the cube is inside the robot.
+    return distance.cubeBay.valid && distance.cubeBay.status == TimeOfFlightStatus::WALL_DETECTED &&
+           distance.cubeBay.distanceMm <= FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM;
+}
+
 static bool seesCube(const PositionReading &position, const DistanceReading &distance)
 {
     // A cube should be visible to the bottom sensor. The top sensor should either
@@ -120,8 +127,7 @@ CubeSearchStatus autonomous_find_cube(const WebReading &webInput,
     motorInput.valid = true;
 
     // Check the bay before driving anywhere. A cube loaded at startup is already captured.
-    if (distance.cubeBay.valid && distance.cubeBay.status == TimeOfFlightStatus::WALL_DETECTED &&
-        distance.cubeBay.distanceMm <= FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM) {
+    if (hasCube(distance)) {
         cubeSearchStatus = CubeSearchStatus::CAPTURED;
     }
 
@@ -330,9 +336,7 @@ CubeSearchStatus autonomous_find_cube(const WebReading &webInput,
         case CubeSearchStatus::CAPTURED:
             // Only restart when a valid reading says the cube has left the bay.
             // Start with a sweep here before revisiting the waypoints.
-            if (distance.cubeBay.valid &&
-                (distance.cubeBay.status != TimeOfFlightStatus::WALL_DETECTED ||
-                 distance.cubeBay.distanceMm > FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM)) {
+            if (distance.cubeBay.valid && !hasCube(distance)) {
                 resetCubeSearch();
             }
             break;

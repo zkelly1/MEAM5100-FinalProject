@@ -32,7 +32,7 @@ def nav_goals(case):
             return [target]
     return GOALS
 
-def settings(case):
+def settings(case, profile=None):
     pose = (-1.35, .13, .001, 0)
     end = 60
     if case.startswith(("naive-", "astar-")):
@@ -67,7 +67,8 @@ def settings(case):
         if len(case.split("-")) == 3:
             pose = NAV_DEMOS[case.split("-")[1]][0]
     if case not in ("manual", "ramp", "stamina", "stationary", "moving", "beacon"):
-        end = float(os.environ.get("TEAM12_OBSERVATION_SECONDS", 120))
+        observation = 145 if profile == "wall-circuit" and case == "wall-hard" else 120
+        end = float(os.environ.get("TEAM12_OBSERVATION_SECONDS", observation))
     return pose, end
 
 class Recorder:
@@ -77,7 +78,7 @@ class Recorder:
         self.log = (out / "trace.jsonl").open("w")
         self.body = robot.getSelf()
         self.cubes = [node for i in range(1, 13) if (node := robot.getFromDef(f"CUBE_{i:02}"))] if not case.startswith("wall") else []
-        self.end = settings(case)[1] + 1
+        self.end = settings(case, profile)[1] + 1
         self.next_command = 1000
         self.leg = 0
         self.leg_start = 1
@@ -278,20 +279,22 @@ def run(case, webots, start_pose=None, profile=None):
         start_pose = (x, y, .217, math.radians(degrees))
     if profile == "one-cube" and start_pose is None:
         start_pose = (1.65, -.32, .001, math.radians(178.8))
-    if profile == "wall-circuit":
-        # In this trial the lower front mount pitches up six degrees on the same 25-degree cone.
+    if profile in ("wall-circuit", "wall-circuit-fast"):
+        # Both trial mounts keep the measured 25-degree cone.
+        pitch_degrees = 4 if profile == "wall-circuit-fast" else 6
         original = SIM / "robot/protos/Team12Robot.proto"
         model = re.sub(r'"(\.\./[^"\n]+)"', lambda m: '"'+(original.parent/m[1]).resolve().as_posix()+'"',
                        original.read_text())
         model, changed = re.subn(r'rotation 0 0 1 0(\s+name "front bottom")',
-                                 lambda m: f'rotation 0 1 0 {-math.radians(6)}'+m[1], model)
+                                 lambda m: f'rotation 0 1 0 {-math.radians(pitch_degrees)}'+m[1], model)
         if changed != 1:
             raise ValueError("Could not locate the lower front sensor mount")
         local = out / "worlds/Team12Robot.proto"
         local.write_text(model)
         world = world.replace(original.as_posix(), local.as_posix())
         if start_pose is None:
-            start_pose = (1.1, -.57, .001, 0)
+            start_pose = ((-1.54, -.12, .001, math.radians(-69)) if case == "wall-hard"
+                          else (1.1, -.57, .001, 0))
     pose = start_pose if start_pose is not None else settings(case)[0]
     if pose is None:
         world = world.replace('Team12Robot {', 'Team12Robot { controller "probe"', 1)
@@ -319,6 +322,10 @@ DEF TARGET Solid { translation -1.15 -.45 .06 children [
     gif_name = "sensitivity-red-high" if tuning_trial else case
     if profile == "wall-circuit":
         gif_name = case + "-circuit"
+    elif profile == "wall-circuit-fast":
+        gif_name = case + "-circuit-fast"
+    elif profile == "low-delivery":
+        gif_name = case + "-delivery"
     elif profile == "platform-shot":
         gif_name = "platform-" + case.removeprefix("naive-")
     (out / "recording.json").write_text(json.dumps({"case": case, "profile": profile, "pose": pose,
@@ -353,7 +360,7 @@ DEF TARGET Solid { translation -1.15 -.45 .06 children [
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--webots", required=True)
-    p.add_argument("--profile", choices=("wall-circuit", "ramp-climb", "one-cube", "platform-shot"))
+    p.add_argument("--profile", choices=("wall-circuit", "wall-circuit-fast", "ramp-climb", "one-cube", "platform-shot", "low-delivery"))
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--start-pose", nargs=4, type=float, metavar=("X", "Y", "Z", "YAW"),
                    help="Override the axle start in field meters and heading in degrees from +X")
@@ -361,6 +368,8 @@ if __name__ == "__main__":
     a = p.parse_args()
     if a.profile:
         matching = {
+            "wall-circuit-fast": ("wall-hard",),
+            "low-delivery": ("astar-blue-low",),
             "wall-circuit": ("wall", "wall-medium", "wall-hard", "wall-field"),
             "ramp-climb": ("nav-ramp-astar", "nav-ramp-naive"),
             "one-cube": ("cube", "one-cube-naive"),

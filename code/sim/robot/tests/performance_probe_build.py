@@ -53,6 +53,17 @@ def prepare_demo(firmware, output, profile, case):
         shutil.copy2(firmware / name, simulator / name)
     shutil.copytree(firmware / "include", simulator / "include", dirs_exist_ok=True)
 
+    if profile == "low-delivery":
+        # Lift earlier and approach the blue sill more slowly after the cross-field route.
+        header = robot / "src/states/autonomous_goal.h"
+        code = header.read_text()
+        for original, tuned in (("{7409, 4573},  -4.65, 196", "{7409, 4573}, -52, 145"),
+                                ("GOAL_DRIVE_RPM = 50.0f", "GOAL_DRIVE_RPM = 35.0f")):
+            if code.count(original) != 1:
+                raise ValueError(f"Could not locate the blue low setting {original}")
+            code = code.replace(original, tuned)
+        header.write_text(code)
+        return simulator
     if profile == "platform-shot":
         header = robot / "src/states/autonomous_goal.h"
         goal_code = header.read_text()
@@ -102,6 +113,9 @@ def prepare_demo(firmware, output, profile, case):
 
     distances = (210, 315, 50, 115, 95)
     speeds = ((38, 38), (18, 40), (40, 14), (-18, 18))
+    if profile == "wall-circuit-fast":
+        distances = (100, 200, 80, 150, 120)
+        speeds = ((65, 65), (52, 65), (65, 23), (-40, 40))
     header = robot / "src/states/autonomous_wall_follow.h"
     hill, defaults = header.read_text().split("#else")
     names = ("FRONT_DISTANCE_MM", "FRONT_CLEAR_DISTANCE_MM", "SIDE_MIN_DISTANCE_MM",
