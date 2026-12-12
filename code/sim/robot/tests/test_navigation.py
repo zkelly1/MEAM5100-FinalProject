@@ -48,10 +48,10 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(self.data()['navigator']['goalPosXY'], [4950,6850])
 
     def test_fifth_cell_is_first_target_on_straight_path(self):
-        # Point north on a route nine cells long. Five 200-unit Y cells put
-        # the first target at y=3300. Keep the full route visible on the dashboard.
-        self.inputs['vive'].update(**vive_at(2300, 2300, 90))
-        self.start([2300,4100])
+        # Point north on a route nine cells long. Five 100-unit Y cells put
+        # the first target at y=2850. Keep the full route visible on the dashboard.
+        self.inputs['vive'].update(**vive_at(2350, 2350, 90))
+        self.start([2350,3250])
         self.assertEqual(len(self.data()['navigator']['path']), 10)
         for _ in range(20):
             if self.step() == (60,60):
@@ -60,7 +60,7 @@ class NavigationTests(unittest.TestCase):
             self.fail('Never started first drive')
         start = self.now
         self.inputs['vive']['readings_synced'] = False
-        wheel_travel(self.firmware, self.inputs, start+100, 430, 430)
+        wheel_travel(self.firmware, self.inputs, start+100, 210, 210)
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, start+100), (60,60))
         wheel_travel(self.firmware, self.inputs, start+200, 25, 25)
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, start+200), (0,0))
@@ -142,7 +142,7 @@ class NavigationTests(unittest.TestCase):
             self.fail('Timed waypoint follower did not complete the detour')
         self.assertGreater(len(planned), 11)
         for a,b in zip(planned,planned[1:]):
-            self.assertEqual(abs(a%36-b%36)+abs(a//36-b//36),1)
+            self.assertEqual(abs(a%71-b%71)+abs(a//71-b//71),1)
 
     def test_padded_start_and_goal_are_rejected_without_driving(self):
         for start, goal in (([1150, 3050], [3650, 3000]),

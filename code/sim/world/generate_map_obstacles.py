@@ -20,7 +20,7 @@ OUTPUT = ROBOT / 'src/data/mapInfo.h'
 # Vive validation both read the resulting header instead of defining their own.
 VIVE_MIN_COORD = 1000
 VIVE_MAX_COORD = 8000
-VIVE_UNITS_PER_CELL = 200
+VIVE_UNITS_PER_CELL = 100
 TERRAIN = {'FIELD_FLOOR', 'RED_RAMP', 'BLUE_RAMP', 'CENTRAL_PLATFORM'}
 # Passage clearance uses half the documented 203.2 mm robot width, rounded
 # up, plus 5 mm. This deliberately allows narrow aligned passages instead

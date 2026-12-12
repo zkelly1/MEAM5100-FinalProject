@@ -863,9 +863,9 @@ class FirmwareTests(unittest.TestCase):
         result = self.firmware.step(self.inputs)
         self.assertEqual(len(result['navigation']['points']), len(data['navigator']['path']))
         # The route starts at the center of the grid cell containing the axle.
-        start_cell = [(coord - 1000) // 200 for coord in [4500+x*7000/3.6576, 4500+y*7000/1.524]]
+        start_cell = [(coord - 1000) // 100 for coord in [4500+x*7000/3.6576, 4500+y*7000/1.524]]
         self.assertEqual(data['navigator']['startCellXY'], start_cell)
-        self.assertEqual(result['navigation']['points'][0], [1100 + 200*i for i in start_cell])
+        self.assertEqual(result['navigation']['points'][0], [1050 + 100*i for i in start_cell])
 
     def test_no_path_stays_in_navigation_and_new_goal_recovers(self):
         self.inputs['vive'] = {'front': [2250,2250], 'back': [2150,2250], 'heading': 0}

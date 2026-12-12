@@ -24,7 +24,10 @@ def field_xy(raw):
 
 def route(row):
     ids = row["data"]["navigator"]["path"]
-    return [field_xy([min(8000,1100+200*(i%36)),min(8000,1100+200*(i//36))]) for i in ids if 0 <= i < 36*36]
+    width, units = row["grid"]
+    center = 1000 + units // 2
+    return [field_xy([min(8000,center+units*(i%width)), min(8000,center+units*(i//width))])
+            for i in ids if 0 <= i < width*width]
 
 def draw_view(size,center,scale,rows,i,case,leg):
     im = Image.new("RGB",size,"#d6dfe0")
@@ -176,6 +179,8 @@ if __name__=="__main__":
         metadata = source / "recording.json"
         run = json.loads(metadata.read_text()) if metadata.exists() else {"case": folder, "gif_name": folder}
         rows = [json.loads(line) for line in (source / "trace.jsonl").read_text().splitlines()]
+        for row in rows:
+            row["grid"] = run.get("grid_width", 36), run.get("grid_units", 200)
         render(run["case"], rows, run["gif_name"], source)
     if (not sys.argv[1:] or "bus" in folders) and (OUT / "bus/trace.csv").exists():
         render_bus()

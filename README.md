@@ -113,7 +113,11 @@ MEAM5100-FinalProject-MobileRobot/
 
 ## Performance
 
-The autonomous replays use encoder-controlled wheel movements. Each run uses one starting pose and one field layout. The clock starts at the task command. Green shows measured axle travel. Blue shows the A* grid path or the current naive leg. Elapsed times are observations. Trials end on the task outcome or at the recorder’s observation limit.
+The autonomous replays use encoder-controlled wheel movements. Each run uses one starting pose and one field layout. The clock starts at the task command. Elapsed times are observations. Trials end on the task outcome or at the recorder’s observation limit.
+
+The dashboard on the left shows the recorded telemetry. On the right, Webots shows the whole field from 20 degrees off vertical above a close-up of the robot. A turquoise line on the field follows the grid path published by A*, the current drive leg calculated by naive point navigation, or the nominal path of a preset wheel-command sequence. A run that reports no path has no route to draw.
+
+The field replays use the original trial timestamps, axle positions, headings, arm readings, and cube centers. For older traces that omit body tilt and cube orientation, the visualization estimates tilt on the ramp and shows cubes axis-aligned. Score and circuit results come from the original trials. The I²C bus GIF shows writes measured by the standalone driver probe. The linked historical high-goal shots are preserved as originally recorded.
 
 ### Saved starting positions and replays
 
@@ -131,7 +135,7 @@ Each case name below selects the tested setup in [the performance recorder](code
 | [Read both beacon frequencies](media/performance/beacon.gif) | (-0.85, -0.33), 0 degrees | `beacon`. Keep the receiver facing the beacon through its frequency change. |
 | [Find Cube](media/performance/cube.gif) | (1.65, -0.32), 178.8 degrees | `--profile one-cube cube`. Start empty with one loose cube in front. Cube 01 entered the bay. |
 | [Easy wall circuit](media/performance/wall.gif) | (-1.10, -0.50), 0 degrees | `wall`. Use the easy enclosure's built-in start and hardware wall-follow settings. |
-| [Manual blue low](media/performance/manual.gif) / [red ramp](media/performance/ramp.gif) | Blue low: (-1.67, -0.24), 4.25 degrees. Ramp: (-1.59, 0.545), 0 degrees | `manual` starts with a loose cube 0.20 m ahead. `ramp` uses a 30 RPM base command with heading correction. |
+| [Manual blue low](media/performance/manual-webots.gif) / [red ramp](media/performance/ramp.gif) | Blue low: (-1.67, -0.24), 4.25 degrees. Ramp: (-1.59, 0.545), 0 degrees | `manual` starts with a loose cube 0.20 m ahead. `ramp` uses a 30 RPM base command with heading correction. |
 | [Stationary whisker](media/performance/stationary.gif) / [moving whisker](media/performance/moving.gif) | (-1.24, -0.20), 0 degrees | `stationary`, `moving`. Sweep the arm through 180 degrees. Moving target speed is 0.045 m/s. |
 | [Stamina](media/performance/stamina.gif) / [Top Hat writes](media/performance/i2c.gif) | Stamina: (-1.35, 0.13), 0 degrees. Bus probe is independent of field position. | `stamina` holds a 55 RPM command across loss and recovery. `bus` supplies five packet receipts per interval. |
 
@@ -157,9 +161,9 @@ Attendance requires the team's competition record.
 
 ### Manual Cube Pickup and Scoring
 
-**Blue low goal, 19.10 s.** The cube started 20 cm ahead of the axle. With scripted manual wheel and scoop inputs, the bay sensor read 22 mm at 0.8 s and the cube crossed the low sill at 19.10 s.
+The controller website and Webots camera show the same run. From the red half at (-1.67, -0.24) m, the operator enables **Record input**, drives forward with the joystick, and raises the scoop at the opposite blue sill. The loose cube crosses the sill 19.19 simulated seconds after the drive begins. Releasing the joystick and turning off recording saves the dashboard JSON.
 
-![Manual pickup, carry, and blue low-goal shot](media/performance/manual.gif)
+![Website joystick and scoop controls alongside the Webots pickup and blue-low score](media/performance/manual-webots.gif)
 
 ### Soldered Electronics
 
@@ -185,7 +189,7 @@ The moving fixture carried the same spring-loaded whisker as the stationary test
 
 ### Matched navigation demonstrations
 
-Both open-field runs start at (-1.35, 0.13) m, facing +X, and request Vive (2969, 5051). Both reached the target in 4.6 s. Blue shows the path or drive leg calculated by the firmware, and green shows measured axle travel.
+Both open-field runs start at (-1.35, 0.13) m, facing +X, and request Vive (2969, 5051). Both reached the target in 4.6 s. The turquoise ground line shows the path or drive leg calculated by the firmware in each Webots view.
 
 | Open field, A* | Open field, naive |
 | --- | --- |
@@ -213,7 +217,7 @@ Both methods started at (−1.35, 0.13) m facing +X. The harness sends the next 
 | (4500, 4900) | 26.0 s | Incomplete |
 | (6100, 5100) | 16.4 s | Never requested |
 
-**A* reached 3/3.** The blue line follows the robot’s published grid path. Each waypoint uses the same encoder-based turn and drive as naive navigation.
+**A* reached 3/3.** The turquoise ground line follows the robot’s published grid path. Each waypoint uses the same encoder-based turn and drive as naive navigation.
 
 ![A* planner waypoints and measured trajectory across three destinations](media/performance/nav-astar.gif)
 
@@ -248,7 +252,7 @@ Reproduce these with the performance recorder's `--profile wall-circuit wall-med
 
 **Hard practice enclosure, completed circuit.** Start at (-1.54, -0.12) m beside the green end bin, facing -69 degrees. This run uses the same simulator wall settings as medium and full field. The robot passed the bin, followed the southern lane, rounded the east end, crossed the northern ramp area and returned south. After 9.24 m of travel it crossed its starting Y coordinate 2.8 cm from its starting axle position, 138.2 s after the command. It subsequently wedged at the green bin on the next pass. Reproduce with `--profile wall-circuit wall-hard`.
 
-![Hard wall circuit returning to its marked starting point](media/performance/wall-hard-circuit.gif)
+![Hard wall circuit returning to its starting point](media/performance/wall-hard-circuit.gif)
 
 A second simulator preset completed the same circuit in 68.8 s, crossing the starting Y coordinate within 0.9 cm of the start. It uses a 4-degree upward pitch, 100/200 mm front thresholds, 80/150/120 mm side thresholds, and 65/65, 52/65, 65/23, -40/40 RPM for following, correcting, searching, and turning. It also wedged after the completed lap. Reproduce with `--profile wall-circuit-fast wall-hard`.
 
@@ -263,6 +267,12 @@ A second simulator preset completed the same circuit in 68.8 s, crossing the sta
 For the standard trials, both methods used the same cross-field starting pose for each named goal and a free cube preloaded in the bay. Autonomous scoring requires a red goal from a positive-X start or a blue goal from a negative-X start. A start on the center line earns no score. Close, same-side releases are diagnostic entries. The check samples the cube every 2 ms for an outward crossing above the low sill, or one second settled inside the high bin.
 
 #### Naive approach
+
+**Record and import a manual route.** The GIF starts with the website recording the joystick and scoop commands. The Python tool opens the saved JSON, previews two encoder-driven segments, and writes the blue-low entry in a simulator copy of `autonomous_goal.h`. After building that copy, the operator selects **Autonomous · Goal → Manually select a goal → Blue low → Naive** and clicks **Apply State**. The replay starts on the opposite half with the cube in the bay. It crosses the blue sill 18.94 simulated seconds after the goal command.
+
+![Record dashboard inputs, import the JSON with the Python tool, and run the naive goal in Webots](media/performance/naive-import-webots.gif)
+
+Run `python code/tools/import_goal_route.py` to open the [route importer](code/tools/import_goal_route.py). Choose the dashboard JSON, the destination route header, and the goal to replace. Preview the wheel RPMs, turns and scoop flag before writing. Rebuild the selected firmware copy to use the route. The tool combines consecutive identical wheel and scoop commands and omits stationary intervals. It estimates wheel turns from RPM and browser-recorded duration. Use a scale of 1 for real-time recordings. This Webots capture used a calibrated scale of 0.3716656 because the simulator ran slower than the browser clock during recording.
 
 **2/4 scored.** From the listed starting poses, red low and blue low both scored with 50 RPM and 15.15 wheel turns before the scoop lifts. The previous 15.483333-turn target left both cubes against the sill. The performance recorder measured the red crossing at 19.20 s and the blue crossing at 18.87 s. In the separate loaded-goal fixture, red also scored and blue missed.
 
@@ -285,7 +295,7 @@ For the standard trials, both methods used the same cross-field starting pose fo
 
 | Goal | Red | Blue |
 | --- | --- | --- |
-| Low | ![Red low A* approach, driven track, and lost cube](media/performance/astar-red-low.gif) | ![Blue low A* approach and cube beside the sill](media/performance/astar-blue-low.gif) |
+| Low | ![Red low A* approach and lost cube](media/performance/astar-red-low.gif) | ![Blue low A* approach and cube beside the sill](media/performance/astar-blue-low.gif) |
 | High | ![Red high A* path and ramp approach](media/performance/astar-red-high.gif) | ![Blue high attempt reporting no path](media/performance/astar-blue-high.gif) |
 
 **Direct A* scores into both red goals with the bay check enabled.** For red low, the robot starts on the blue half at (1.67, -0.28) m facing 175.35 degrees. A* targets Vive (2750, 4190) in the clear lane. A 48-cell waypoint interval and 4000 mm maximum leg let the robot carry the cube through the straight section at 50 RPM. The final 735 mm drive at 175 degrees carried the original cube over the opposite sill at 18.86 s. For red high, the robot starts on the blue half of the platform at (0.07, 0.57) m facing -160 degrees. A* targets Vive (3900, 6613) with a 100 mm bay threshold and 40 RPM release drive. The original cube settled in red high at 6.58 s. Reproduce both with `--profile scoring-demo astar-red-low astar-red-high`.
@@ -306,7 +316,7 @@ For the standard trials, both methods used the same cross-field starting pose fo
 
 ### Autonomous Beacon Finding and Reading
 
-**Find Beacon** started facing away, swept in place, detected 25 Hz at 5.0 s, and returned to manual. If the first sweep misses, A* navigates to the centers of open cells (5, 5), (15, 15), and (25, 27) for additional sweeps.
+**Find Beacon** started facing away, swept in place, detected 25 Hz at 5.0 s, and returned to manual. If the first sweep misses, A* navigates to three open sampling positions for additional sweeps. Their Vive coordinates are (2100, 2100), (4100, 4100), and (6100, 6500).
 
 ![Find Beacon sweeping in place and detecting 25 Hz](media/performance/find.gif)
 
@@ -359,12 +369,11 @@ Reproduce with `--profile scoring-demo active-astar active-naive`. The [saved si
 
 ### Reproducing the trials
 
-Run the recorder from the repository root with a Webots executable path. Its default cases exercise all seven states. To replay a chosen pose, pass `--start-pose X Y Z YAW`: axle coordinates in meters from field center and heading in degrees counterclockwise from +X. For example, `--start-pose 1.67 -0.28 0.001 175.35 naive-red-low` runs the red low route from the blue half. Set `TEAM12_OBSERVATION_SECONDS` to change the autonomous recording horizon (default 120 s). The optional sensitivity case changes red high’s first encoder target in a test build. The renderer uses Pillow. Traces, calculated naive legs, and score events are written under `code/sim/robot/firmware/build/encoder-performance/`.
+Run the recorder from the repository root with a Webots executable path. Its default cases exercise all seven states. To replay a chosen pose, pass `--start-pose X Y Z YAW`: axle coordinates in meters from field center and heading in degrees counterclockwise from +X. For example, `--start-pose 1.67 -0.28 0.001 175.35 naive-red-low` runs the red low route from the blue half. Set `TEAM12_OBSERVATION_SECONDS` to change the autonomous recording horizon (default 120 s). The optional sensitivity case changes red high’s first encoder target in a test build. The diagnostic field-plan renderer uses Pillow. Traces, calculated naive legs, and score events are written under `code/sim/robot/firmware/build/encoder-performance/`.
 
 ```text
 python code/sim/robot/tests/record_performance.py --webots "<path to Webots executable>"
 python code/sim/robot/tests/record_performance.py --webots "<path to Webots executable>" sensitivity-red-high
-python code/sim/robot/tests/render_performance.py
 ```
 
 All 109 Python simulator regression tests and all 13 desktop-controller tests passed. The regression suite checks the 75 RPM wheel limit in both directions, wall following with the lower front and right distance sensors, encoder travel on each wheel, stamina pauses, and encoder stalls. Physical course checkoffs remain open.

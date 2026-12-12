@@ -13,7 +13,7 @@ window.ROBOT_MAP_CONFIG = {
         0.000016325691604233827, -0.00008017568238968127, 1
     ],
     // Keep this in sync with autonomous_navigate.h. IDs are y * width + x.
-    navigationGrid: { width: 36, height: 36, origin: [1000, 1000], unitsPerCell: 200, blockedCells: [] },
+    navigationGrid: { width: 71, height: 71, origin: [1000, 1000], unitsPerCell: 100, blockedCells: [] },
     // Body coordinates: +X forward, +Y left. Origin is midpoint of Vive receivers.
     bodyLength: 12,
     bodyWidth: 10,

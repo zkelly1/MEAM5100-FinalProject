@@ -14,38 +14,34 @@ SPEC.loader.exec_module(MAP)
 
 class MapObstacleTests(unittest.TestCase):
     def setUp(self):
-        self.grid_patch = patch.object(MAP, "VIVE_UNITS_PER_CELL", 100)
-        self.grid_patch.start()
-        self.addCleanup(self.grid_patch.stop)
         cls = self
         cls.world = MAP.WORLD.read_text()
         cells, cls.shapes, cls.grid = MAP.make_map(cls.world)
         cls.cells = set(cells)
 
     def test_saved_header_matches_world_and_grid(self):
-        self.grid_patch.stop()  # Validate the production grid, not fine-grid geometry fixtures.
         cells, shapes, grid = MAP.make_map(self.world)
         saved = MAP.OUTPUT.read_text()
         self.assertEqual(saved, MAP.render(self.world))
         points = [tuple(map(int, point)) for point in re.findall(r'\{(\d+), (\d+)\}', saved.split('MAP_OBSTACLE_POINTS[] = {', 1)[1])]
         self.assertEqual(len(points), len(set(points)))
         self.assertEqual(set(points), set(cells))
-        self.assertEqual(grid, (1000, 8000, 200, 36))
-        self.assertTrue(all(0 <= x < 36 and 0 <= y < 36 for x, y in points))
+        self.assertEqual(grid, (1000, 8000, 100, 71))
+        self.assertTrue(all(0 <= x < 71 and 0 <= y < 71 for x, y in points))
         import json
         dashboard = MAP.ROOT.parents[1] / 'src/desktop_controller/navigation-grid.js'
         browser = json.loads(dashboard.read_text().split(' = ', 1)[1].rstrip(';\n'))
-        self.assertEqual(browser['unitsPerCell'], 200)
-        self.assertEqual(browser['width'], 36)
+        self.assertEqual(browser['unitsPerCell'], 100)
+        self.assertEqual(browser['width'], 71)
         self.assertEqual({tuple(c) for c in browser['blockedCells']}, set(cells))
-        # A connected coarse route still reaches the ramp/platform from the open floor.
+        # A connected route still reaches the ramp/platform from the open floor.
         blocked = set(cells)
-        start, goal = (5, 10), (17, 29)
+        start, goal = (10, 20), (35, 58)
         seen, pending = {start}, [start]
         while pending:
             x, y = pending.pop()
             for q in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-                if 0 <= q[0] < 36 and 0 <= q[1] < 36 and q not in blocked and q not in seen:
+                if 0 <= q[0] < 71 and 0 <= q[1] < 71 and q not in blocked and q not in seen:
                     seen.add(q)
                     pending.append(q)
         self.assertIn(goal, seen)

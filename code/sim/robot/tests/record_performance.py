@@ -342,7 +342,7 @@ DEF TARGET Solid { translation -1.15 -.45 .06 children [
     elif profile == "platform-shot":
         gif_name = "platform-" + case.removeprefix("naive-")
     (out / "recording.json").write_text(json.dumps({"case": case, "profile": profile, "pose": pose,
-                                                   "gif_name": gif_name}, indent=2))
+                                                   "grid_width": 71, "grid_units": 100, "gif_name": gif_name}, indent=2))
     dest = out/"worlds/performance.wbt"
     dest.write_text(world)
     src = (IO/"robot_io.py").read_text().replace("HERE = Path(__file__).resolve().parent",f"HERE = Path({str(IO)!r})")

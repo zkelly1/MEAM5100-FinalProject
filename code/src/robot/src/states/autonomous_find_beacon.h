@@ -7,7 +7,7 @@
 // Average the starting pose before sweeping in place.
 constexpr uint32_t AUTONOMOUS_FIND_BEACON_N_SAMPLES_PER_POINT = 10;
 
-// Vive centers of open search cells (5, 5), (15, 15), and (25, 27).
+// Vive sampling positions in open cells (11, 11), (31, 31), and (51, 55).
 static const std::vector<std::pair<int, int>> AUTONOMOUS_FIND_BEACON_WAYPOINTS = {
     {2100, 2100}, {4100, 4100}, {6100, 6500}
 };
