@@ -22,13 +22,13 @@ constexpr uint32_t NAV_NAIVE_N_SAMPLES_PER_POINT = 10;
 constexpr float NAV_NAIVE_POSITION_TOLERANCE_MM = 50.0f;
 constexpr float NAV_NAIVE_MAX_DRIVE_MM = 300.0f;
 
-// Use the wheel diameter and the distance between the wheels to time each move.
+// Use the wheel diameter and the distance between the wheels to calculate wheel travel.
 constexpr float NAV_WHEEL_DIAMETER_MM = 70.0f;
 constexpr float NAV_TRACK_WIDTH_MM = 145.5f;
 
 constexpr float NAV_NAIVE_HEADING_TOLERANCE_DEGREES = 3.0f;
-constexpr float NAV_NAIVE_FORWARD_SPEED_RPM = 35.0f;
-constexpr float NAV_NAIVE_TURN_SPEED_RPM = 12.0f;
+constexpr float NAV_NAIVE_FORWARD_SPEED_RPM = 60.0f;
+constexpr float NAV_NAIVE_TURN_SPEED_RPM = 20.0f;
 
 // A failed search returns this as the only path entry. Valid cell IDs are nonnegative.
 constexpr int NAV_NO_PATH = -INT_MAX;

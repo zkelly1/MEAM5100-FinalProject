@@ -19,7 +19,7 @@ constexpr std::array<std::pair<int, int>, 5> FIND_CUBE_WAYPOINTS{{
 
 // At each waypoint, alternate between sampling a stationary heading and turning in place.
 constexpr uint32_t FIND_CUBE_N_SAMPLES_PER_POINT = 10;
-constexpr uint32_t FIND_CUBE_ROTATION_TIME_MS = 500;
+constexpr float FIND_CUBE_SWEEP_WHEEL_TURNS = 1.0f / 6.0f;
 constexpr float FIND_CUBE_TURN_RPM = 20.0f;
 
 // For a cube in front of us, the bottom return should be close. If the top sensor

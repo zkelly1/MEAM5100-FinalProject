@@ -33,7 +33,7 @@ const int LEDC_RESOLUTION = (1 << LEDC_RESOLUTION_BITS) - 1;
 #define MOTOR_BRAKE LEDC_RESOLUTION
 
 // Speed and duty limits for normal PI control.
-const int MAX_WHEEL_SPEED_RPM = 80;
+const int MAX_WHEEL_SPEED_RPM = 75;
 const int MAX_MOTOR_DUTY_PERCENT = 100;
 
 // Shared limit for stale motor commands and autonomous sensor-dropout holds.
@@ -50,6 +50,9 @@ constexpr int MOTOR_STARTUP_BOOST_DUTY_PERCENT = 18;
 
 // Time between encoder measurements and PI updates, in milliseconds.
 constexpr uint32_t MOTOR_UPDATE_INTERVAL_MS = 50;
+
+// Stop both wheels if a commanded wheel stops producing encoder edges.
+constexpr uint32_t MOTOR_ENCODER_STALL_TIMEOUT_MS = 2000;
 
 // Encoder calibration: 3 rising edges per motor turn × 150.58 gear ratio.
 const float LEFT_ENCODER_EDGES_PER_WHEEL_TURN = 451.74;
@@ -84,6 +87,28 @@ struct MotorReading {
     // Single-channel encoders measure speed magnitude, not direction.
     float leftObservedRpm = 0.0f;
     float rightObservedRpm = 0.0f;
+};
+
+// Wheel travel for one turn or drive in an autonomous state.
+struct EncoderMove {
+    uint32_t startLeftCount = 0;
+    uint32_t startRightCount = 0;
+    uint32_t lastLeftCount = 0;
+    uint32_t lastRightCount = 0;
+    uint32_t lastLeftProgressMs = 0;
+    uint32_t lastRightProgressMs = 0;
+    bool started = false;
+    bool checkingProgress = false;
+    bool stalled = false;
+
+    // Keep the starting counts while the state waits for stamina or sensor readings.
+    void pause();
+
+    // Call once per control loop with the same wheel targets for the whole move.
+    // The RPM signs set direction. leftTurns and rightTurns are travel magnitudes.
+    // Return true when both wheels finish. A pending or stalled move returns false.
+    bool moveWheels(const MotorReading &motor, MotorInput &motorInput, float leftRpm, float rightRpm,
+                    double leftTurns, double rightTurns);
 };
 
 // Function declarations

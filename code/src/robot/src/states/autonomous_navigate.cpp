@@ -14,7 +14,6 @@
 #include <queue>
 #include <utility>
 
-static constexpr double MS_PER_MINUTE = 60000.0;
 
 const char *const NAVIGATION_STATUS_STRS[NAVIGATION_STATUS_COUNT] = {
     "AutoNAV_OFF",
@@ -58,9 +57,9 @@ enum class AUTONOMOUS_NAVIGATE_METHOD : uint8_t { NAIVE, A_STAR };
 static AUTONOMOUS_NAVIGATE_METHOD navigateMethod = AUTONOMOUS_NAVIGATE_METHOD::A_STAR;
 // Keep the plan for one turn and one straight drive between Vive measurements.
 static VivePoseSamples naiveSamples{};
-static uint32_t moveStartMs = 0;
-static uint32_t turnTimeMs = 0;
-static uint32_t driveTimeMs = 0;
+static EncoderMove navMove{};
+static double turnRevs = 0;
+static double driveRevs = 0;
 static double steeringHeading = NAN;
 static double steeringTargetHeading = NAN;
 static double steeringHeadingError = NAN;
@@ -95,11 +94,11 @@ static bool isTraversable(const std::pair<int, int> &cell);
 static float heuristic(const std::pair<int, int> &cell, const std::pair<int, int> &goal);
 static std::pair<int, int> cellToVive(const std::pair<int, int> &cell);
 static NavigationStatus autonomous_navigate_naive(const PositionReading &position, const StaminaReading &stamina,
-                                                 const std::pair<int, int> &goal);
+                                                 const MotorReading &motor, const std::pair<int, int> &goal);
 
 static NavigationStatus autonomous_navigate_a_star(const PositionReading &position,
                                                   const StaminaReading &stamina,
-                                                  const std::pair<int, int> &goal)
+                                                  const MotorReading &motor, const std::pair<int, int> &goal)
 {
     // Stay stopped while planning or waiting for valid position readings.
     MotorInput motorInput{};
@@ -162,7 +161,7 @@ static NavigationStatus autonomous_navigate_a_star(const PositionReading &positi
 
             // Let naive navigation handle the samples, turn, and drive for this leg.
             // It updates waypointStatus while A* stays in FOLLOWING_PATH.
-            autonomous_navigate_naive(position, stamina, waypoint);
+            autonomous_navigate_naive(position, stamina, motor, waypoint);
 
             // If we arrived at this local destination
             if (waypointStatus == NavigationStatus::ARRIVED_AT_DESTINATION) {
@@ -201,14 +200,13 @@ static NavigationStatus autonomous_navigate_a_star(const PositionReading &positi
 
 static NavigationStatus autonomous_navigate_naive(const PositionReading &position,
                                                  const StaminaReading &stamina,
-                                                 const std::pair<int, int> &goal)
+                                                 const MotorReading &motor, const std::pair<int, int> &goal)
 {
     // Start each loop stopped. Once we know which move to make, we'll set the wheel speeds below.
     MotorInput motorInput{};
     motorInput.valid = true;
 
     // Save the state we started in so we can tell when we just finished moving.
-    const uint32_t nowMs = millis();
     const NavigationStatus previousStatus = waypointStatus;
 
     switch (waypointStatus) {
@@ -265,41 +263,22 @@ static NavigationStatus autonomous_navigate_naive(const PositionReading &positio
 
             // During an in-place turn each wheel traces a circle with diameter
             // equal to the track width. The turn angle gives the fraction to travel.
-            const double turnRevs = std::fabs(steeringHeadingError) / 360.0
+            turnRevs = std::fabs(steeringHeadingError) / 360.0
                                   * NAV_TRACK_WIDTH_MM / NAV_WHEEL_DIAMETER_MM;
-            turnTimeMs = std::lround(turnRevs * MS_PER_MINUTE / NAV_NAIVE_TURN_SPEED_RPM);
 
             // Only drive part of the way if the goal is far away. At the next stop
             // we'll use the Vive to see how far we actually moved.
             const double driveMm = std::min(distanceMm, static_cast<double>(NAV_NAIVE_MAX_DRIVE_MM));
-            const double driveRevs = driveMm / (3.14159265358979323846 * NAV_WHEEL_DIAMETER_MM);
-            driveTimeMs = std::lround(driveRevs * MS_PER_MINUTE / NAV_NAIVE_FORWARD_SPEED_RPM);
+            driveRevs = driveMm / (3.14159265358979323846 * NAV_WHEEL_DIAMETER_MM);
 
             // If we're already facing the goal, we can start driving straight away.
-            moveStartMs = nowMs;
+            navMove = {};
             if (std::fabs(steeringHeadingError) > NAV_NAIVE_HEADING_TOLERANCE_DEGREES) {
                 waypointStatus = NavigationStatus::PLANNING;
             } else {
                 waypointStatus = NavigationStatus::FOLLOWING_PATH;
             }
 
-            break;
-        }
-
-        case NavigationStatus::PLANNING: {
-            // The turn is timed, so we can finish it even if Vive drops out.
-            if (nowMs - moveStartMs >= turnTimeMs) {
-                moveStartMs = nowMs;
-                waypointStatus = NavigationStatus::FOLLOWING_PATH;
-            }
-            break;
-        }
-
-        case NavigationStatus::FOLLOWING_PATH: {
-            // When the drive time runs out, stop and collect a fresh pose.
-            if (nowMs - moveStartMs >= driveTimeMs) {
-                waypointStatus = NavigationStatus::COLLECTING_LOCATION_SAMPLES;
-            }
             break;
         }
 
@@ -311,12 +290,15 @@ static NavigationStatus autonomous_navigate_naive(const PositionReading &positio
     if (waypointStatus == NavigationStatus::PLANNING) {
         // Turn at the same wheel speed for the whole pivot. The saved heading
         // error tells us which wheel to run forward.
-        motorInput.rightRpm = steeringHeadingError > 0 ? NAV_NAIVE_TURN_SPEED_RPM : -NAV_NAIVE_TURN_SPEED_RPM;
-        motorInput.leftRpm = -motorInput.rightRpm;
-
-    } else if (waypointStatus == NavigationStatus::FOLLOWING_PATH) {
-        motorInput.leftRpm = NAV_NAIVE_FORWARD_SPEED_RPM;
-        motorInput.rightRpm = NAV_NAIVE_FORWARD_SPEED_RPM;
+        const float rpm = steeringHeadingError > 0 ? NAV_NAIVE_TURN_SPEED_RPM : -NAV_NAIVE_TURN_SPEED_RPM;
+        if (navMove.moveWheels(motor, motorInput, -rpm, rpm, turnRevs, turnRevs)) {
+            waypointStatus = NavigationStatus::FOLLOWING_PATH;
+        }
+    }
+    if (waypointStatus == NavigationStatus::FOLLOWING_PATH &&
+        navMove.moveWheels(motor, motorInput, NAV_NAIVE_FORWARD_SPEED_RPM, NAV_NAIVE_FORWARD_SPEED_RPM,
+                    driveRevs, driveRevs)) {
+        waypointStatus = NavigationStatus::COLLECTING_LOCATION_SAMPLES;
     }
 
     // If stamina interrupts a move, measure where we stopped before trying again.
@@ -380,11 +362,11 @@ NavigationStatus autonomous_navigate(const WebReading &webInput,
     // Let the chosen method do its work and report where it finished.
     switch (navigateMethod) {
         case AUTONOMOUS_NAVIGATE_METHOD::A_STAR:
-            autonomous_navigate_a_star(position, stamina, searchGoalXy);
+            autonomous_navigate_a_star(position, stamina, motor, searchGoalXy);
             break;
 
         case AUTONOMOUS_NAVIGATE_METHOD::NAIVE:
-            navigationStatus = autonomous_navigate_naive(position, stamina, searchGoalXy);
+            navigationStatus = autonomous_navigate_naive(position, stamina, motor, searchGoalXy);
             break;
     }
 

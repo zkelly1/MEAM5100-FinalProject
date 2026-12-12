@@ -16,7 +16,7 @@ constexpr uint8_t GOAL_STATUS_COUNT = 5;
 extern const char *const GOAL_STATUS_STRS[GOAL_STATUS_COUNT];
 
 constexpr uint32_t AUTONOMOUS_GOAL_N_SAMPLES = 10;
-constexpr uint32_t AUTONOMOUS_GOAL_EXTEND_MS = 1200;
+constexpr double AUTONOMOUS_GOAL_EXTEND_TURNS = 1.0;
 constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 50.0f;
 
 // Axle targets in normalized map coordinates, then field heading in degrees.
@@ -38,56 +38,57 @@ constexpr GoalApproach GOAL_APPROACHES[] = {
 struct GoalMotorCommand {
     float leftRpm;
     float rightRpm;
-    uint32_t durationMs;
+    double leftTurns;
+    double rightTurns;
     bool extendScoop = false;
 };
 
 constexpr uint8_t AUTONOMOUS_GOAL_NAIVE_MAX_GOAL_COMMANDS = 7;
 
-struct TimedGoalRoute {
+struct GoalRoute {
     const char *goal;
-    GoalMotorCommand commands[AUTONOMOUS_GOAL_NAIVE_MAX_GOAL_COMMANDS]; // Unused entries have a zero duration.
+    GoalMotorCommand commands[AUTONOMOUS_GOAL_NAIVE_MAX_GOAL_COMMANDS]; // Unused entries have a zero travel.
 };
 
 // Start at rest with the cube in the bay. Positions below are axle centers in
 // meters from field center. +X faces the blue end, +Y faces the ramp-side wall.
 // Yaw is counterclockwise from +X.
-constexpr TimedGoalRoute TIMED_GOAL_ROUTES[] = {
+constexpr GoalRoute GOAL_ROUTES[] = {
     // Red low starts at (+1.670, -0.280), facing 175.35 degrees.
     {"red low", {
-        {50, 50, 18580},
+        {50, 50, 15.15, 15.15},
         // Keep pushing while the scoop lifts the cube over the sill.
-        {50, 50, 1200, true},
+        {50, 50, 1.000000, 1.000000, true},
     }},
 
     // Blue low starts at (-1.670, -0.240), facing 4.25 degrees.
     {"blue low", {
-        {50, 50, 18580},
+        {50, 50, 15.15, 15.15},
         // Keep pushing while the scoop lifts the cube over the sill.
-        {50, 50, 1200, true},
+        {50, 50, 1.000000, 1.000000, true},
     }},
 
     // Red high starts at (+1.670, +0.510), facing 192 degrees.
     {"red high", {
         // One straight drive takes us up the ramp and across the platform.
-        {50, 50, 15200},
-        {10, 40, 2100},
+        {50, 50, 12.666667, 12.666667},
+        {10, 40, 0.350000, 1.400000},
     }},
 
     // Blue high starts at (-1.670, +0.650), facing -12 degrees.
     {"blue high", {
         // Enter at an angle, then straighten out as we climb.
-        {50, 50, 4000},
-        {35, 50, 650},
-        {50, 50, 4100},
+        {50, 50, 3.333333, 3.333333},
+        {35, 50, 0.379167, 0.541667},
+        {50, 50, 3.416667, 3.416667},
 
         // Correct the turn at the crest before driving across the platform.
-        {50, 10, 1300},
-        {50, 50, 3160},
+        {50, 10, 1.083333, 0.216667},
+        {50, 50, 2.633333, 2.633333},
 
         // Turn toward the opening, then move straight up to it.
-        {40, 10, 1970},
-        {35, 35, 250},
+        {40, 10, 1.313333, 0.328333},
+        {35, 35, 0.145833, 0.145833},
     }},
 };
 

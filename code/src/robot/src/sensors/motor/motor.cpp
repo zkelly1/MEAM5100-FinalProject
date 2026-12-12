@@ -1,4 +1,5 @@
 #include "motor.h"
+#include <cmath>
 #include "../../../robot.h"
 #include <math.h>
 
@@ -418,4 +419,74 @@ void updateMotorControl()
 
     // Record the last time we updated the motor control
     lastControlTimeMs = nowMs;
+}
+
+void EncoderMove::pause()
+{
+    // On the next command, give each wheel a fresh interval to start moving.
+    checkingProgress = false;
+}
+
+bool EncoderMove::moveWheels(const MotorReading &motor, MotorInput &motorInput, float leftRpm, float rightRpm,
+                             double leftTurns, double rightTurns)
+{
+    const uint32_t nowMs = millis();
+
+    // The encoder totals keep growing between moves. Save where this move starts.
+    if (!started) {
+        startLeftCount = motor.leftEncoderCount;
+        startRightCount = motor.rightEncoderCount;
+        started = true;
+    }
+
+    // The state supplies wheel revolutions. Convert each target to the nearest
+    // whole encoder edge using that wheel's calibration. The counts increase
+    // in either direction, so turns are nonnegative and the RPM sign sets direction.
+    const uint32_t leftTargetEdges = static_cast<uint32_t>(std::lround(leftTurns * LEFT_ENCODER_EDGES_PER_WHEEL_TURN));
+    const uint32_t rightTargetEdges = static_cast<uint32_t>(std::lround(rightTurns * RIGHT_ENCODER_EDGES_PER_WHEEL_TURN));
+
+    // Subtract the counts we saved on the first call to get this move's travel.
+    // Unsigned subtraction still gives the elapsed edges if the counter wraps.
+    const bool leftFinished = motor.leftEncoderCount - startLeftCount >= leftTargetEdges;
+    const bool rightFinished = motor.rightEncoderCount - startRightCount >= rightTargetEdges;
+
+    // Start a fresh stall interval on the first call and after a pause.
+    // While moving, each new edge refreshes only that wheel's progress time.
+    if (!checkingProgress || motor.leftEncoderCount != lastLeftCount) {
+        lastLeftProgressMs = nowMs;
+    }
+    if (!checkingProgress || motor.rightEncoderCount != lastRightCount) {
+        lastRightProgressMs = nowMs;
+    }
+    lastLeftCount = motor.leftEncoderCount;
+    lastRightCount = motor.rightEncoderCount;
+    checkingProgress = true;
+
+    // A wheel that has reached its target is supposed to stop producing edges.
+    // Check only wheels that still have travel left. If either stalls, remember
+    // it so later encoder pulses cannot accidentally restart this move.
+    if ((!leftFinished && nowMs - lastLeftProgressMs >= MOTOR_ENCODER_STALL_TIMEOUT_MS) ||
+        (!rightFinished && nowMs - lastRightProgressMs >= MOTOR_ENCODER_STALL_TIMEOUT_MS)) {
+        stalled = true;
+    }
+
+    // After a stall, hold both wheels stopped until the calling state resets the move.
+    if (stalled) {
+        motorInput.leftRpm = 0;
+        motorInput.rightRpm = 0;
+        return false;
+    }
+
+    // On a curved move the wheels can finish at different times. Stop each
+    // wheel at its own target and let the other finish at its requested RPM.
+    motorInput.leftRpm = leftFinished ? 0 : leftRpm;
+    motorInput.rightRpm = rightFinished ? 0 : rightRpm;
+    if (!leftFinished || !rightFinished) {
+        return false;
+    }
+
+    // Both wheels have finished. Clear this move's saved counts and flags so
+    // the state can start its next segment from a fresh reading.
+    *this = {};
+    return true;
 }

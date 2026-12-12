@@ -2,7 +2,8 @@
 import math
 import json
 import unittest
-from test_dashboard_bridge import Firmware, command, readings, requested_motor_at, vive_at
+from test_dashboard_bridge import (Firmware, WALL_BLOCKED_RPM, WALL_FOLLOW_RPM, command,
+                                   readings, requested_motor_at, vive_at, wheel_travel)
 
 class NaiveNavigationTests(unittest.TestCase):
     def setUp(self):
@@ -34,31 +35,50 @@ class NaiveNavigationTests(unittest.TestCase):
         self.now = now
         return requested_motor_at(self.firmware, self.inputs, now)
 
-    def test_repeated_legs_with_timed_turn_and_tracking_loss(self):
+    def test_repeated_legs_with_encoder_turn_and_tracking_loss(self):
         # Face north, request a point to the east, then lose tracking during the turn.
         goal = (5950, 6850)
-        self.assertEqual(self.measure(self.request(goal)), (12, -12))
+        self.assertEqual(self.measure(self.request(goal)), (20, -20))
         start = self.now
         self.inputs['vive']['readings_synced'] = False
-        # 90 degrees at 12 RPM with 70 mm wheels and a 145.5 mm track.
-        self.assertEqual(self.wheels_at(start + 2570), (12, -12))
-        self.assertEqual(self.wheels_at(start + 2620), (35, 35))
+        # 90 degrees at 20 RPM with 70 mm wheels and a 145.5 mm track.
+        wheel_travel(self.firmware, self.inputs, start+100, 200, 200)
+        self.assertEqual(self.wheels_at(start+100), (20, -20))
+        wheel_travel(self.firmware, self.inputs, start+200, 40, 40)
+        self.assertEqual(self.wheels_at(start+200), (60, 60))
         # The goal is farther than 300 mm. Stop after the first capped leg.
-        self.assertEqual(self.wheels_at(start + 2620 + 2338), (35, 35))
-        self.assertEqual(self.wheels_at(start + 2620 + 2339), (0, 0))
+        wheel_travel(self.firmware, self.inputs, start+300, 615, 615)
+        self.assertEqual(self.wheels_at(start+300), (60, 60))
+        wheel_travel(self.firmware, self.inputs, start+400, 2, 2)
+        self.assertEqual(self.wheels_at(start+400), (0, 0))
         for _ in range(12):
             self.assertEqual(self.step(), (0, 0))
 
         # The new measured position still falls short. Correct the heading again.
         self.inputs['vive'].update(**vive_at(5150, 6850, -90), readings_synced=True)
-        self.assertEqual(self.measure(self.request(goal)), (-12, 12))
+        self.assertEqual(self.measure(self.request(goal)), (-20, 20))
         self.assertLessEqual(math.dist(self.data()['navigator']['startPosXY'], [4550,6850]), 4)
-        self.assertEqual(self.wheels_at(self.now + 2620), (35, 35))
-        self.assertEqual(self.wheels_at(self.now + 2339), (0, 0))
+        wheel_travel(self.firmware, self.inputs, self.now+100, 240, 240)
+        self.assertEqual(self.wheels_at(self.now + 100), (60, 60))
+        wheel_travel(self.firmware, self.inputs, self.now+100, 620, 620)
+        self.assertEqual(self.wheels_at(self.now + 100), (0, 0))
 
         self.inputs['vive'].update(**vive_at(*goal, 0))
         self.assertEqual(self.measure(), (0, 0))
         self.assertEqual(self.data()['state']['current_state_idx'], 0)
+
+    def test_missing_encoder_stops_both_wheels_without_reporting_arrival(self):
+        self.inputs['vive'] = vive_at(4550, 6850, 0)
+        self.assertEqual(self.measure(self.request()), (60, 60))
+        start = self.now
+        for elapsed in (500, 1000, 1500):
+            wheel_travel(self.firmware, self.inputs, start+elapsed, 20, 0)
+            self.assertEqual(self.wheels_at(start+elapsed), (60, 60))
+        self.assertEqual(self.wheels_at(start+2100), (0, 0))
+        wheel_travel(self.firmware, self.inputs, start+2300, 500, 500)
+        self.assertEqual(self.wheels_at(start+2300), (0, 0))
+        self.assertEqual(self.data()['state']['current_state_idx'], 1)
+        self.assertNotEqual(self.data()['navigator']['mode_name'], 'ArrivedAtDestination')
 
     def test_same_start_goal_stops_without_turning(self):
         self.assertEqual(self.measure(self.request((4550,6850))), (0,0))
@@ -78,7 +98,7 @@ class NaiveNavigationTests(unittest.TestCase):
         # Raw Y units and X units have different physical lengths.
         self.assertEqual(self.measure(self.request((4550, 7050))), (0, 0))  # 43.5 mm
         self.assertEqual(self.data()['navigator']['mode_name'], 'ArrivedAtDestination')
-        self.assertEqual(self.measure(self.request((4550, 7100))), (35, 35))  # 54.4 mm
+        self.assertEqual(self.measure(self.request((4550, 7100))), (60, 60))  # 54.4 mm
 
     def test_swing_calibrated_pulse_range(self):
         for angle, pulse in ((0,400),(90,1450),(180,2500)):
@@ -96,30 +116,30 @@ class NaiveNavigationTests(unittest.TestCase):
         cmd['arms']['scoop']['angleDegrees'] = 165
         cmd['arms']['swing']['angleDegrees'] = 180
         self.step(cmd)
-        self.inputs['distance'] = {'front_top': 900, 'front_bottom': 50, 'front_right': 150}
-        self.assertEqual(self.step(command(2)), (-37.5, 37.5))
+        self.inputs['distance'] = {'front_top': 900, 'front_bottom': 50, 'front_right': 100}
+        self.assertEqual(self.step(command(2)), WALL_BLOCKED_RPM)
         self.step()
         data = self.data()
         self.assertEqual(data['arms']['scoop']['requestedAngleDegrees'], 0)
         self.assertEqual(data['arms']['scoop']['pulseWidthUs'], 2600)
         self.assertEqual(data['arms']['swing']['pulseWidthUs'], 902)
         self.inputs['distance'].update(front_top=50, front_bottom=900)
-        self.assertEqual(self.step(), (56.25, 56.25))
+        self.assertEqual(self.step(), WALL_FOLLOW_RPM)
 
     def test_stamina_interrupts_drive_and_requires_new_pose(self):
         self.inputs['vive'].update(**vive_at(4550, 6850, 0))
-        self.assertEqual(self.measure(self.request()), (35,35))
+        self.assertEqual(self.measure(self.request()), (60,60))
         self.inputs['stamina'] = 0
         self.assertEqual(self.step(), (0,0))
         self.inputs['stamina'] = 100
         self.inputs['vive'].update(**vive_at(4550, 6850, 90))
-        self.assertEqual(self.measure(), (12,-12))
+        self.assertEqual(self.measure(), (20,-20))
 
     def test_targets_on_both_sides_and_behind_use_shortest_turn(self):
         self.inputs['vive'].update(**vive_at(4500, 4500, 0))
         # With the robot facing +X, +Y is left and -Y is right.
-        for goal, wheels in [((4500,5000),(-12,12)), ((4500,4000),(12,-12)),
-                             ((4000,4700),(-12,12)), ((4000,4300),(12,-12))]:
+        for goal, wheels in [((4500,5000),(-20,20)), ((4500,4000),(20,-20)),
+                             ((4000,4700),(-20,20)), ((4000,4300),(20,-20))]:
             self.assertEqual(self.measure(self.request(goal)), wheels)
             nav = self.data()['navigator']
             self.assertAlmostEqual(nav['chassisHeadingDegrees'], 0, delta=0.5)
@@ -127,9 +147,9 @@ class NaiveNavigationTests(unittest.TestCase):
 
     def test_wraparound_uses_small_turn_across_180_degrees(self):
         self.inputs['vive'].update(**vive_at(4500, 4500, 174))
-        self.assertEqual(self.measure(self.request((4000,4375))), (-12,12))
+        self.assertEqual(self.measure(self.request((4000,4375))), (-20,20))
         self.inputs['vive'].update(**vive_at(4500, 4500, -174))
-        self.assertEqual(self.measure(self.request((4000,4625))), (12,-12))
+        self.assertEqual(self.measure(self.request((4000,4625))), (20,-20))
 
     def test_startup_uses_43_degree_swing_and_tucked_scoop(self):
         self.step()

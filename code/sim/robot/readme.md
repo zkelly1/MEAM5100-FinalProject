@@ -91,7 +91,7 @@ remain ideal continuous measurements, not electrical interrupt signals).
 | --- | --- |
 | `left_motor`, `right_motor` | Torque-driven plant receiving PWM from the original motor PI controller |
 | `left_encoder`, `right_encoder` | Wheel angle in radians |
-| `front bottom`, `front top`, `front right`, `back right`, `cube bay` | Ideal single-ray distance, lookup table returns millimeters |
+| All five VL53L0X distance channels | Nine rays across a 25-degree full field of view, millimeters |
 | `ground_truth_position` | GPS at robot origin, meters; enable in a future controller |
 | `ground_truth_attitude` | Ideal attitude; enable in a future controller |
 | `scoop_servo`, `scoop_position` | CAD kicker joint and actual joint angle |
@@ -105,8 +105,7 @@ Missing, negative, or non-finite samples remain invalid and stop wall following.
 The native input format uses a number for a detected distance, an object
 `{"status": "NoWallDetected"}` for no return, and null for a sensor failure.
 The dashboard still displays null when there is no measured distance.
-The single-ray range model omits real VL53L0X field of view, noise, reflectivity,
-I2C failures, and initialization timing.
+Webots averages nine rays on each of the five distance channels. The cone angle comes from the VL53L0X specification. Ray weighting is a simulator approximation. The cube-bay reading can include surrounding geometry. Check capture against the simulated cube position. The model omits noise, reflectivity, I2C failures, and initialization timing. [ST datasheet, p. 21](https://www.st.com/resource/en/datasheet/vl53l0x.pdf#page=21)
 
 ## CAD conversion and dimensions
 
@@ -162,10 +161,10 @@ Its full sweep reaches approximately 269 mm from the front Vive point. The
 existing 190 mm navigation-radius assumption does not cover every extended
 whisker pose; autonomous clearance planning still needs calibration for this arm.
 
-The four external ToF rays start just beyond their CAD sensor packages. A fifth
+The four external ToF sensors start just beyond their CAD sensor packages. A fifth
 ray, `cube bay`, looks across the bay from the robot's right side. Its mount is
 an approximation. The full-game world starts with one physical cube in the bay.
-Capture uses the same 60 mm bay-sensor threshold as the firmware.
+The firmware uses a 60 mm bay-sensor threshold. The Find Cube performance test also checks that a cube center is inside the moving robot’s bay.
 
 ## Collision geometry and dynamics assumptions
 
@@ -217,7 +216,7 @@ friction is 0.8 and rear support friction is 0.01. Traction, lifting capacity an
 ramp performance require hardware measurements before drawing conclusions.
 
 The current firmware remains the source of truth for software behavior, sensor
-channels, 100 RPM speed limit, 50 ms range interval and 451.74 encoder edges/turn.
+channels, 75 RPM command limit, 50 ms range interval and 451.74 encoder edges/turn.
 
 ## Shared firmware and hardware boundary
 
@@ -287,8 +286,8 @@ Position is ideal GPS/attitude mapped into the dashboard's 1000â€“8000 coor
 range, with the same receiver mounts as the real robot. Relative to the axle, the front
 receiver is 81.6 mm behind and 45 mm right, and the back receiver is 108.6 mm behind
 and 1 mm right. Heading is calculated
-from those raw receiver coordinates, matching the hardware Vive driver. Range readings are
-five ideal ToF rays. `simulation_inputs` in `config/robot.json` supplies stamina
+from those raw receiver coordinates, matching the hardware Vive driver. The team circuit report identifies the two upward-facing Vive detectors as Everlight PD70-01C photodiodes. This pose-based model omits lighthouse illumination, angular sensitivity, and optical dropout. Range readings are
+five simulated ToF sensors. `simulation_inputs` in `config/robot.json` supplies stamina
 (default 100, or null for an invalid reading).
 
 The fixed beacon is a Webots `Robot` with an omnidirectional `infra-red`
@@ -299,7 +298,7 @@ The emitter sends the decoded frequency in a packet every 50 ms. Transport
 channel 12 is an identifier, not the modulation frequency.
 
 The robot's forward-facing infrared Receiver accepts packets within a provisional
-60-degree full cone. Webots checks the emitter's 4 m range and collision geometry
+40-degree full cone. The team's Lab 2 detector uses the LTR-4206E. Webots uses its +/-20-degree half-sensitivity points as a binary detection boundary. The physical detector has a gradual response. [Lite-On datasheet](https://optoelectronics.liteon.com/upload/download/DS-50-92-0073/LTR-4206E%20Data%20Sheet%20%20Rev.D.PDF) Webots checks the emitter's 4 m range and collision geometry
 blocking the sightline; the beacon stays fixed in place. Receiver
 position `[0.118, 0, 0.09525]` m and aperture are in `config/robot.json`; range is
 in `../world/config/field.json`. These are assumptions to calibrate against hardware.
@@ -361,7 +360,7 @@ references.
 The motor model has no calibrated gearbox friction. PI now calculates duty without either the fixed baseline or speed-based
 feed-forward. The integral correction limit is 100 percentage points so it can
 supply the full output range. Startup boost and reversal delay remain.
-An unloaded closed-loop regression exercises 7, 10, 21, 30 and 100 RPM with mean
+An unloaded closed-loop regression exercises 7, 10, 21, 30 and 75 RPM with mean
 absolute steady-state error below 2 RPM. Loaded contact and traction still need
 physical calibration.
 

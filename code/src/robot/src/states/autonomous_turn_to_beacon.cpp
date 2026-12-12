@@ -1,4 +1,5 @@
 #include "autonomous_turn_to_beacon.h"
+#include "../sensors/motor/motor.h"
 #include "../../robot.h"
 #include "../sensors/web_and_wifi/webserver.h"
 #include <cmath>
@@ -14,7 +15,7 @@ const char *const BEACON_DETECTION_STATUS_STRS[BEACON_DETECTION_STATUS_COUNT] = 
 static float previousHeading = UNDEFINED;
 static float sweptDegrees = 0.0f;
 static bool useViveData = false;
-static uint32_t rotationStartMs = 0;
+static EncoderMove sweepMove{};
 
 // Keep track of the distinct Vive samples collected while the motors are stopped.
 static VivePoseSamples headingSamples{};
@@ -92,7 +93,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
             }
 
             // Otherwise, let's turn a little before we check the heading again.
-            rotationStartMs = millis();
+            sweepMove = {};
             detectionStatus = BeaconDetectionStatus::ROTATING;
             break;
         }
@@ -105,7 +106,8 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
             }
 
             // Stop here and measure the new heading on the next loop.
-            if (useViveData && millis() - rotationStartMs >= AUTONOMOUS_TURN_TO_BEACON_ROTATION_TIME_MS) {
+            if (useViveData && sweepMove.moveWheels(motor, motorInput, BEACON_DETECTION_TURN_SPEED.first,
+                                             BEACON_DETECTION_TURN_SPEED.second, BEACON_SWEEP_WHEEL_TURNS, BEACON_SWEEP_WHEEL_TURNS)) {
                 headingSamples = {};
 
                 // The current pair was read while turning. Wait for a new pair.
@@ -117,6 +119,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
             }
 
             // Keep turning for as long as we're in the rotating state.
+            if (useViveData) break; // The encoder segment supplied the wheel commands.
             motorInput.leftRpm = BEACON_DETECTION_TURN_SPEED.first;
             motorInput.rightRpm = BEACON_DETECTION_TURN_SPEED.second;
             break;
@@ -129,6 +132,7 @@ BeaconDetectionStatus autonomous_turn_to_beacon(
 
     // Finally, if the Top Hat says we're out of stamina, stop both motors.
     if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
+        sweepMove.pause();
         motorInput.leftRpm = 0.0f;
         motorInput.rightRpm = 0.0f;
     }

@@ -451,33 +451,33 @@ Shape {
 }
 DistanceSensor {
   translation 0.1175 -0.06437 0.02552 rotation 0 0 1 0
-  name "front bottom" type "generic" numberOfRays 1
+  name "front bottom" type "generic" numberOfRays 9 aperture 0.436332
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 DistanceSensor {
   translation 0.1175 -0.06437 0.07632 rotation 0 0 1 0
-  name "front top" type "generic" numberOfRays 1
+  name "front top" type "generic" numberOfRays 9 aperture 0.436332
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 DistanceSensor {
   translation 0.09293 -0.0808 0.04254 rotation 0 0 1 -1.5707963267948966
-  name "front right" type "generic" numberOfRays 1
+  name "front right" type "generic" numberOfRays 9 aperture 0.436332
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 DistanceSensor {
   translation -0.05959 -0.0808 0.04254 rotation 0 0 1 -1.5707963267948966
-  name "back right" type "generic" numberOfRays 1
+  name "back right" type "generic" numberOfRays 9 aperture 0.436332
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 DistanceSensor {
   translation 0.095 -0.038 0.026 rotation 0 0 1 1.5707963267948966
-  name "cube bay" type "generic" numberOfRays 1
+  name "cube bay" type "generic" numberOfRays 9 aperture 0.436332
   lookupTable [ 0 0 0, 2.0 2000.0 0 ]
 }
 Receiver {
   translation 0.118 0 0.09525
   name "beacon_ir_receiver" type "infra-red" channel 12
-  aperture 1.0471975511965976
+  aperture 0.6981317007977318
 }
 GPS { name "ground_truth_position" }
 InertialUnit { name "ground_truth_attitude" }

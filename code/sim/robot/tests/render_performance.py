@@ -4,7 +4,7 @@ import json
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-from record_performance import OUT, GOALS
+from record_performance import OUT, nav_goals
 
 MEDIA = Path(__file__).resolve().parents[4]/"media/performance"
 MEDIA.mkdir(parents=True, exist_ok=True)
@@ -24,7 +24,7 @@ def field_xy(raw):
 
 def route(row):
     ids = row["data"]["navigator"]["path"]
-    return [field_xy([min(8000,1100+200*(i%36)),min(8000,1100+200*(i//36))]) for i in ids]
+    return [field_xy([min(8000,1100+200*(i%36)),min(8000,1100+200*(i//36))]) for i in ids if 0 <= i < 36*36]
 
 def draw_view(size,center,scale,rows,i,case,leg):
     im = Image.new("RGB",size,"#d6dfe0")
@@ -64,7 +64,7 @@ def draw_view(size,center,scale,rows,i,case,leg):
         a=math.radians(bearing)
         line([(x,y),(x+length/1000*math.cos(a),y+length/1000*math.sin(a))],BLUE,3)
     if case.startswith("nav"):
-        for j,g in enumerate(GOALS):
+        for j,g in enumerate(nav_goals(case)):
             x,y=field_xy(g)
             dot(x,y,5,"#874856" if j==min(2,r["leg"]) else "#ab999b")
             u,v=point(x,y)
@@ -88,9 +88,9 @@ def draw_view(size,center,scale,rows,i,case,leg):
 def save(frames,path,duration):
     frames[0].save(path,save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2,optimize=True)
 
-def render(case,rows):
+def render(case,rows,output_name=None,trace_dir=None):
     legs=[]
-    path=OUT/case/"legs.csv"
+    path=(trace_dir or OUT/case)/"legs.csv"
     if path.exists():
         with path.open() as f:
             legs=[list(map(float,row)) for row in csv.reader(f)]
@@ -103,7 +103,7 @@ def render(case,rows):
         data=r["data"]
         state=data["state"]["status"]
         nav=data["navigator"]
-        leg=next((v for v in reversed(legs) if v[0]<=t*1000),None) if case=="nav-naive" and nav["mode_name"] in ("Planning","FollowingPath") else None
+        leg=next((v for v in reversed(legs) if v[0]<=t*1000),None) if case.startswith("nav-") and case.endswith("naive") and nav["mode_name"] in ("Planning","FollowingPath") else None
         im=Image.new("RGB",(874,390),"#f6f8f7")
         d=ImageDraw.Draw(im)
         title=case.replace("astar","A*").replace("nav-","Navigation / ").replace("-"," ").capitalize().replace("a*","A*")
@@ -120,8 +120,12 @@ def render(case,rows):
             val=f"Whisker {math.degrees(r['whisker']):.1f} deg"
         elif case=="stamina":
             val=f"Stamina {data['tophat']['stamina']}"
-        elif case=="ramp":
+        elif case=="ramp" or case.startswith(("nav-ramp-","nav-entry-")):
             val=f"Axle height {r['pos'][2]*100:.1f} cm"
+        elif case.startswith("one-cube") and r["hits"]:
+            captured = r["hits"][0]["cube"]
+            scored = r.get("scores", {}).get(str(int(captured.split("_")[-1])))
+            val = f"{captured.replace('_', ' ').title()} {'scored' if scored else 'captured'}"
         elif case.startswith(("turn","beacon","find","active")):
             val=f"Beacon {str(hz)+' Hz' if hz>0 else 'unread'}"
         else:
@@ -135,7 +139,7 @@ def render(case,rows):
         d.text((282,354),"Cube 01",font=S,fill=INK)
         d.text((645,354),f"Wheels {motor['leftRequestedRPM']:.0f} / {motor['rightRequestedRPM']:.0f} RPM",font=S,fill=INK)
         frames.append(im)
-    save(frames,MEDIA/(case+".gif"),100)
+    save(frames,MEDIA/((output_name or case)+".gif"),100)
 
 def render_bus():
     samples=list(csv.reader((OUT/"bus/trace.csv").open()))
@@ -153,7 +157,14 @@ def render_bus():
 
 if __name__=="__main__":
     import sys
-    for case in sys.argv[1:] or sorted(p.parent.name for p in OUT.glob("*/finish.json")):
-        rows=[json.loads(s) for s in (OUT/case/"trace.jsonl").read_text().splitlines()]
-        render(case,rows)
-    render_bus()
+    folders = sys.argv[1:] or sorted(p.parent.name for p in OUT.glob("*/finish.json"))
+    for folder in folders:
+        if folder == "bus":
+            continue
+        source = OUT / folder
+        metadata = source / "recording.json"
+        run = json.loads(metadata.read_text()) if metadata.exists() else {"case": folder, "gif_name": folder}
+        rows = [json.loads(line) for line in (source / "trace.jsonl").read_text().splitlines()]
+        render(run["case"], rows, run["gif_name"], source)
+    if (not sys.argv[1:] or "bus" in folders) and (OUT / "bus/trace.csv").exists():
+        render_bus()

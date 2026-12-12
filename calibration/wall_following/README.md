@@ -50,11 +50,11 @@ tracking RMSE from 7.14 to 12.06 RPM.
 
 ## Wall-Following Settings We Kept
 
-The native simulator build enables `TEAM12_HILL_WALL_CALIBRATION=1`. Physical
-builds keep the 10/8 RPM settings and ±20 RPM turns. Both builds use
-`frontTop` for wall following. The hardware driver currently populates only
-`frontBottom` and `frontRight`, so wall follow waits for a valid upper reading.
-The table below describes the simulator profile.
+The native simulator build used for the recordings below enabled `TEAM12_HILL_WALL_CALIBRATION=1`. At the time, physical
+builds used the 10/8 RPM settings and ±20 RPM turns. Both builds used
+`frontTop` for wall following. That hardware driver populated only
+`frontBottom` and `frontRight`, so wall following waited for a valid upper reading.
+The table below describes that historical simulator profile. Current Webots builds use the default firmware profile, which reads the lower front and right sensors.
 
 | Setting | Value |
 | --- | --- |

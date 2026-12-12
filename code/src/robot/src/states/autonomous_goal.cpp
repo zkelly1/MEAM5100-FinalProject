@@ -1,5 +1,6 @@
 #include "../data/vive_calibration.h"
 #include "autonomous_goal.h"
+#include "../sensors/motor/motor.h"
 #include <cstring>
 #include "autonomous_find_cube.h"
 #include "autonomous_find_beacon.h"
@@ -10,7 +11,6 @@
 
 static constexpr double PI_VALUE = 3.14159265358979323846;
 static constexpr double RADIANS_TO_DEGREES = 180.0 / PI_VALUE;
-static constexpr double MS_PER_MINUTE = 60000.0;
 
 const char *const GOAL_STATUS_STRS[GOAL_STATUS_COUNT] = {
     "FINDING_CUBE",
@@ -32,23 +32,18 @@ static const GoalApproach *activeApproach = nullptr;
 static VivePoseSamples scoringSamples{};
 static bool scoringMoveReady = false;
 static float scoringTurnRpm = 0;
-static uint32_t scoringTurnMs = 0;
-static uint32_t scoringDriveMs = 0;
-static uint32_t scoringElapsedMs = 0;
-static uint32_t scoringLastMs = 0;
-static bool scoringRunning = false;
+static double scoringTurnRevs = 0, scoringDriveRevs = 0;
+enum class ScoreMove { TURN, DRIVE, EXTEND };
+static ScoreMove scoreMove = ScoreMove::TURN;
+static EncoderMove goalMove{};
 
-static const TimedGoalRoute *naiveActiveRoute = nullptr;
+static const GoalRoute *naiveActiveRoute = nullptr;
 static unsigned naiveCommandIndex = 0;
-static uint32_t naiveLastUpdateMs = 0;
-static uint32_t naiveCommandElapsedMs = 0;
-static bool naiveCommandRunning = false;
 
 void resetGoal() {
     naiveActiveRoute = nullptr;
     naiveCommandIndex = 0;
-    naiveCommandRunning = false;
-    naiveCommandElapsedMs = 0;
+    goalMove = {};
     goalMethod = AUTONOMOUS_GOAL_METHOD::A_STAR;
     goalStatus = GoalStatus::FINDING_CUBE;
     activeGoal = {};
@@ -57,8 +52,7 @@ void resetGoal() {
     activeApproach = nullptr;
     scoringSamples = {};
     scoringMoveReady = false;
-    scoringRunning = false;
-    scoringElapsedMs = 0;
+    scoreMove = ScoreMove::TURN;
     resetCubeSearch();
     resetBeaconSearch(); // Also clears navigation from the previous goal.
 }
@@ -116,16 +110,8 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
 
         // Once we reach the approach point, turn toward the goal, drive up to it, and lift the cube in.
         case GoalStatus::SCORING: {
-            // If the wheels were running on the last loop, count that time toward the move.
-            // This lets us pause for stamina and pick up where we stopped.
-            const uint32_t nowMs = millis();
-            if (scoringRunning) {
-                scoringElapsedMs += nowMs - scoringLastMs;
-            }
-            scoringLastMs = nowMs;
-            scoringRunning = false;
-
             if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0)) {
+                goalMove.pause();
                 updateMotorRPM(motorInput);
                 break;
             }
@@ -173,48 +159,31 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
                     break;
                 }
 
-                // As in naive navigation, use the wheel travel and the commanded RPM
-                // to time the turn and the straight drive. Save both times before we move.
                 const double turnRevs = std::fabs(headingError) / 360.0
                                       * NAV_TRACK_WIDTH_MM / NAV_WHEEL_DIAMETER_MM;
                 scoringTurnRpm = headingError > 0 ? NAV_NAIVE_TURN_SPEED_RPM : -NAV_NAIVE_TURN_SPEED_RPM;
-                scoringTurnMs = std::lround(turnRevs * MS_PER_MINUTE / NAV_NAIVE_TURN_SPEED_RPM);
-                scoringDriveMs = std::lround(driveMm * MS_PER_MINUTE /
-                                             (PI_VALUE * NAV_WHEEL_DIAMETER_MM * AUTONOMOUS_GOAL_DRIVE_RPM));
+                scoringTurnRevs = turnRevs;
+                scoringDriveRevs = driveMm / (PI_VALUE * NAV_WHEEL_DIAMETER_MM);
                 scoringMoveReady = true;
             }
 
-            // The release point is where we expect the axle to be after the timed turn and drive.
-            const uint32_t releaseMs = scoringTurnMs + scoringDriveMs;
-
-            // While shouldExtendArms is false, keep the cube tucked in the bay. Once we've spent
-            // the planned time moving, command both arms to extend and hold them there.
-            const bool shouldExtendArms = scoringElapsedMs >= releaseMs;
+            if (scoreMove == ScoreMove::TURN && goalMove.moveWheels(motor, motorInput, -scoringTurnRpm,
+                    scoringTurnRpm, scoringTurnRevs, scoringTurnRevs)) {
+                scoreMove = ScoreMove::DRIVE;
+            }
+            if (scoreMove == ScoreMove::DRIVE && goalMove.moveWheels(motor, motorInput, AUTONOMOUS_GOAL_DRIVE_RPM,
+                    AUTONOMOUS_GOAL_DRIVE_RPM, scoringDriveRevs, scoringDriveRevs)) {
+                scoreMove = ScoreMove::EXTEND;
+            }
+            const bool shouldExtendArms = scoreMove == ScoreMove::EXTEND;
             ArmsInput armsInput{};
             armsInput.scoop = {shouldExtendArms ? SCOOP_MAX_ANGLE_DEGREES : SCOOP_TUCKED, true};
             armsInput.swing = {shouldExtendArms ? SWING_MAX_ANGLE_DEGREES : SWING_TUCKED, true};
 
-            if (scoringElapsedMs < scoringTurnMs) {
-                // First, run the wheels in opposite directions to turn in place.
-                // The sign of scoringTurnRpm was picked from the heading error.
-                motorInput.leftRpm = -scoringTurnRpm;
-                motorInput.rightRpm = scoringTurnRpm;
-                scoringRunning = true;
-
-            } else if (scoringElapsedMs < releaseMs + AUTONOMOUS_GOAL_EXTEND_MS) {
-                // Once the turn is done, drive straight toward the opening with the cube tucked.
-                // At releaseMs the arms start opening, but we keep driving for the extension
-                // time so the scoop can lift the cube over the lip while we're pushing forward.
-                motorInput.leftRpm = AUTONOMOUS_GOAL_DRIVE_RPM;
-                motorInput.rightRpm = AUTONOMOUS_GOAL_DRIVE_RPM;
-                scoringRunning = true;
-
-            } else {
-                // We've finished pushing. The wheel commands default to zero on this loop,
-                // and shouldExtendArms is still true, so we stop with both arms extended.
+            if (shouldExtendArms && goalMove.moveWheels(motor, motorInput, AUTONOMOUS_GOAL_DRIVE_RPM,
+                    AUTONOMOUS_GOAL_DRIVE_RPM, AUTONOMOUS_GOAL_EXTEND_TURNS, AUTONOMOUS_GOAL_EXTEND_TURNS)) {
                 goalStatus = GoalStatus::SCORED;
             }
-
             updateArms(armsInput);
             updateMotorRPM(motorInput);
             break;
@@ -237,33 +206,17 @@ static GoalStatus autonomous_goal_a_star(const WebReading &webInput,
     return goalStatus;
 }
 
-static GoalStatus autonomous_goal_naive(const StaminaReading &stamina)
+static GoalStatus autonomous_goal_naive(const StaminaReading &stamina, const MotorReading &motor)
 {
-    // Once the goal is selected, start its timed route and keep it between loops.
+    // Once the goal is selected, start its encoder route and keep it between loops.
     if (!naiveActiveRoute && activeApproach) {
-        for (const TimedGoalRoute &route : TIMED_GOAL_ROUTES) {
+        for (const GoalRoute &route : GOAL_ROUTES) {
             if (std::strcmp(activeApproach->name, route.goal) == 0) {
                 naiveActiveRoute = &route;
                 break;
             }
         }
     }
-
-    // Count the time we actually spent on the current command.
-    const uint32_t now = millis();
-    if (naiveCommandRunning) {
-        naiveCommandElapsedMs += now - naiveLastUpdateMs;
-
-        // Once we've driven for the full duration, start the next command at zero.
-        const GoalMotorCommand &command = naiveActiveRoute->commands[naiveCommandIndex];
-        if (naiveCommandElapsedMs >= command.durationMs) {
-            ++naiveCommandIndex;
-            naiveCommandElapsedMs = 0;
-        }
-    }
-
-    naiveLastUpdateMs = now;
-    naiveCommandRunning = false;
 
     // Start with the wheels stopped and the scoop tucked around the cube.
     MotorInput motorInput{};
@@ -272,8 +225,11 @@ static GoalStatus autonomous_goal_naive(const StaminaReading &stamina)
     ArmsInput armsInput{};
     armsInput.scoop = {SCOOP_TUCKED, true};
 
-    // Hold still until we receive a goal with a timed route.
-    if (!naiveActiveRoute) {
+    // Hold still until we receive a goal with an encoder route.
+    if (ROBOT_TOPHAT_IS_CONNECTED && (!stamina.valid || stamina.points == 0)) {
+        goalMove.pause();
+        armsInput.scoop.valid = false;
+    } else if (!naiveActiveRoute) {
         goalStatus = GoalStatus::FINDING_CUBE;
 
     // Otherwise, let's get the route to the goal
@@ -281,33 +237,26 @@ static GoalStatus autonomous_goal_naive(const StaminaReading &stamina)
         const auto &commands = naiveActiveRoute->commands;
 
         // A short route ends at the first empty row. A full route ends after the last row.
-        if (naiveCommandIndex < AUTONOMOUS_GOAL_NAIVE_MAX_GOAL_COMMANDS && commands[naiveCommandIndex].durationMs > 0) {
+        if (naiveCommandIndex < AUTONOMOUS_GOAL_NAIVE_MAX_GOAL_COMMANDS && (commands[naiveCommandIndex].leftTurns > 0 || commands[naiveCommandIndex].rightTurns > 0)) {
             const GoalMotorCommand &command = commands[naiveCommandIndex];
 
             // Drive the wheels at the speeds saved for this part of the route.
-            motorInput.leftRpm = command.leftRpm;
-            motorInput.rightRpm = command.rightRpm;
+            if (goalMove.moveWheels(motor, motorInput, command.leftRpm, command.rightRpm,
+                             command.leftTurns, command.rightTurns)) {
+                ++naiveCommandIndex;
+            }
 
             if (command.extendScoop) {
                 armsInput.scoop.angleDegrees = SCOOP_MAX_ANGLE_DEGREES;
             }
 
-            // Report which part we're driving and let its timer run.
+            // Report which part we're driving.
             goalStatus = command.extendScoop ? GoalStatus::SCORING : GoalStatus::NAVIGATING_TO_GOAL;
-            naiveCommandRunning = true;
         } else if (!ROBOT_TOPHAT_IS_CONNECTED || (stamina.valid && stamina.points > 0)) {
             // We're lined up. Keep the wheels stopped and kick the cube toward the goal.
             goalStatus = GoalStatus::SCORED;
             armsInput.scoop.angleDegrees = SCOOP_MAX_ANGLE_DEGREES;
         }
-    }
-
-    // If we're out of stamina, pause the drive timer and hold the current arm position.
-    if (ROBOT_TOPHAT_IS_CONNECTED && stamina.valid && stamina.points == 0) {
-        motorInput.leftRpm = 0.0f;
-        motorInput.rightRpm = 0.0f;
-        naiveCommandRunning = false;
-        armsInput.scoop.valid = false;
     }
 
     updateMotorRPM(motorInput);
@@ -497,7 +446,7 @@ GoalStatus autonomous_goal(const WebReading &webInput,
                     break;
 
                 case AUTONOMOUS_GOAL_METHOD::NAIVE:
-                    autonomous_goal_naive(stamina);
+                    autonomous_goal_naive(stamina, motor);
                     break;
             }
             break;

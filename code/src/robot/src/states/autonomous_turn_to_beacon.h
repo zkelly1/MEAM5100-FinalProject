@@ -9,8 +9,8 @@ constexpr std::pair<float, float> BEACON_DETECTION_TURN_SPEED{-20.0f, 20.0f};
 // Number of stationary Vive position samples used to establish the sweep heading.
 constexpr uint32_t AUTONOMOUS_TURN_TO_BEACON_N_SAMPLES_PER_POINT = 10;
 
-// Elapsed time in the rotating state before taking the next heading measurement.
-constexpr uint32_t AUTONOMOUS_TURN_TO_BEACON_ROTATION_TIME_MS = 500;
+// Wheel travel in the rotating state before taking the next heading measurement.
+constexpr float BEACON_SWEEP_WHEEL_TURNS = 1.0f / 6.0f;
 
 // Valid headings are between -180 and 180 degrees.
 #define UNDEFINED (-1000.0f)

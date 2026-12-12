@@ -37,7 +37,11 @@ def trial_pose(goal, method):
     return side*.38735, .59, .217, -math.pi/2
 
 
-def controller(goal, output, method="naive"):
+def opposite_half(start_x, goal):
+    return (goal.startswith('red') and start_x > 0) or (goal.startswith('blue') and start_x < 0)
+
+
+def controller(goal, output, method="naive", pose=None):
     sys.path.insert(0, str(ROBOT / 'controllers/robot_io'))
     import robot_io
 
@@ -55,11 +59,13 @@ def controller(goal, output, method="naive"):
         floor = robot.getFromDef(goal.upper().replace(' ', '_') + '_GOAL_FLOOR')
         cx, cy, cz = floor.getPosition()
     entry = None
-    finished = False
+    start_x = None
+    finished_ms = None
+    observation_ms = 1000 + 1000 * float(os.environ.get('TEAM12_OBSERVATION_SECONDS', 120))
 
     class GoalTrial:
         def take(self):
-            nonlocal entry
+            nonlocal entry, start_x
             ms = round(robot.getTime() * 1000)
             if ms == 800:
                 # Place the regulation cube in the tucked bay once, then let physics move it.
@@ -68,9 +74,11 @@ def controller(goal, output, method="naive"):
                 cube.getField('translation').setSFVec3f([
                     pose[i*4+3] + sum(pose[i*4+j]*value for j, value in enumerate(local))
                     for i in range(3)])
-                cube.getField('rotation').setSFRotation([0, 0, 1, trial_pose(goal, method)[3]])
+                cube.getField('rotation').setSFRotation([0, 0, 1, (pose or trial_pose(goal, method))[3]])
                 cube.resetPhysics()
             if ms in (100, 1000):
+                if ms == 1000:
+                    start_x = body.getPosition()[0]
                 cmd = {'state': {'requested_state_idx': 3 if ms == 1000 else 0,
                                  'args': {'method': method, 'goal': goal}},
                        'motor': {'leftRPM': 0, 'rightRPM': 0},
@@ -93,22 +101,29 @@ def controller(goal, output, method="naive"):
                 in_goal = end_x <= side*x < end_x + .01 and abs(y) < opening/2 and z > sill
             if in_goal and entry is None and ms > 1000:
                 entry = {'seconds_from_start': (ms-1000)/1000, 'cube_xyz_m': [x, y, z]}
-            if ms == (11000 if method == 'a*' else 23000):
-                scored = entry is not None and (finished or method == 'naive')
-                if high and scored:
-                    scored = entry['seconds_from_start'] < 21.5
-                output.write_text(json.dumps({'goal': goal, 'scored': scored, 'entry': entry,
-                                              'final_cube_xyz_m': [x, y, z]}))
+            entered = entry is not None and (
+                not high or ms - 1000 >= 1000 * (entry['seconds_from_start'] + 1))
+            # Keep sampling after the firmware finishes so the released cube can settle.
+            settled = finished_ms is not None and ms - finished_ms >= 2000
+            if entered or settled or ms >= observation_ms:
+                scored = entered and opposite_half(start_x, goal)
+                outcome = 'scored' if scored else 'missed' if settled else 'incomplete'
+                if entered and not scored:
+                    outcome = 'same-side entry'
+                output.write_text(json.dumps({'goal': goal, 'scored': scored, 'outcome': outcome, 'start_x_m': start_x,
+                                              'entry': entry, 'final_cube_xyz_m': [x, y, z]}))
                 robot.simulationQuit(0)
-            if method == 'a*' and ms > 1000 and ms % 100 == 0:
+                return None
+            if ms > 1000 and ms % 100 == 0:
                 return {'method': 'GET', 'body': ''}
             return None
 
         def complete(self, request, result):
-            nonlocal finished
+            nonlocal finished_ms
             if request['method'] == 'GET':
                 state = json.loads(result[1])['state']
-                finished |= state['current_state_idx'] == 0 and state['previous_state_idx'] == 3
+                if finished_ms is None and state['current_state_idx'] == 0 and state['previous_state_idx'] == 3:
+                    finished_ms = round(robot.getTime() * 1000)
             elif result[0] != 202:
                 raise RuntimeError(result)
 
@@ -118,21 +133,22 @@ def controller(goal, output, method="naive"):
     robot_io.main()
 
 
-def run(webots, goal, project, method="naive"):
+def run(webots, goal, project, method="naive", pose=None):
     project = project / goal.replace(' ', '_')
     probe = project / 'controllers/goal_probe'
     probe.mkdir(parents=True)
     worlds = project / 'worlds'
     worlds.mkdir()
     output = project / 'result.json'
+    pose = pose or trial_pose(goal, "naive")
     (probe / 'goal_probe.py').write_text(
         f'import sys\nsys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n'
-        f'from pathlib import Path\nfrom run_goal_trials import controller\ncontroller({goal!r}, Path({str(output)!r}), {method!r})\n')
+        f'from pathlib import Path\nfrom run_goal_trials import controller\ncontroller({goal!r}, Path({str(output)!r}), {method!r}, {pose!r})\n')
     world = (WORLD / 'worlds/full_game_map.wbt').read_text()
-    world = world.replace('../../robot/protos/', str(ROBOT/'protos')+'/')
-    world = world.replace('../textures/', str(WORLD/'textures')+'/')
+    world = world.replace('../../robot/protos/', (ROBOT/'protos').as_posix()+'/')
+    world = world.replace('../textures/', (WORLD/'textures').as_posix()+'/')
     world = world.replace('controller "beacon_emitter"', 'controller "<none>"')
-    x, y, z, yaw = trial_pose(goal, method)
+    x, y, z, yaw = pose
     world, count = re.subn(r'Team12Robot \{ translation [^}]+}', f'Team12Robot {{ controller "goal_probe" '
                            f'translation {x} {y} {z} rotation 0 0 1 {yaw} }}', world)
     if count != 1:
@@ -149,8 +165,24 @@ if __name__ == '__main__':
     parser.add_argument('--webots', default='/Applications/Webots.app/Contents/MacOS/webots')
     parser.add_argument('--method', choices=['naive', 'a*'], default='naive')
     parser.add_argument('--goal', choices=STARTS, action='append')
+    parser.add_argument('--start-pose', nargs=4, type=float, metavar=('X', 'Y', 'Z', 'YAW'),
+                        help='Axle start in field meters and heading in degrees from +X')
+    parser.add_argument('--near-goal', action='store_true', help='Use the close A* approach as a release diagnostic')
     args = parser.parse_args()
+    if args.start_pose and (args.near_goal or len(args.goal or []) != 1):
+        parser.error('--start-pose requires one --goal and is exclusive with --near-goal')
+    if args.near_goal and args.method != 'a*':
+        parser.error('--near-goal applies to A* release diagnostics')
+    pose = None
+    if args.start_pose:
+        x, y, z, yaw = args.start_pose
+        if not all(math.isfinite(v) for v in args.start_pose):
+            parser.error('The starting pose must contain four finite numbers')
+        pose = (x, y, z, math.radians(yaw))
     with tempfile.TemporaryDirectory(prefix='team12-goal-trials-') as tmp:
-        results = [run(args.webots, goal, Path(tmp), args.method) for goal in (args.goal or STARTS)]
+        results = [run(args.webots, goal, Path(tmp), args.method,
+                       trial_pose(goal, args.method) if args.near_goal else pose) for goal in (args.goal or STARTS)]
     print(json.dumps(results, indent=2))
+    if args.near_goal:
+        sys.exit(0 if all(result['outcome'] == 'same-side entry' for result in results) else 1)
     sys.exit(0 if all(result['scored'] for result in results) else 1)

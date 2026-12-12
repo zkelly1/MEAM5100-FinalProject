@@ -118,9 +118,10 @@ def generate():
   }}
 }}''')
     for side,yaw in [('front_bottom',0),('front_top',0),('front_right',-math.pi/2),('back_right',-math.pi/2),('cube_bay',math.pi/2)]:
+        # All five mounts use the VL53L0X. Sample its full 25-degree cone.
         children.append(f'''DistanceSensor {{
   translation {vec(a[side+'_sensor'])} rotation 0 0 1 {yaw}
-  name "{side.replace('_', ' ')}" type "generic" numberOfRays 1
+  name "{side.replace('_', ' ')}" type "generic" numberOfRays 9 aperture {math.radians(25):.6f}
   lookupTable [ 0 0 0, {a['sensor_max_range']} {a['sensor_max_range']*1000} 0 ]
 }}''')
     children.append(f'''Receiver {{

@@ -1,3 +1,4 @@
+from test_dashboard_bridge import wheel_travel
 """Check path following through the compiled firmware and its HTTP interface."""
 import json
 import math
@@ -42,7 +43,7 @@ class NavigationTests(unittest.TestCase):
         self.assertLessEqual(math.dist(self.data()['navigator']['startPosXY'], [4550,6850]), 4)
         for _ in range(20):
             wheels = self.step(cmd)
-        self.assertEqual(wheels, (35,35))
+        self.assertEqual(wheels, (60,60))
         self.assertEqual(self.data()['navigator']['mode_name'], 'FollowingPath')
         self.assertEqual(self.data()['navigator']['goalPosXY'], [4950,6850])
 
@@ -53,15 +54,16 @@ class NavigationTests(unittest.TestCase):
         self.start([2300,4100])
         self.assertEqual(len(self.data()['navigator']['path']), 10)
         for _ in range(20):
-            if self.step() == (35,35):
+            if self.step() == (60,60):
                 break
         else:
             self.fail('Never started first drive')
         start = self.now
-        duration = round((1000 * 1524 / 7000) * 60000 / (35 * math.pi * 70))
         self.inputs['vive']['readings_synced'] = False
-        self.assertEqual(requested_motor_at(self.firmware, self.inputs, start+duration-10), (35,35))
-        self.assertEqual(requested_motor_at(self.firmware, self.inputs, start+duration+10), (0,0))
+        wheel_travel(self.firmware, self.inputs, start+100, 430, 430)
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, start+100), (60,60))
+        wheel_travel(self.firmware, self.inputs, start+200, 25, 25)
+        self.assertEqual(requested_motor_at(self.firmware, self.inputs, start+200), (0,0))
 
     def test_beacon_turn_skips_unpaired_samples(self):
         cmd = command(5)
@@ -83,7 +85,7 @@ class NavigationTests(unittest.TestCase):
         self.start([4950,6850])
         for _ in range(20):
             wheels = self.step()
-        self.assertEqual(wheels, (35,35))
+        self.assertEqual(wheels, (60,60))
         self.inputs['stamina'] = 0
         self.assertEqual(self.step(), (0,0))
         self.inputs['stamina'] = 100
@@ -114,6 +116,7 @@ class NavigationTests(unittest.TestCase):
         x, y, yaw = (3650-1000)*sx-40, (3050-1000)*sy, 0.0
 
         planned = []
+        left_edges = right_edges = 0.0
         for tick in range(8000):
             self.inputs['vive'].update(**vive_at(1000+x/sx, 1000+y/sy, math.degrees(yaw)))
             cmd = command(1, goal=[5650,3050]) if tick == 0 else None
@@ -125,6 +128,9 @@ class NavigationTests(unittest.TestCase):
                 self.assertEqual((left,right), (0,0))
                 self.assertLessEqual(math.hypot(x-(5650-1000)*sx, y-(3050-1000)*sy), 50.5)
                 break
+            left_edges += abs(left)*.01*451.74/60
+            right_edges += abs(right)*.01*451.74/60
+            self.inputs["encoder_counts"] = [int(left_edges),int(right_edges)]
             left *= math.pi*70/60
             right *= math.pi*70/60
             advance = (left+right)/2*.01

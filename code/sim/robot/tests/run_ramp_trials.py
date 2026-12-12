@@ -185,8 +185,8 @@ def main():
     original = header.read_text()
     navigation = header.with_suffix('.cpp')
     original_navigation = navigation.read_text()
-    if args.forward_rpm is not None and not 0 < args.forward_rpm <= 100:
-        p.error('--forward-rpm must be greater than zero and at most 100')
+    if args.forward_rpm is not None and not 0 < args.forward_rpm <= 75:
+        p.error('--forward-rpm must be greater than zero and at most 75')
     try:
         if args.forward_rpm is not None:
             updated, count = re.subn(r'(NAV_NAIVE_FORWARD_SPEED_RPM = )[0-9.]+f',
