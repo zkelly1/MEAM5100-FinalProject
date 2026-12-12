@@ -1,0 +1,154 @@
+{
+  "active-astar": {
+    "base_case": "astar-red-high",
+    "goal": "red high",
+    "start_pose": [
+      0.1,
+      0.59,
+      0.217,
+      -110
+    ],
+    "cube_offset_m": [
+      0.092,
+      0.016
+    ],
+    "overrides": {
+      "autonomous_goal.h": [
+        [
+          "constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 50.0f;",
+          "constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 40.0f;"
+        ],
+        [
+          "    {\"red high\",  {3940, 6613}, -90, 110},",
+          "    {\"red high\",  {3900, 6613}, -90, 110},"
+        ]
+      ],
+      "autonomous_find_cube.h": [
+        [
+          "constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 60;",
+          "constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 100;"
+        ]
+      ]
+    }
+  },
+  "active-naive": {
+    "base_case": "naive-red-high",
+    "goal": "red high",
+    "start_pose": [
+      0.12,
+      0.54,
+      0.217,
+      -110
+    ],
+    "cube_offset_m": [
+      0.095,
+      0.009
+    ],
+    "overrides": {
+      "autonomous_goal.h": [
+        [
+          "        {42, 42, 2.65, 2.65},",
+          "        {22, -22, 0.215, 0.215},\n        {42, 42, 2.5, 2.5},"
+        ]
+      ]
+    }
+  },
+  "one-cube-blue-astar": {
+    "base_case": "astar-blue-high",
+    "goal": "blue high",
+    "start_pose": [
+      -0.16,
+      0.46,
+      0.217,
+      0
+    ],
+    "cube_offset_m": [
+      0.18,
+      0.009
+    ],
+    "loose_cube_z_m": 0.2423,
+    "disable_capture_timeout": true,
+    "overrides": {
+      "autonomous_goal.h": [
+        [
+          "constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 50.0f;",
+          "constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 45.0f;"
+        ]
+      ],
+      "autonomous_find_cube.h": [
+        [
+          "constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 60;",
+          "constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 85;"
+        ]
+      ]
+    }
+  },
+  "astar-red-low": {
+    "base_case": "astar-red-high",
+    "goal": "red low",
+    "start_pose": [
+      1.67,
+      -0.28,
+      0.001,
+      175.35
+    ],
+    "cube_offset_m": [
+      0.095,
+      0.009
+    ],
+    "overrides": {
+      "autonomous_goal.h": [
+        [
+          "    {\"red low\",   {1591, 4427}, 175.35, 196},",
+          "    {\"red low\",   {2750, 4190}, 175, 735},"
+        ]
+      ],
+      "autonomous_navigate.h": [
+        [
+          "constexpr int AUTO_NAV_A_STAR_SMOOTHING_FACTOR = 12;",
+          "constexpr int AUTO_NAV_A_STAR_SMOOTHING_FACTOR = 48;"
+        ],
+        [
+          "constexpr float NAV_NAIVE_MAX_DRIVE_MM = 800.0f;",
+          "constexpr float NAV_NAIVE_MAX_DRIVE_MM = 4000.0f;"
+        ],
+        [
+          "constexpr float NAV_NAIVE_FORWARD_SPEED_RPM = 35.0f;",
+          "constexpr float NAV_NAIVE_FORWARD_SPEED_RPM = 50.0f;"
+        ]
+      ]
+    }
+  },
+  "astar-red-high": {
+    "base_case": "astar-red-high",
+    "goal": "red high",
+    "start_pose": [
+      0.07,
+      0.57,
+      0.217,
+      -160
+    ],
+    "cube_offset_m": [
+      0.095,
+      0.009
+    ],
+    "overrides": {
+      "autonomous_goal.h": [
+        [
+          "constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 50.0f;",
+          "constexpr float AUTONOMOUS_GOAL_DRIVE_RPM = 40.0f;"
+        ],
+        [
+          "    {\"red high\",  {3940, 6613}, -90, 110},",
+          "    {\"red high\",  {3900, 6613}, -90, 110},"
+        ]
+      ],
+      "autonomous_find_cube.h": [
+        [
+          "constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 60;",
+          "constexpr uint16_t FIND_CUBE_CUBE_DETECTION_THRESHOLD_MM = 100;"
+        ]
+      ]
+    }
+  }
+}

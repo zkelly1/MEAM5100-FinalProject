@@ -16,6 +16,7 @@ SIM = Path(__file__).resolve().parents[2]
 IO = SIM / "robot/controllers/robot_io"
 OUT = SIM / "robot/firmware/build/encoder-performance"
 GOALS = [[2969, 5051], [4500, 4900], [6100, 5100]]
+SCORING_DEMOS = json.loads(Path(__file__).with_name("scoring_demos.json").read_text())
 CASES = ["bus", "manual", "ramp", "stamina", "stationary", "moving", "beacon", "find", "turn-timed",
          "turn-vive", "cube", "three-cubes", "three-cubes-naive", "wall", "nav-naive", "nav-astar",
          "active-naive", "active-astar", "wall-field", "wall-medium", "wall-hard"] + [
@@ -115,6 +116,9 @@ class Recorder:
             offset = (.095 if loaded else .20, .009, .0254)
             if self.profile == "platform-shot" and c == "astar-blue-high":
                 offset = (.075, .024, .0254)
+            if self.profile == "scoring-demo" and loaded:
+                forward, left = SCORING_DEMOS[c]["cube_offset_m"]
+                offset = (forward, left, .0254)
             cube = self.cubes[0]
             cube.getField("translation").setSFVec3f([pose[i*4+3]+sum(pose[i*4+j]*v for j,v in enumerate(offset)) for i in range(3)])
             cube.getField("rotation").setSFRotation([0,0,1,yaw])
@@ -136,6 +140,8 @@ class Recorder:
             elif c.startswith("one-cube"):
                 if self.hits:
                     state, args = 3, {"method":"naive" if c.endswith("naive") else "a*", "goal":"blue low" if "-blue-" in c else "red low"}
+                    if self.profile == "scoring-demo":
+                        args["goal"] = SCORING_DEMOS[c]["goal"]
                 else:
                     state = 6
             elif c == "find":
@@ -272,6 +278,10 @@ def run(case, webots, start_pose=None, profile=None):
     world_name = f"wall_following_{wall_maps[case]}.wbt" if case in wall_maps else "full_game_map.wbt"
     world = (worlddir/world_name).read_text()
     world = re.sub(r'"(\.\./[^"\n]+)"',lambda m: '"'+(worlddir/m[1]).resolve().as_posix()+'"',world)
+    demo = SCORING_DEMOS[case] if profile == "scoring-demo" else None
+    if demo and start_pose is None:
+        x, y, z, degrees = demo["start_pose"]
+        start_pose = (x, y, z, math.radians(degrees))
     if profile == "platform-shot" and start_pose is None:
         poses = {"naive-red-high": (.17, .55, -158), "naive-blue-high": (-.17, .56, -22),
                  "astar-red-high": (.17, .52, -155.5), "astar-blue-high": (-.17, .52, -24.5)}
@@ -302,15 +312,16 @@ def run(case, webots, start_pose=None, profile=None):
         x,y,z,yaw = pose
         world = re.sub(r'Team12Robot \{[^}]*}', f'Team12Robot {{ controller "probe" translation {x} {y} {z} rotation 0 0 1 {yaw} }}',world)
     if case.startswith("one-cube") or (case == "cube" and profile == "one-cube"):
-        if profile == "one-cube":
+        if profile == "one-cube" or demo:
             # The single-cube fixture keeps the terrain and beacon from the full field.
             world = re.sub(r"(?ms)^DEF CUBE_(?!01\b)\d+ Solid \{.*?^\}\s*", "", world)
         # Begin with a loose cube ahead of the bay, with no cube loading during the run.
-        ahead, left = .18, .009
+        ahead, left = demo["cube_offset_m"] if demo else (.18, .009)
+        cube_height = demo["loose_cube_z_m"] if demo else .0258
         cx = x + ahead*math.cos(yaw) - left*math.sin(yaw)
         cy = y + ahead*math.sin(yaw) + left*math.cos(yaw)
         world = re.sub(r"(DEF CUBE_01 Solid \{\s+translation )[^\n]+",
-                       lambda match: match[1]+f"{cx} {cy} .0258", world, count=1)
+                       lambda match: match[1]+f"{cx} {cy} {cube_height}", world, count=1)
     if case in ("stationary","moving"):
         world += """
 DEF TARGET Solid { translation -1.15 -.45 .06 children [
@@ -320,7 +331,9 @@ DEF TARGET Solid { translation -1.15 -.45 .06 children [
  boundingObject USE W physics Physics {mass .001 density -1} } } ] boundingObject Box {size .18 .14 .12} }
 """
     gif_name = "sensitivity-red-high" if tuning_trial else case
-    if profile == "wall-circuit":
+    if demo:
+        gif_name = case + "-score"
+    elif profile == "wall-circuit":
         gif_name = case + "-circuit"
     elif profile == "wall-circuit-fast":
         gif_name = case + "-circuit-fast"
@@ -339,7 +352,7 @@ DEF TARGET Solid { translation -1.15 -.45 .06 children [
     src = src.replace("            calibration = result", "            if probe.observe(now, position, yaw, inputs, request, result): break\n            calibration = result")
     if profile:
         from performance_probe_build import prepare_demo
-        library = prepare_demo(SIM/"robot/firmware", out/"demo-firmware", profile, case)
+        library = prepare_demo(SIM/"robot/firmware", out/"demo-firmware", profile, case, demo)
         src = src.replace("from native import Firmware", f"sys.path.insert(0,{str(library)!r})\nfrom native import Firmware")
     elif (case.startswith("nav-") and case.endswith("naive")) or tuning_trial:
         from performance_probe_build import prepare
@@ -360,7 +373,7 @@ DEF TARGET Solid { translation -1.15 -.45 .06 children [
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--webots", required=True)
-    p.add_argument("--profile", choices=("wall-circuit", "wall-circuit-fast", "ramp-climb", "one-cube", "platform-shot", "low-delivery"))
+    p.add_argument("--profile", choices=("wall-circuit", "wall-circuit-fast", "ramp-climb", "one-cube", "platform-shot", "low-delivery", "scoring-demo"))
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--start-pose", nargs=4, type=float, metavar=("X", "Y", "Z", "YAW"),
                    help="Override the axle start in field meters and heading in degrees from +X")
@@ -368,6 +381,7 @@ if __name__ == "__main__":
     a = p.parse_args()
     if a.profile:
         matching = {
+            "scoring-demo": tuple(SCORING_DEMOS),
             "wall-circuit-fast": ("wall-hard",),
             "low-delivery": ("astar-blue-low",),
             "wall-circuit": ("wall", "wall-medium", "wall-hard", "wall-field"),

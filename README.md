@@ -288,6 +288,12 @@ For the standard trials, both methods used the same cross-field starting pose fo
 | Low | ![Red low A* approach, driven track, and lost cube](media/performance/astar-red-low.gif) | ![Blue low A* approach and cube beside the sill](media/performance/astar-blue-low.gif) |
 | High | ![Red high A* path and ramp approach](media/performance/astar-red-high.gif) | ![Blue high attempt reporting no path](media/performance/astar-blue-high.gif) |
 
+**Direct A* scores into both red goals with the bay check enabled.** For red low, the robot starts on the blue half at (1.67, -0.28) m facing 175.35 degrees. A* targets Vive (2750, 4190) in the clear lane. A 48-cell waypoint interval and 4000 mm maximum leg let the robot carry the cube through the straight section at 50 RPM. The final 735 mm drive at 175 degrees carried the original cube over the opposite sill at 18.86 s. For red high, the robot starts on the blue half of the platform at (0.07, 0.57) m facing -160 degrees. A* targets Vive (3900, 6613) with a 100 mm bay threshold and 40 RPM release drive. The original cube settled in red high at 6.58 s. Reproduce both with `--profile scoring-demo astar-red-low astar-red-high`.
+
+| Red low from across the field | Red high from across the platform |
+| --- | --- |
+| ![A* path and opposite red-low score](media/performance/astar-red-low-score.gif) | ![A* path and opposite red-high score](media/performance/astar-red-high-score.gif) |
+
 **Blue low with a simulator-only final approach.** From the same (-1.67, -0.24) m start and 4.25-degree heading as the baseline, A* stopped for lost bay readings and resumed after new detections. The loaded cube crossed the opposite blue sill at 46.80 s after the command. The goal approach still targets Vive (7409, 4573). The trial sets its release heading to -52 degrees, release drive to 145 mm, and scoring speed to 35 RPM. Reproduce with `--profile low-delivery astar-blue-low`.
 
 ![A* carrying the original cube across the field and scoring blue low](media/performance/astar-blue-low-delivery.gif)
@@ -320,6 +326,10 @@ For the standard trials, both methods used the same cross-field starting pose fo
 
 ![Continuous search, pickup, carry and opposite-side red-low score](media/performance/one-cube-naive.gif)
 
+**A* from a loose cube to blue high.** From (-0.16, 0.46) m on the red half of the platform, facing +X, Find Cube located the single loose cube staged 0.18 m ahead and 9 mm left. Its center entered the physical bay 2.20 s after the search command. The recorder then requested blue high using A*. The same cube settled in the opposite bin at 8.96 s and stayed there for the one-second scoring check. This run uses an 85 mm bay threshold and 45 RPM final drive. Only the simulator copy omits the ten-second capture-approach timeout. Pickup completed before the original timeout. Reproduce with `--profile scoring-demo one-cube-blue-astar`.
+
+![Find Cube, physical capture, and A* delivery to the opposite blue high bin](media/performance/one-cube-blue-astar-score.gif)
+
 **A* one-cube attempt.** From (1.69, -0.28) m facing 175.35 degrees, the robot captured cube 01 at 1.80 s after the search command. It stopped for a lost bay reading 8.4 s after the command and resumed navigation at 11.8 s after a new detection. Later it reported no path to red low from cell (18, 7). Cube 01 never crossed the sill. Other field cubes were present, so a later bay reading cannot identify which cube was detected.
 
 ![A* search, pickup, planned path, and unsuccessful red-low delivery](media/performance/one-cube-astar.gif)
@@ -332,7 +342,16 @@ For the standard trials, both methods used the same cross-field starting pose fo
 
 ### Autonomous Beacon Reading and Active-Goal Scoring
 
-**Both methods found the beacon and entered goal navigation. Neither scored.** From the standard start, the first sweep detected the red beacon in place. Both methods left the beacon search by 1.2 s on the recording clock. The naive run returned to manual without scoring. A* selected red high at Vive (3759, 6613), stopped for a lost bay reading, and resumed goal navigation once. It then lost the reading again and finished the observation searching for a cube. In the earlier firmware the initial front-receiver waypoint fell in blocked cell (34, 11) and the search kept restarting.
+**Beacon-selected goals from opposite platform halves.** Both runs begin on the blue half with one cube in the bay. The recorder requests the automatic goal. The firmware detects the 25 Hz beacon, selects red high, and delivers the original cube into that bin. The cube must remain in the bin for one second to count. Times below are relative to the command.
+
+| A* | Naive |
+| --- | --- |
+| Start at (0.10, 0.59) m, heading -110 degrees. The A* approach targets Vive (3900, 6613), with a 100 mm bay threshold and 40 RPM release drive. Scored at **13.64 s**. | Start at (0.12, 0.54) m, heading -110 degrees. After detection, pivot at 22/-22 RPM for 0.215 turns per wheel and drive forward 2.5 turns at 42 RPM. Scored at **6.04 s**. |
+| ![A* beacon selection and red high score](media/performance/active-astar-score.gif) | ![Naive beacon selection and red high score](media/performance/active-naive-score.gif) |
+
+Reproduce with `--profile scoring-demo active-astar active-naive`. The [saved simulator settings](code/sim/robot/tests/scoring_demos.json) include starting poses, cube offsets, and the changes applied to each disposable firmware build.
+
+**Earlier standard starts.** Both methods found the beacon and entered goal navigation. Neither scored from these starts. From the standard start, the first sweep detected the red beacon in place. Both methods left the beacon search by 1.2 s on the recording clock. The naive run returned to manual without scoring. A* selected red high at Vive (3759, 6613), stopped for a lost bay reading, and resumed goal navigation once. It then lost the reading again and finished the observation searching for a cube. In the earlier firmware the initial front-receiver waypoint fell in blocked cell (34, 11) and the search kept restarting.
 
 | A* with automatic goal selection | Naive with automatic goal selection |
 | --- | --- |

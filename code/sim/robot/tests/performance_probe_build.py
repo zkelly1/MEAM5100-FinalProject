@@ -41,9 +41,37 @@ def prepare(firmware, output, trial):
     (output/"build.py").write_text(build)
     shutil.copyfile(firmware/"native.py", output/"native.py")
 
-def prepare_demo(firmware, output, profile, case):
+def prepare_demo(firmware, output, profile, case, demo=None):
     """Apply a recorded demonstration profile inside the simulator build directory."""
     import re
+
+    if profile == "scoring-demo":
+        simulator = prepare_demo(firmware, output, "platform-shot", demo["base_case"])
+        states = output / "code/src/robot/src/states"
+        for filename, edits in demo["overrides"].items():
+            if filename not in ("autonomous_goal.h", "autonomous_find_cube.h", "autonomous_navigate.h"):
+                raise ValueError(f"Unknown simulator calibration header {filename}")
+            header = states / filename
+            code = header.read_text()
+            for old, new in edits:
+                if code.count(old) != 1:
+                    raise ValueError(f"Could not match {old} in {filename}")
+                code = code.replace(old, new)
+            header.write_text(code)
+        if demo.get("disable_capture_timeout"):
+            source = states / "autonomous_find_cube.cpp"
+            code = source.read_text()
+            timeout = """            // If we haven't captured the cube in time, stop and search again.
+            if (millis() - captureStartMs >= FIND_CUBE_APPROACH_TIMEOUT_MS) {
+                resetCubeSearch();
+                break;
+            }
+
+"""
+            if code.count(timeout) != 1:
+                raise ValueError("Could not locate the simulator cube-approach timeout")
+            source.write_text(code.replace(timeout, ""))
+        return simulator
 
     robot = output / "code/src/robot"
     simulator = output / "code/sim/robot/firmware"
