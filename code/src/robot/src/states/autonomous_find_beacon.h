@@ -4,12 +4,12 @@
 #include <utility>
 #include <vector>
 
-// Average the current position before using it as the first search waypoint.
+// Average the starting pose before sweeping in place.
 constexpr uint32_t AUTONOMOUS_FIND_BEACON_N_SAMPLES_PER_POINT = 10;
 
-// Placeholder raw Vive coordinates. Replace with measured clear search locations.
+// Vive centers of open search cells (5, 5), (15, 15), and (25, 27).
 static const std::vector<std::pair<int, int>> AUTONOMOUS_FIND_BEACON_WAYPOINTS = {
-    {2000, 2000}, {4000, 4000}, {6000, 6000}
+    {2100, 2100}, {4100, 4100}, {6100, 6500}
 };
 
 enum class BeaconSearchStatus : uint8_t {

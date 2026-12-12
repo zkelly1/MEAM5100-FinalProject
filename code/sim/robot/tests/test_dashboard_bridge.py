@@ -375,28 +375,24 @@ class FirmwareTests(unittest.TestCase):
         requested_motor_at(self.firmware, self.inputs, now+500, cmd)
         self.assertEqual(requested_motor_at(self.firmware, self.inputs, now+550, cmd), (35, 50))
 
-    def test_find_beacon_uses_average_front_position_as_first_waypoint(self):
+    def test_find_beacon_sweeps_at_start_with_front_receiver_in_blocked_cell(self):
         def step(ms, cmd=None):
             self.inputs['time_ms'] = ms
             return self.firmware.step(self.inputs, 'POST' if cmd else '', json.dumps(cmd) if cmd else '')
 
-        # Five samples at each location should put the waypoint halfway between them.
-        self.inputs['vive'] = {'front': [2250, 2250], 'back': [2150, 2250], 'heading': 0}
+        # The front receiver is in blocked cell (34, 11). Sweep from the current pose.
+        self.inputs['vive'] = {'front': [7810, 3300], 'back': [7690, 3300], 'heading': 0}
         for ms in range(10, 60, 10):
             self.assertEqual(step(ms, command(4) if ms == 10 else None)['status'], 'CollectingLocationSamples')
         for _ in range(10):
             self.assertEqual(step(50)['status'], 'CollectingLocationSamples')
         self.inputs['vive']['readings_synced'] = False
         self.assertEqual(step(60)['status'], 'CollectingLocationSamples')
-        self.inputs['vive'] = {'front': [2350, 2290], 'back': [2250, 2290], 'heading': 0}
+        self.inputs['vive'] = {'front': [7820, 3300], 'back': [7700, 3300], 'heading': 0}
         for ms in range(70, 110, 10):
             self.assertEqual(step(ms)['status'], 'CollectingLocationSamples')
-        self.assertEqual(step(110)['status'], 'Navigating')
-
-        self.inputs['vive']['front'] = [2450, 2350]
-        step(120)
-        data = json.loads(self.firmware.step(self.inputs, 'GET')['http_body'])
-        self.assertEqual(data['navigator']['goalPosXY'], [2300, 2270])
+        self.assertEqual(step(110)['status'], 'Sweeping')
+        self.assertEqual(step(120)['status'], 'Sweeping')
         step(130, command(0))
         self.assertEqual(step(140, command(4))['status'], 'CollectingLocationSamples')
 
@@ -824,7 +820,7 @@ class FirmwareTests(unittest.TestCase):
                            abs(data['motor']['rightRequestedRPM']), 0)
         self.post(command(4))
         self.tick(ticks=30)
-        self.assertEqual(self.get()['state']['status'], 'Navigating')
+        self.assertEqual(self.get()['state']['status'], 'Sweeping')
         for frequency in (25, 662):
             self.inputs['beacon'] = None
             self.post(command(5))

@@ -286,9 +286,9 @@ For the standard trials, both methods used the same cross-field starting pose fo
 
 ### Autonomous Beacon Finding and Reading
 
-**Find Beacon** recorded 25 Hz at 4.4 s and returned to manual. The robot started facing away from the beacon. The replay shows its initial A* search leg.
+**Find Beacon** started facing away, swept in place, detected 25 Hz at 5.0 s, and returned to manual. If the first sweep misses, A* navigates to the centers of open cells (5, 5), (15, 15), and (25, 27) for additional sweeps.
 
-![Find Beacon search leg and receiver reading](media/performance/find.gif)
+![Find Beacon sweeping in place and detecting 25 Hz](media/performance/find.gif)
 
 **Turn to Beacon** was also tested directly from that pose. With Vive disabled, it rotated continuously until detection. With Vive enabled, it paused to sample heading between turns. Both returned to manual with a 25 Hz reading.
 
@@ -318,7 +318,7 @@ For the standard trials, both methods used the same cross-field starting pose fo
 
 ### Autonomous Beacon Reading and Active-Goal Scoring
 
-**Neither method scored.** The receiver read the beacon, but Find Beacon first tries to navigate to its initial front-receiver position. That point fell in blocked cell (34, 11), adjacent to the measured axle cell (33, 11). The search returned a path failure and reset. Automatic scoring waits for a successful search, so it kept retrying from the original start. From (0.45, -0.12) facing -148 degrees, the A* run found the beacon and advanced to goal navigation. Neither method delivered a cube to the opposite goal from that alternate start.
+**Both methods found the beacon and entered goal navigation. Neither scored.** From the standard start, the first sweep detected the red beacon in place. Both methods left the beacon search by 1.2 s on the recording clock. The naive run returned to manual without scoring. A* selected the red high approach at Vive (3759, 6613) and was still navigating at the end of the observation. In the earlier firmware the initial front-receiver waypoint fell in blocked cell (34, 11) and the search kept restarting.
 
 | A* with automatic goal selection | Naive with automatic goal selection |
 | --- | --- |
