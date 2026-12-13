@@ -2,7 +2,7 @@
 
 Authors: Zachary Kelly, Joseph Barrasse, Tina Jin
 
-**TODO: Add a GIF of SportsBall being played by our robot here (either in real life or in the simulator).**
+![Six robots with red and blue team flags driving around the SportsBall field in Webots](media/performance/sportsball-banner.gif)
 
 ## Overview
 
