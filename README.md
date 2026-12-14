@@ -163,7 +163,7 @@ The robot carries a cube to a selected goal on the opposite side of the field. A
 
 | A* approach to red high | Naive route to red high |
 | --- | --- |
-| ![A* approach to red high](media/performance/astar-red-high-score.gif) | ![Naive route to red high](media/performance/platform-red-high.gif) |
+| ![A* approach to red high](media/performance/astar-red-high.gif) | ![Naive route to red high](media/performance/naive-red-high.gif) |
 
 ### Manual beacon reading
 
@@ -189,7 +189,7 @@ The robot sweeps for a low object that the lower front sensor sees and the upper
 
 | Find and score · A* | Find and score · naive |
 | --- | --- |
-| ![Find and score · A*](media/performance/one-cube-blue-astar-score.gif) | ![Find and score · naive](media/performance/one-cube-naive.gif) |
+| ![Find and score · A*](media/performance/astar-red-low.gif) | ![Find and score · naive](media/performance/naive-red-low.gif) |
 
 ### Autonomous beacon-selected goal scoring
 
@@ -197,4 +197,4 @@ The robot reads the beacon to select the active goal. A* plans an approach to th
 
 | Beacon-selected delivery · A* | Beacon-selected delivery · naive |
 | --- | --- |
-| ![Beacon-selected delivery · A*](media/performance/active-astar-score.gif) | ![Beacon-selected delivery · naive](https://github.com/zkelly1/MEAM5100-FinalProject/blob/1869ed5fac3a64329f2282933c1c8a2943773950/media/performance/active-naive-score.gif?raw=true) |
+| ![Beacon-selected delivery · A*](media/performance/active-astar-score.gif) | ![Beacon-selected delivery · naive](media/performance/active-naive-score.gif) |
